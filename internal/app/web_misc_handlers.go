@@ -3,7 +3,6 @@ package app
 import (
 	"encoding/json"
 	"net/http"
-	"os/exec"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/db"
@@ -352,10 +351,8 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 			webJSONError(w, http.StatusForbidden, "file is blocked from Web diff preview")
 			return
 		}
-		// #nosec G204 -- fixed git executable; rel is constrained by safeWorkspaceRelPath.
-		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", rel)
-		out, _ := cmd.Output()
-		safeDiff, _ := webSafeContent(string(out))
+		diff, _ := runGitSummaryCommand(root, "diff", "HEAD", "--", rel)
+		safeDiff, _ := webSafeContent(diff)
 		webJSON(w, http.StatusOK, webGitDiffResponse{Path: rel, Diff: safeDiff})
 		return
 	}
@@ -371,9 +368,10 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := webGitDiffResponse{Path: rel}
-	out.Sources = webGitDiffSourcesFor(root, rel)
+	sources, sourceResults := webGitDiffSourcesForWithResults(root, rel)
+	out.Sources = sources
 	out.Compare = webGitDiffCompareFor(out.Sources)
-	diff, source, err := webGitDiffFor(root, rel, r.URL.Query().Get("source"))
+	diff, source, err := webGitDiffForSourceResults(sourceResults, r.URL.Query().Get("source"))
 	if err != nil {
 		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return

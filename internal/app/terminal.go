@@ -76,7 +76,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	} else {
 		cmd = exec.Command("bash", "-i")
 	}
-	cmd.Dir = s.app.Config.WorkingDir
+	cmd.Dir = s.terminalWorkingDir()
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -151,6 +151,13 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	safego.Go("terminal.stderr_pump", func() { _, _ = io.Copy(wr, stderr) })
 
 	_ = cmd.Wait()
+}
+
+func (s *webServer) terminalWorkingDir() string {
+	if workingDir, ok := s.configuredWorkingDir(); ok {
+		return workingDir
+	}
+	return ""
 }
 
 func terminalRequestAuthorized(store *webAuthSessionStore, r *http.Request) bool {

@@ -27,6 +27,22 @@ export interface RunArtifact {
   duration_ms: number
   tool_calls: number
   worktree?: string
+  worktree_retained?: boolean
+  review_status?: string
+  review_action?: string
+  review_reason?: string
+  review_resolved_at?: string
+  review_removed_worktree?: string
+  review_resolution?: ReviewResolution
+}
+
+export interface ReviewResolution {
+  status?: string
+  action?: string
+  reason?: string
+  resolved_at?: string
+  removed_worktree?: string
+  file_count?: number
 }
 
 export interface ReviewState {

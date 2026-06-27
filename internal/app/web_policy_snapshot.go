@@ -53,13 +53,10 @@ func (s *webServer) policySnapshotForRun() webPolicySnapshot {
 		GeneratedAtRunStart: true,
 	}
 	if s != nil {
-		if s.cfg != nil {
-			snapshot.PermissionMode = string(s.cfg.PermissionMode)
+		if cfg := s.effectiveConfig(); cfg != nil && cfg.PermissionMode != "" {
+			snapshot.PermissionMode = string(cfg.PermissionMode)
 		}
-		if snapshot.PermissionMode == "" && s.app != nil && s.app.Config != nil {
-			snapshot.PermissionMode = string(s.app.Config.PermissionMode)
-		}
-		if snapshot.PermissionMode == "" && s.app != nil && s.app.CommandServices != nil {
+		if s.app != nil && s.app.CommandServices != nil && s.app.CommandServices.PermissionMode != "" {
 			snapshot.PermissionMode = string(s.app.CommandServices.PermissionMode)
 		}
 		if s.app != nil {

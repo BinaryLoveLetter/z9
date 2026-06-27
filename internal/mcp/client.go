@@ -4,12 +4,15 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/safego"
 )
@@ -31,6 +34,8 @@ type Client struct {
 	mu          sync.Mutex
 	writeMu     sync.Mutex // 保护 stdin 写入的互斥锁
 	doneOnce    sync.Once
+	waitOnce    sync.Once
+	waitErr     error
 	pending     map[int]chan *Response
 	done        chan struct{}
 	readErr     error
@@ -60,6 +65,8 @@ func NewClient(cfg ClientConfig) *Client {
 	}
 }
 
+const mcpClientCommandWaitDelay = 500 * time.Millisecond
+
 // ============================================================================
 // Connect — 启动子进程并初始化
 // ============================================================================
@@ -67,16 +74,8 @@ func NewClient(cfg ClientConfig) *Client {
 // Connect 启动 MCP 服务进程并握手
 func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	c.cmd = exec.Command(cfg.Command, cfg.Args...) // #nosec G204 -- MCP server command is explicit user configuration and is executed without a shell.
-	if len(cfg.Env) > 0 {
-		c.cmd.Env = append([]string(nil), c.cmd.Environ()...)
-		for key, val := range cfg.Env {
-			key = strings.TrimSpace(key)
-			if key == "" {
-				continue
-			}
-			c.cmd.Env = append(c.cmd.Env, key+"="+val)
-		}
-	}
+	c.cmd.Env = mcpClientCommandEnv(c.cmd.Environ(), cfg.Env)
+	c.cmd.WaitDelay = mcpClientCommandWaitDelay
 
 	var err error
 	c.stdin, err = c.cmd.StdinPipe()
@@ -100,11 +99,15 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	startupDone := make(chan struct{})
 	safego.Go("mcp.startup_cancel", func() {
 		select {
-		case <-ctx.Done():
-			if c.cmd != nil && c.cmd.Process != nil {
-				_ = c.cmd.Process.Kill()
-			}
 		case <-startupDone:
+			return
+		case <-ctx.Done():
+			select {
+			case <-startupDone:
+				return
+			default:
+			}
+			_ = c.killAndWait()
 		}
 	})
 	defer close(startupDone)
@@ -116,13 +119,13 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 		Capabilities:    Capabilities{Tools: &ToolsCapability{}},
 	})
 	if err != nil {
-		_ = c.cmd.Process.Kill()
+		_ = c.killAndWait()
 		return fmt.Errorf("MCP 初始化失败: %w", err)
 	}
 
 	var initResult InitializeResult
 	if err := json.Unmarshal(result, &initResult); err != nil {
-		_ = c.cmd.Process.Kill()
+		_ = c.killAndWait()
 		return fmt.Errorf("解析初始化结果失败: %w", err)
 	}
 
@@ -131,6 +134,7 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 
 	// 发送 initialized 通知
 	if err := c.sendNotification(ctx, MethodInitialized, nil); err != nil {
+		_ = c.killAndWait()
 		return fmt.Errorf("send initialized notification: %w", err)
 	}
 
@@ -152,6 +156,40 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	}
 
 	return nil
+}
+
+func mcpClientCommandEnv(base []string, extra map[string]string) []string {
+	env := append([]string(nil), base...)
+	for key, val := range extra {
+		key = strings.TrimSpace(key)
+		if key == "" {
+			continue
+		}
+		env = upsertMCPClientCommandEnv(env, key, val)
+	}
+	for key, value := range map[string]string{
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_OPTIONAL_LOCKS":  "0",
+		"GIT_PAGER":           "cat",
+		"PAGER":               "cat",
+		"TERM":                "dumb",
+		"NO_COLOR":            "1",
+	} {
+		env = upsertMCPClientCommandEnv(env, key, value)
+	}
+	return env
+}
+
+func upsertMCPClientCommandEnv(env []string, key, value string) []string {
+	prefix := strings.ToUpper(key) + "="
+	item := key + "=" + value
+	for i, existing := range env {
+		if strings.HasPrefix(strings.ToUpper(existing), prefix) {
+			env[i] = item
+			return env
+		}
+	}
+	return append(env, item)
 }
 
 // ============================================================================
@@ -430,7 +468,24 @@ func (c *Client) Close() error {
 		_ = c.stdin.Close()
 	}
 	if c.cmd != nil && c.cmd.Process != nil {
-		return c.cmd.Process.Kill()
+		return c.killAndWait()
+	}
+	return nil
+}
+
+func (c *Client) killAndWait() error {
+	if c.cmd == nil || c.cmd.Process == nil {
+		return nil
+	}
+	killErr := c.cmd.Process.Kill()
+	if errors.Is(killErr, os.ErrProcessDone) {
+		killErr = nil
+	}
+	c.waitOnce.Do(func() {
+		c.waitErr = c.cmd.Wait()
+	})
+	if killErr != nil {
+		return killErr
 	}
 	return nil
 }

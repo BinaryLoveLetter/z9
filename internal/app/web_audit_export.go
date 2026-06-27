@@ -81,10 +81,11 @@ type webAuditMaintenance struct {
 }
 
 type webAuditSecurity struct {
-	Redacted              bool     `json:"redacted"`
-	RawToolOutputIncluded bool     `json:"raw_tool_output_included"`
-	RawSecretIncluded     bool     `json:"raw_secret_included"`
-	Notes                 []string `json:"notes"`
+	Redacted              bool                       `json:"redacted"`
+	RawToolOutputIncluded bool                       `json:"raw_tool_output_included"`
+	RawSecretIncluded     bool                       `json:"raw_secret_included"`
+	Notes                 []string                   `json:"notes"`
+	PermissionAudit       *webPermissionAuditSummary `json:"permission_audit,omitempty"`
 }
 
 func (s *webServer) handleAuditExport(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +121,10 @@ func (s *webServer) handleAuditExport(w http.ResponseWriter, r *http.Request) {
 	}
 	export := webAuditExportFromEvents(sessionID, runID, events)
 	export.MaintenanceSummary = s.webAuditMaintenanceSummary()
+	if audit := s.permissionAuditSummaryForSession(sessionID); audit.Enabled {
+		export.Security.PermissionAudit = &audit
+		export.Security.Notes = append(export.Security.Notes, "Permission audit includes recent session-scoped redacted decisions, replay checks and boundary coverage.")
+	}
 	webJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,
 		"export": export,
@@ -202,6 +207,10 @@ func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEve
 				out.UnifiedDiff = append(out.UnifiedDiff, unified...)
 			} else {
 				out.Timeline = append(out.Timeline, webAuditTimelineItems(evt.Data)...)
+			}
+		case types.SessionEventAgentToolBatch:
+			if item := webAuditToolBatchTimelineItem(evt.Data); len(item) > 0 {
+				out.Timeline = append(out.Timeline, item)
 			}
 		}
 	}
@@ -438,8 +447,12 @@ func webAuditChangedFiles(raw any) []map[string]any {
 		if len(out) >= webAuditFileLimit {
 			break
 		}
-		safe := map[string]any{}
-		for _, key := range []string{"path", "kind", "summary", "source"} {
+		path := webRunSafeArtifactPath(item["path"])
+		if path == "" {
+			continue
+		}
+		safe := map[string]any{"path": path}
+		for _, key := range []string{"kind", "summary", "source"} {
 			copyAuditString(safe, item, key, 220)
 		}
 		if truncated, ok := item["truncated"].(bool); ok {
@@ -545,6 +558,34 @@ func webAuditTimelineItems(raw any) []map[string]any {
 	return out
 }
 
+func webAuditToolBatchTimelineItem(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{"kind": "tool_batch"}
+	for _, key := range []string{"summary", "status", "primary_error_cause"} {
+		copyAuditString(out, data, key, 220)
+	}
+	for _, key := range []string{
+		"tool_call_count",
+		"read_only_tool_call_count",
+		"mutating_tool_call_count",
+		"validation_tool_call_count",
+		"unknown_tool_call_count",
+		"error_count",
+		"truncated_calls",
+	} {
+		if n, ok := webFinalReportInt(data[key]); ok {
+			out[key] = n
+		}
+	}
+	if len(out) == 1 {
+		return nil
+	}
+	return out
+}
+
 func webAuditDiffSummary(raw any) []map[string]any {
 	data := webAuditMap(raw)
 	if strings.TrimSpace(fmt.Sprint(data["artifact_type"])) != "diff_summary" {
@@ -556,8 +597,12 @@ func webAuditDiffSummary(raw any) []map[string]any {
 		if len(out) >= webAuditFileLimit {
 			break
 		}
-		safe := map[string]any{}
-		for _, key := range []string{"path", "kind", "summary", "source", "blocked_reason"} {
+		path := webRunSafeArtifactPath(file["path"])
+		if path == "" {
+			continue
+		}
+		safe := map[string]any{"path": path}
+		for _, key := range []string{"kind", "summary", "source", "blocked_reason"} {
 			copyAuditString(safe, file, key, 220)
 		}
 		if truncated, ok := file["truncated"].(bool); ok {
@@ -619,8 +664,12 @@ func webAuditUnifiedDiff(raw any) []map[string]any {
 		if len(out) >= webAuditFileLimit {
 			break
 		}
-		safe := map[string]any{}
-		for _, key := range []string{"path", "source", "blocked_reason"} {
+		path := webRunSafeArtifactPath(file["path"])
+		if path == "" {
+			continue
+		}
+		safe := map[string]any{"path": path}
+		for _, key := range []string{"source", "blocked_reason"} {
 			copyAuditString(safe, file, key, 220)
 		}
 		if added, ok := webFinalReportInt(file["added"]); ok && added > 0 {

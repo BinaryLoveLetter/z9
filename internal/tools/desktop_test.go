@@ -281,6 +281,34 @@ func TestDesktopToolHotkeyRequiresConfirmedWindow(t *testing.T) {
 	if service.focusCalls != 1 || service.hotkeyCalls != 1 {
 		t.Fatalf("expected focus confirmation then hotkey: focus=%d hotkey=%d", service.focusCalls, service.hotkeyCalls)
 	}
+	if strings.Contains(result.Content, "Ctrl+S") {
+		t.Fatalf("hotkey result should not echo raw keys: %s", result.Content)
+	}
+	var payload map[string]string
+	if err := json.Unmarshal([]byte(result.Content), &payload); err != nil {
+		t.Fatalf("hotkey result should be JSON: %v content=%s", err, result.Content)
+	}
+	if got := payload["pressed_hotkey"]; !strings.HasPrefix(got, "<redacted") {
+		t.Fatalf("hotkey result should include redacted summary, got %q in %s", got, result.Content)
+	}
+}
+
+func TestDesktopToolDangerousHotkeyErrorDoesNotEchoKeys(t *testing.T) {
+	tool := NewDesktopTool()
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "hotkey",
+		"handle": "0x1",
+		"keys":   "Alt+F4",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "dangerous hotkey denied") {
+		t.Fatalf("expected dangerous hotkey denial, got %#v", result)
+	}
+	if strings.Contains(result.Error, "Alt+F4") {
+		t.Fatalf("dangerous hotkey denial should not echo raw keys: %s", result.Error)
+	}
 }
 
 var tinyPNG = []byte{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -100,7 +101,7 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 		config: cfg,
 		status: ServerStatus{
 			Name:    name,
-			Command: cfg.Command,
+			Command: safeMCPStatusCommand(cfg.Command),
 			Enabled: enabled,
 		},
 	}
@@ -112,7 +113,7 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 	}
 	// StreamableHTTP transport: URL takes precedence
 	if url := strings.TrimSpace(cfg.URL); url != "" {
-		ms.status.Command = url
+		ms.status.Command = safeMCPStatusCommand(url)
 		httpClient := NewStreamableHTTPClient(name, url, cfg.Headers)
 		if err := httpClient.Connect(ctx); err != nil {
 			ms.status.LastError = vault.ScrubSecrets(err.Error())
@@ -311,10 +312,32 @@ func (t *remoteTool) ValidateInput(input map[string]any) error {
 }
 
 func (t *remoteTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
-	if ctx.Permissions != nil && ctx.Permissions.Mode == types.ModeAcceptEdits {
-		return types.PermissionDecision{Behavior: "allow"}
+	if ctx.Permissions != nil {
+		switch ctx.Permissions.Mode {
+		case types.ModeBypass:
+			return types.PermissionDecision{Behavior: "allow", Reason: "bypass_permissions mode", Rule: t.server + "/" + t.remote}
+		case types.ModeDontAsk:
+			return types.PermissionDecision{Behavior: "deny", Reason: "MCP tool requires confirmation", Rule: t.server + "/" + t.remote}
+		case types.ModePlan:
+			return types.PermissionDecision{Behavior: "deny", Reason: "MCP tool not allowed in plan mode", Rule: t.server + "/" + t.remote}
+		}
 	}
 	return types.PermissionDecision{Behavior: "ask", Reason: "MCP tool requires confirmation", Rule: t.server + "/" + t.remote}
+}
+
+func safeMCPStatusCommand(command string) string {
+	command = strings.TrimSpace(command)
+	if command == "" {
+		return ""
+	}
+	parsed, err := url.Parse(command)
+	if err == nil && parsed.Scheme != "" && parsed.Host != "" {
+		parsed.User = nil
+		parsed.RawQuery = ""
+		parsed.Fragment = ""
+		command = parsed.String()
+	}
+	return vault.ScrubSecrets(command)
 }
 
 func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
@@ -327,7 +350,7 @@ func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx 
 		switch block.Type {
 		case "text":
 			if strings.TrimSpace(block.Text) != "" {
-				parts = append(parts, block.Text)
+				parts = append(parts, vault.ScrubSecrets(block.Text))
 			}
 		default:
 			if block.MimeType != "" {

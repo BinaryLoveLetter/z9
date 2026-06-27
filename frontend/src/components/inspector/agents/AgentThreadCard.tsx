@@ -1,7 +1,7 @@
-import { Square, GitBranch, FileText, TestTube, Hash, Timer, Eye } from 'lucide-react'
+import { Square, GitBranch, FileText, TestTube, Hash, Timer, Eye, CheckCircle } from 'lucide-react'
 import { useTranslation, type TranslationKey } from '../../../i18n'
 import { template } from '../../../utils/template'
-import { fmtDuration, statusStyle } from './helpers'
+import { artifactReviewPresentation, fmtDuration, reviewResolutionLabelKey, statusStyle } from './helpers'
 import type { AgentThread, RunArtifact } from './types'
 
 interface AgentThreadCardProps {
@@ -24,8 +24,9 @@ export default function AgentThreadCard({
   const { t } = useTranslation()
   const status = statusStyle(thread.status)
   const Icon = status.icon
-  const hasChanges = !!artifact && artifact.diff_count > 0
-  const worktree = artifact?.worktree || thread.worktree
+  const worktree = artifact ? artifact.worktree : thread.worktree
+  const reviewMeta = artifact ? artifactReviewPresentation(artifact) : null
+  const resolution = artifact?.review_resolution
 
   return (
     <div className="rounded-lg mb-1.5 overflow-hidden" style={{ background: 'var(--bg3)' }}>
@@ -101,7 +102,36 @@ export default function AgentThreadCard({
                 </div>
               )}
 
-              {hasChanges && (
+              {reviewMeta && reviewMeta.statusKey !== 'agents.reviewStatusNone' && (
+                <div
+                  className="flex items-center gap-1.5 text-xs px-2 py-1 rounded"
+                  style={{ background: 'var(--bg)', color: reviewMeta.color, border: '1px solid var(--border)' }}
+                  title={artifact.review_reason || ''}
+                >
+                  <Eye size={11} />
+                  <span>{t(reviewMeta.statusKey)}</span>
+                </div>
+              )}
+
+              {resolution && (
+                <div
+                  className="flex min-w-0 items-center gap-1.5 text-xs px-2 py-1 rounded"
+                  style={{ background: 'var(--bg)', color: 'var(--green)', border: '1px solid var(--border)' }}
+                  title={resolution.reason || artifact.review_reason || ''}
+                >
+                  <CheckCircle size={11} />
+                  <span className="shrink-0">
+                    {template(t(reviewResolutionLabelKey(resolution.action)), { count: String(resolution.file_count ?? artifact.diff_count ?? 0) })}
+                  </span>
+                  {resolution.removed_worktree && (
+                    <code className="min-w-0 truncate px-1 rounded" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+                      {resolution.removed_worktree}
+                    </code>
+                  )}
+                </div>
+              )}
+
+              {reviewMeta?.canOpenReview && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -109,10 +139,16 @@ export default function AgentThreadCard({
                     onOpenReview(artifact)
                   }}
                   className="flex items-center gap-1.5 text-xs px-2 py-1 rounded w-full transition-colors hover:opacity-80"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  style={{
+                    background: reviewMeta.canApply ? 'var(--accent)' : 'var(--bg)',
+                    color: reviewMeta.canApply ? '#fff' : reviewMeta.color,
+                    border: reviewMeta.canApply ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  }}
                 >
                   <Eye size={11} />
-                  {template(t('agents.reviewChanges'), { count: String(artifact.diff_count) })}
+                  {reviewMeta.action === 'open_review'
+                    ? template(t('agents.reviewChanges'), { count: String(artifact.diff_count) })
+                    : t(reviewMeta.actionKey)}
                 </button>
               )}
 

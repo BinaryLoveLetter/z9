@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -45,21 +46,22 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 	switch decision.Behavior {
 	case "deny":
 		return types.ToolResult{
-			Error:   fmt.Sprintf("permission denied: %s", decision.Reason),
+			Error:   fmt.Sprintf("permission denied: %s", safePermissionText(decision.Reason)),
 			IsError: true,
 		}, nil
 	case "ask":
 		if toolCtx.Runtime == nil {
 			return types.ToolResult{
-				Error:   fmt.Sprintf("requires user approval: %s", decision.Reason),
+				Error:   fmt.Sprintf("requires user approval: %s", safePermissionText(decision.Reason)),
 				IsError: true,
 			}, nil
 		}
+		runtimeInput := safeToolRuntimeInput(tool.Info().Name, input)
 		approval := toolCtx.Runtime.RequestPermission(ctx, types.PermissionRequestData{
 			ToolName:  tool.Info().Name,
-			Input:     input,
-			Reason:    decision.Reason,
-			Rule:      decision.Rule,
+			Input:     runtimeInput,
+			Reason:    safePermissionText(decision.Reason),
+			Rule:      safePermissionText(decision.Rule),
 			SessionID: toolCtx.SessionID,
 			CallID:    toolCtx.CallID,
 		})
@@ -69,22 +71,23 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 				reason = "user denied permission"
 			}
 			return types.ToolResult{
-				Error:   fmt.Sprintf("permission denied: %s", reason),
+				Error:   fmt.Sprintf("permission denied: %s", safePermissionText(reason)),
 				IsError: true,
 			}, nil
 		}
 	}
 
+	runtimeInput := safeToolRuntimeInput(tool.Info().Name, input)
 	if toolCtx.Runtime != nil {
 		hookDecision := toolCtx.Runtime.PreToolUse(ctx, types.ToolHookData{
 			ToolName:  tool.Info().Name,
-			Input:     input,
+			Input:     runtimeInput,
 			SessionID: toolCtx.SessionID,
 			CallID:    toolCtx.CallID,
 		})
 		if hookDecision.Outcome == "deny" {
 			return types.ToolResult{
-				Error:   fmt.Sprintf("blocked by hook: %s", hookDecision.Message),
+				Error:   fmt.Sprintf("blocked by hook: %s", safePermissionText(hookDecision.Message)),
 				IsError: true,
 			}, nil
 		}
@@ -97,12 +100,210 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 	if toolCtx.Runtime != nil {
 		toolCtx.Runtime.PostToolUse(ctx, types.ToolHookData{
 			ToolName:  tool.Info().Name,
-			Input:     input,
+			Input:     runtimeInput,
 			SessionID: toolCtx.SessionID,
 			CallID:    toolCtx.CallID,
 		}, result)
 	}
 	return result, err
+}
+
+func safePermissionText(text string) string {
+	return redactCommandOutput(text)
+}
+
+func safeToolRuntimeInput(toolName string, input map[string]any) map[string]any {
+	if len(input) == 0 {
+		return input
+	}
+	safe := make(map[string]any, len(input))
+	for key, value := range input {
+		safe[key] = value
+	}
+	switch toolName {
+	case "bash":
+		if command, ok := safe["command"]; ok {
+			safe["command"] = redactCommandOutput(fmt.Sprintf("%v", command))
+		}
+	case "write":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "content")
+	case "create_directory":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "path")
+	case "delete_file":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "path")
+	case "copy_file", "move_file":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "source", "destination")
+	case "export_to_file":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "content")
+	case "edit":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "old_string", "new_string")
+	case "patch":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "change_context", "old_lines", "new_lines")
+	case "search_replace":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "old_text", "new_text")
+	case "code_generate", "format_code":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+	case "batch_rename":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "files", "pattern", "replacement")
+	case "batch_replace":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "files")
+		redactRuntimeInputFields(safe, "old_text", "new_text")
+	case "batch_delete":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "files")
+	case "batch_copy", "batch_move":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "files", "destination")
+	case "explain", "summarize":
+		redactRuntimeInputFields(safe, "content")
+	case "test_generate":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+	case "code_complete":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "context")
+	case "refactor":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path", "function")
+	case "secret_scan":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+		redactRuntimeInputFields(safe, "content")
+	case "sql_injection", "xss_detection", "path_traversal", "command_injection", "dependency_vuln":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path")
+	case "security_report":
+		redactRuntimeInputFields(safe, "scan_results")
+	case "security_fix":
+		redactRuntimeInputFields(safe, "vulnerability")
+	case "git_commit":
+		redactRuntimeInputFields(safe, "message")
+	case "git_auto_commit":
+		redactRuntimeInputFields(safe, "message", "files")
+	case "git_analyze_change":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "files")
+	case "git_smart_push", "git_smart_pull":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "remote", "branch")
+	case "git_branch":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "name")
+	case "git_conflict_resolver":
+		redactRuntimeInputFieldsWithCommandRedactor(safe, "file_path", "strategy")
+	case "agent_spawn":
+		redactRuntimeInputFields(safe, "prompt")
+	case "agent_send_message":
+		redactRuntimeInputFields(safe, "message")
+	case "think":
+		redactRuntimeInputFields(safe, "thought")
+	case "task_create":
+		redactRuntimeInputFields(safe, "subject", "description", "active_form")
+	case "task_update":
+		redactRuntimeInputFields(safe, "subject", "description", "owner")
+	case "todo":
+		redactRuntimeInputFields(safe, "title")
+	case "tool_combo", "tool_recommend":
+		redactRuntimeInputFields(safe, "task")
+	case "workflow_run":
+		redactRuntimeInputFields(safe, "params")
+	case "workflow_search":
+		redactRuntimeInputFields(safe, "keyword")
+	case "mcp_call_tool":
+		if _, ok := safe["arguments"]; ok {
+			safe["arguments"] = "<redacted>"
+		}
+	case "mcp_read_resource":
+		redactRuntimeInputFields(safe, "resource_uri")
+	case "web_fetch":
+		if rawURL, ok := safe["url"]; ok {
+			safe["url"] = safeWebFetchRuntimeURL(rawURL)
+		}
+	case "web_search":
+		if _, ok := safe["query"]; ok {
+			safe["query"] = "<redacted>"
+		}
+	case "browser":
+		if rawURL, ok := safe["url"]; ok {
+			safe["url"] = safeBrowserRuntimeURL(rawURL)
+		}
+		redactRuntimeInputFields(safe, "text", "selector", "prompt", "query", "keys")
+	case "desktop":
+		redactRuntimeInputFields(safe, "text", "keys", "prompt", "observe_prompt")
+	}
+	redactRuntimeInputSensitiveShapes(safe)
+	if isRemoteMCPToolName(toolName) {
+		return map[string]any{"arguments": "<redacted>"}
+	}
+	return safe
+}
+
+func redactRuntimeInputFields(safe map[string]any, keys ...string) {
+	for _, key := range keys {
+		if value, ok := safe[key]; ok {
+			safe[key] = redactedRuntimeValueSummary(value)
+		}
+	}
+}
+
+func redactRuntimeInputFieldsWithCommandRedactor(safe map[string]any, keys ...string) {
+	for _, key := range keys {
+		if value, ok := safe[key]; ok {
+			safe[key] = redactCommandOutput(fmt.Sprintf("%v", value))
+		}
+	}
+}
+
+func redactRuntimeInputSensitiveShapes(safe map[string]any) {
+	for key, value := range safe {
+		text := fmt.Sprintf("%v", value)
+		redacted := redactCommandOutput(text)
+		if redacted != text {
+			safe[key] = redacted
+		}
+	}
+}
+
+func redactedRuntimeValueSummary(value any) string {
+	switch v := value.(type) {
+	case string:
+		return fmt.Sprintf("<redacted, bytes=%d>", len(v))
+	case []string:
+		return fmt.Sprintf("<redacted, items=%d>", len(v))
+	case []any:
+		return fmt.Sprintf("<redacted, items=%d>", len(v))
+	default:
+		return "<redacted>"
+	}
+}
+
+func isRemoteMCPToolName(toolName string) bool {
+	switch toolName {
+	case "mcp_list_servers", "mcp_list_tools", "mcp_call_tool", "mcp_list_resources", "mcp_read_resource":
+		return false
+	default:
+		return strings.HasPrefix(toolName, "mcp_")
+	}
+}
+
+func safeWebFetchRuntimeURL(rawURL any) string {
+	parsed, err := parseWebFetchURL(fmt.Sprintf("%v", rawURL))
+	if err != nil {
+		return "<redacted>"
+	}
+	target := strings.TrimSpace(networkPermissionURLTarget(parsed))
+	if target == "" {
+		return "<redacted>"
+	}
+	return target
+}
+
+func safeBrowserRuntimeURL(rawURL any) string {
+	value := strings.TrimSpace(fmt.Sprintf("%v", rawURL))
+	switch strings.ToLower(value) {
+	case "back", "forward":
+		return strings.ToLower(value)
+	}
+	if !strings.HasPrefix(strings.ToLower(value), "http://") && !strings.HasPrefix(strings.ToLower(value), "https://") {
+		value = "https://" + value
+	}
+	return safeWebFetchRuntimeURL(value)
 }
 
 // ============================================================================
@@ -203,9 +404,11 @@ func (b BaseTool) CheckPermissions(input map[string]any, ctx types.ToolContext) 
 	if b.def.IsReadOnly {
 		return types.PermissionDecision{Behavior: "allow"}
 	}
-	// 写入类工具默认询问
-	if ctx.Permissions != nil && ctx.Permissions.Mode == types.ModeAcceptEdits {
-		return types.PermissionDecision{Behavior: "allow"}
+	switch permissionMode(ctx) {
+	case types.ModePlan:
+		return types.PermissionDecision{Behavior: "deny", Reason: "write operations not allowed in plan mode"}
+	case types.ModeDontAsk:
+		return types.PermissionDecision{Behavior: "deny", Reason: "side-effect operation requires confirmation"}
 	}
-	return types.PermissionDecision{Behavior: "ask", Reason: "write operation requires confirmation"}
+	return types.PermissionDecision{Behavior: "ask", Reason: "side-effect operation requires confirmation"}
 }

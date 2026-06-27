@@ -183,6 +183,128 @@ func BenchmarkOrchestratorSpawnParallelWithWorktree(b *testing.B) {
 	}
 }
 
+// BenchmarkOrchestratorWorktreeSegments 拆分启用 worktree 后的关键固定成本。
+// 该 benchmark 用于判断后续是否值得做 worktree pooling：
+// create/remove 是池化可直接摊薄的成本，tool_factory 和 diff/cleanup 是池化后仍会保留的成本。
+func BenchmarkOrchestratorWorktreeSegments(b *testing.B) {
+	if testing.Short() {
+		b.Skip("skipping git worktree orchestrator benchmark in short mode")
+	}
+	for _, fileCount := range []int{10, 100, 1000} {
+		b.Run(fmt.Sprintf("files=%d", fileCount), func(b *testing.B) {
+			repo := newOrchestratorWorktreeBenchRepo(b, fileCount)
+
+			b.Run("create", func(b *testing.B) {
+				b.ResetTimer()
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					worktreePath, err := repo.mgr.Create(fmt.Sprintf("segment-create-%d", i))
+					if err != nil {
+						b.Fatalf("Create: %v", err)
+					}
+					b.StopTimer()
+					if err := repo.mgr.Remove(worktreePath); err != nil {
+						b.Fatalf("cleanup worktree: %v", err)
+					}
+					b.StartTimer()
+				}
+			})
+
+			b.Run("remove", func(b *testing.B) {
+				b.ResetTimer()
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					b.StopTimer()
+					worktreePath, err := repo.mgr.Create(fmt.Sprintf("segment-remove-%d", i))
+					if err != nil {
+						b.Fatalf("Create before Remove: %v", err)
+					}
+					b.StartTimer()
+					if err := repo.mgr.Remove(worktreePath); err != nil {
+						b.Fatalf("Remove: %v", err)
+					}
+				}
+			})
+
+			b.Run("tool_factory", func(b *testing.B) {
+				worktreePath := createBenchmarkWorktree(b, repo.mgr, "segment-tools")
+				b.Cleanup(func() {
+					if err := repo.mgr.Remove(worktreePath); err != nil {
+						b.Fatalf("cleanup tool_factory worktree: %v", err)
+					}
+				})
+
+				b.ResetTimer()
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					if got := len(tools.BuiltinTools(worktreePath)); got == 0 {
+						b.Fatalf("BuiltinTools returned no tools")
+					}
+				}
+			})
+
+			b.Run("diff_stat_clean", func(b *testing.B) {
+				worktreePath := createBenchmarkWorktree(b, repo.mgr, "segment-diff-stat")
+				b.Cleanup(func() {
+					if err := repo.mgr.Remove(worktreePath); err != nil {
+						b.Fatalf("cleanup diff_stat worktree: %v", err)
+					}
+				})
+
+				b.ResetTimer()
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					if _, err := repo.mgr.DiffStat(worktreePath); err != nil {
+						b.Fatalf("DiffStat: %v", err)
+					}
+				}
+			})
+
+			b.Run("diff_files_clean", func(b *testing.B) {
+				worktreePath := createBenchmarkWorktree(b, repo.mgr, "segment-diff-files")
+				b.Cleanup(func() {
+					if err := repo.mgr.Remove(worktreePath); err != nil {
+						b.Fatalf("cleanup diff_files worktree: %v", err)
+					}
+				})
+
+				b.ResetTimer()
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					if _, err := repo.mgr.DiffFiles(worktreePath); err != nil {
+						b.Fatalf("DiffFiles: %v", err)
+					}
+				}
+			})
+
+			b.Run("cleanup_clean", func(b *testing.B) {
+				b.ResetTimer()
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					b.StopTimer()
+					worktreePath, err := repo.mgr.Create(fmt.Sprintf("segment-cleanup-%d", i))
+					if err != nil {
+						b.Fatalf("Create before cleanup: %v", err)
+					}
+					b.StartTimer()
+					files, err := repo.mgr.DiffFiles(worktreePath)
+					if err != nil {
+						b.Fatalf("DiffFiles during cleanup: %v", err)
+					}
+					if len(files) > 0 {
+						if _, err := repo.mgr.DiffStat(worktreePath); err != nil {
+							b.Fatalf("DiffStat during cleanup: %v", err)
+						}
+					}
+					if err := repo.mgr.Remove(worktreePath); err != nil {
+						b.Fatalf("Remove during cleanup: %v", err)
+					}
+				}
+			})
+		})
+	}
+}
+
 // BenchmarkOrchestratorRunSequential 测量 coordinator -> workers -> reviewer 串行编排开销。
 // 该路径覆盖 SpawnSync、任务拆解、DB 写入 agent_threads/session_events 和结果聚合。
 func BenchmarkOrchestratorRunSequential(b *testing.B) {
@@ -224,6 +346,15 @@ func BenchmarkOrchestratorRunSequential(b *testing.B) {
 			b.Fatalf("registry should be drained, got %d active agents", got)
 		}
 	}
+}
+
+func createBenchmarkWorktree(b *testing.B, mgr *worktree.Manager, name string) string {
+	b.Helper()
+	worktreePath, err := mgr.Create(name)
+	if err != nil {
+		b.Fatalf("Create %q: %v", name, err)
+	}
+	return worktreePath
 }
 
 func waitBenchmarkRegistryDrained(b *testing.B, reg *Registry) {

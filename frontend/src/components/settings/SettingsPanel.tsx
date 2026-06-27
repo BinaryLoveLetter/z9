@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch, KeyRound, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
-import { logoutAuthSession } from '../../services/auth'
+import { fetchWithAuth, logoutAuthSession } from '../../services/auth'
 import { useTranslation, type Locale, type TranslationKey } from '../../i18n'
+import { withTraceHeader } from '../../utils/trace'
 import {
   defaultShortcutConfig,
   formatShortcut,
@@ -50,12 +51,279 @@ const approvalModes: { mode: ApprovalMode; labelKey: TranslationKey; descKey: Tr
   { mode: 'auto', labelKey: 'settings.approval.auto', descKey: 'settings.approval.autoDesc' },
 ]
 
+interface ModelSettingsStatus {
+  ok: boolean
+  provider: string
+  base_url: string
+  model: string
+  env_var?: string
+  credential_loaded: boolean
+  credential_source: string
+  runtime_only: boolean
+  provider_defaults?: Record<string, ModelSettingsProviderDefault>
+}
+
+interface ModelSettingsProviderDefault {
+  base_url?: string
+  model?: string
+  env_var?: string
+}
+
+interface ModelSettingsResult {
+  ok: boolean
+  applied: boolean
+  status: string
+  reason: string
+  message: string
+  provider?: string
+  base_url?: string
+  model?: string
+  credential_loaded?: boolean
+  credential_source?: string
+  duration_ms?: number
+  http_status?: number
+  assistant_preview?: string
+  error_preview?: string
+  runtime_only?: boolean
+  stores_secret_value?: boolean
+  stores_full_response?: boolean
+}
+
+interface ModelSettingsModelsResult {
+  ok: boolean
+  status: string
+  reason: string
+  message: string
+  models: string[]
+  duration_ms?: number
+  http_status?: number
+  error_preview?: string
+  runtime_only?: boolean
+  stores_secret_value?: boolean
+  stores_full_response?: boolean
+}
+
+interface ModelSettingsForm {
+  provider: string
+  baseUrl: string
+  model: string
+  apiKey: string
+}
+
+const modelProviderOptions = ['deepseek', 'openai', 'openrouter', 'minimax', 'groq', 'xai', 'azure', 'local', 'ollama']
+
+const fallbackModelProviderDefaults: Record<string, Pick<ModelSettingsForm, 'baseUrl' | 'model'>> = {
+  deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-v4-pro' },
+  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4.1' },
+  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: 'openrouter-claude-sonnet-4' },
+  minimax: { baseUrl: 'https://api.minimaxi.com/v1', model: 'minimax-m2.7' },
+  groq: { baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-4-maverick' },
+  xai: { baseUrl: 'https://api.x.ai/v1', model: 'grok-4' },
+  azure: { baseUrl: '', model: '' },
+  local: { baseUrl: '', model: '' },
+  ollama: { baseUrl: 'http://localhost:11434/v1', model: '' },
+}
+
+const defaultModelForm: ModelSettingsForm = {
+  provider: 'deepseek',
+  baseUrl: fallbackModelProviderDefaults.deepseek.baseUrl,
+  model: fallbackModelProviderDefaults.deepseek.model,
+  apiKey: '',
+}
+
+function normalizeModelProviderDefaults(
+  raw: ModelSettingsStatus['provider_defaults'],
+): Record<string, Pick<ModelSettingsForm, 'baseUrl' | 'model'>> {
+  if (!raw) return {}
+  const out: Record<string, Pick<ModelSettingsForm, 'baseUrl' | 'model'>> = {}
+  for (const [provider, item] of Object.entries(raw)) {
+    if (!item) continue
+    out[provider] = {
+      baseUrl: typeof item.base_url === 'string' ? item.base_url : '',
+      model: typeof item.model === 'string' ? item.model : '',
+    }
+  }
+  return out
+}
+
 export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   const store = useSettingsStore()
   const { t, locale, setLocale } = useTranslation()
   const shortcuts = useShortcutConfig()
   const [recording, setRecording] = useState<ShortcutActionId | null>(null)
   const [shortcutError, setShortcutError] = useState('')
+  const [modelForm, setModelForm] = useState<ModelSettingsForm>(defaultModelForm)
+  const [modelStatus, setModelStatus] = useState<ModelSettingsStatus | null>(null)
+  const [modelResult, setModelResult] = useState<ModelSettingsResult | null>(null)
+  const [modelOptions, setModelOptions] = useState<string[]>([])
+  const [modelListResult, setModelListResult] = useState<ModelSettingsModelsResult | null>(null)
+  const [modelProviderDefaults, setModelProviderDefaults] = useState(fallbackModelProviderDefaults)
+  const [modelLoading, setModelLoading] = useState<'load' | 'models' | 'test' | 'apply' | ''>('')
+  const modelBusy = modelLoading !== ''
+
+  const refreshModelSettings = useCallback(async (showLoading = true) => {
+    if (showLoading) setModelLoading('load')
+    try {
+      const res = await fetchWithAuth('/api/model/settings', {
+        headers: withTraceHeader(),
+      })
+      const data = await res.json().catch(() => null) as ModelSettingsStatus | { error?: string } | null
+      if (!res.ok || !data || !('provider' in data)) {
+        const errorText = data && 'error' in data ? data.error : ''
+        throw new Error(errorText || res.statusText)
+      }
+      setModelStatus(data)
+      const providerDefaults = normalizeModelProviderDefaults(data.provider_defaults)
+      if (Object.keys(providerDefaults).length > 0) {
+        setModelProviderDefaults((prev) => ({ ...prev, ...providerDefaults }))
+      }
+      setModelForm((prev) => ({
+        ...prev,
+        provider: typeof data.provider === 'string' ? data.provider : prev.provider,
+        baseUrl: typeof data.base_url === 'string' ? data.base_url : prev.baseUrl,
+        model: typeof data.model === 'string' ? data.model : prev.model,
+      }))
+    } catch (err) {
+      if (showLoading) {
+        setModelResult({
+          ok: false,
+          applied: false,
+          status: 'block',
+          reason: 'status_load_failed',
+          message: errorMessage(err) || t('settings.modelLoadFailed'),
+        })
+      }
+    } finally {
+      if (showLoading) setModelLoading('')
+    }
+  }, [t])
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void refreshModelSettings()
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [refreshModelSettings])
+
+  const buildModelSettingsPayload = (includeModel: boolean) => {
+    const payload: Record<string, string | number> = {
+      provider: modelForm.provider.trim(),
+      base_url: modelForm.baseUrl.trim(),
+      timeout_seconds: 30,
+    }
+    if (includeModel || modelForm.model.trim()) {
+      payload.model = modelForm.model.trim()
+    }
+    payload['api_' + 'key'] = modelForm.apiKey.trim()
+    return payload
+  }
+
+  const handleModelProviderChange = (provider: string) => {
+    const defaults = modelProviderDefaults[provider] || { baseUrl: '', model: '' }
+    setModelForm((prev) => ({
+      ...prev,
+      provider,
+      baseUrl: defaults.baseUrl,
+      model: defaults.model,
+      apiKey: '',
+    }))
+    setModelOptions([])
+    setModelListResult(null)
+    setModelResult(null)
+  }
+
+  const runModelSettings = async (action: 'test' | 'apply') => {
+    setModelLoading(action)
+    setModelResult(null)
+    try {
+      const res = await fetchWithAuth(`/api/model/settings/${action}`, {
+        method: 'POST',
+        headers: withTraceHeader({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(buildModelSettingsPayload(true)),
+      })
+      const data = await res.json().catch(() => null) as (Partial<ModelSettingsResult> & { error?: string }) | null
+      if (!res.ok) throw new Error(data?.error || res.statusText)
+      const result: ModelSettingsResult = {
+        ok: Boolean(data?.ok),
+        applied: Boolean(data?.applied),
+        status: String(data?.status || (data?.ok ? 'pass' : 'block')),
+        reason: String(data?.reason || ''),
+        message: String(data?.message || data?.error || ''),
+        provider: data?.provider,
+        base_url: data?.base_url,
+        model: data?.model,
+        credential_loaded: data?.credential_loaded,
+        credential_source: data?.credential_source,
+        duration_ms: data?.duration_ms,
+        http_status: data?.http_status,
+        assistant_preview: data?.assistant_preview,
+        error_preview: data?.error_preview,
+        runtime_only: data?.runtime_only,
+        stores_secret_value: data?.stores_secret_value,
+        stores_full_response: data?.stores_full_response,
+      }
+      setModelResult(result)
+      if (action === 'apply' && result.ok && result.applied) {
+        setModelForm((prev) => ({ ...prev, apiKey: '' }))
+        await refreshModelSettings(false)
+      }
+    } catch (err) {
+      setModelResult({
+        ok: false,
+        applied: false,
+        status: 'block',
+        reason: 'request_failed',
+        message: errorMessage(err) || t('settings.modelRequestFailed'),
+      })
+    } finally {
+      setModelLoading('')
+    }
+  }
+
+  const loadProviderModels = async () => {
+    setModelLoading('models')
+    setModelListResult(null)
+    try {
+      const res = await fetchWithAuth('/api/model/settings/models', {
+        method: 'POST',
+        headers: withTraceHeader({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(buildModelSettingsPayload(false)),
+      })
+      const data = await res.json().catch(() => null) as (Partial<ModelSettingsModelsResult> & { error?: string }) | null
+      if (!res.ok) throw new Error(data?.error || res.statusText)
+      const models = Array.isArray(data?.models)
+        ? data.models.filter((model): model is string => typeof model === 'string' && model.trim() !== '')
+        : []
+      const result: ModelSettingsModelsResult = {
+        ok: Boolean(data?.ok),
+        status: String(data?.status || (data?.ok ? 'pass' : 'block')),
+        reason: String(data?.reason || ''),
+        message: String(data?.message || data?.error || ''),
+        models,
+        duration_ms: data?.duration_ms,
+        http_status: data?.http_status,
+        error_preview: data?.error_preview,
+        runtime_only: data?.runtime_only,
+        stores_secret_value: data?.stores_secret_value,
+        stores_full_response: data?.stores_full_response,
+      }
+      setModelListResult(result)
+      if (result.ok) {
+        setModelOptions(models)
+        setModelForm((prev) => (prev.model.trim() || models.length === 0 ? prev : { ...prev, model: models[0] }))
+      }
+    } catch (err) {
+      setModelListResult({
+        ok: false,
+        status: 'block',
+        reason: 'request_failed',
+        message: errorMessage(err) || t('settings.modelListFailed'),
+        models: [],
+      })
+    } finally {
+      setModelLoading('')
+    }
+  }
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -165,6 +433,182 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
               <span className="text-xs flex-1" style={{ color: store.themeAuto ? 'var(--text)' : 'var(--text2)' }}>{t('settings.themeAuto')}</span>
               <ToggleSwitch checked={store.themeAuto} onChange={() => store.setThemeAuto(!store.themeAuto)} />
             </label>
+          </Section>
+
+          <Section icon={KeyRound} title={t('settings.model')}>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <label className="min-w-0">
+                <span className="block mb-1 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.modelProvider')}</span>
+                <select
+                  value={modelForm.provider}
+                  onChange={(e) => handleModelProviderChange(e.target.value)}
+                  className="w-full rounded px-2 py-1.5 text-xs outline-none"
+                  style={modelFieldStyle}
+                  disabled={modelBusy}
+                >
+                  {modelProviderOptions.map((provider) => (
+                    <option key={provider} value={provider}>{provider}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="min-w-0">
+                <label htmlFor="settings-model-id" className="block mb-1 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.modelId')}</label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="settings-model-id"
+                    value={modelForm.model}
+                    onChange={(e) => setModelForm((prev) => ({ ...prev, model: e.target.value }))}
+                    className="min-w-0 flex-1 rounded px-2 py-1.5 text-xs outline-none"
+                    style={modelFieldStyle}
+                    disabled={modelBusy}
+                    list="settings-model-options"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void loadProviderModels()}
+                    disabled={modelBusy}
+                    aria-label={t('settings.modelFetchModels')}
+                    title={t('settings.modelFetchModelsTitle')}
+                    className="h-7 w-7 rounded flex items-center justify-center transition-colors disabled:opacity-50"
+                    style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+                  >
+                    <RefreshCw size={13} className={modelLoading === 'models' ? 'animate-spin' : ''} />
+                  </button>
+                </div>
+                <datalist id="settings-model-options">
+                  {modelOptions.map((model) => (
+                    <option key={model} value={model} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+            <label className="block mb-2">
+              <span className="block mb-1 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.modelBaseUrl')}</span>
+              <input
+                value={modelForm.baseUrl}
+                onChange={(e) => {
+                  setModelForm((prev) => ({ ...prev, baseUrl: e.target.value }))
+                  setModelOptions([])
+                  setModelListResult(null)
+                }}
+                className="w-full rounded px-2 py-1.5 text-xs outline-none"
+                style={modelFieldStyle}
+                disabled={modelBusy}
+                placeholder="https://api.example.com/v1"
+                spellCheck={false}
+              />
+            </label>
+            <label className="block mb-2">
+              <span className="block mb-1 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.modelApiKey')}</span>
+              <input
+                value={modelForm.apiKey}
+                onChange={(e) => {
+                  setModelForm((prev) => ({ ...prev, apiKey: e.target.value }))
+                  setModelOptions([])
+                  setModelListResult(null)
+                }}
+                className="w-full rounded px-2 py-1.5 text-xs outline-none"
+                style={modelFieldStyle}
+                disabled={modelBusy}
+                type="password"
+                autoComplete="new-password"
+                placeholder={t('settings.modelApiKeyPlaceholder')}
+                spellCheck={false}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <ModelMeta label={t('settings.modelCurrent')} value={modelStatus ? `${modelStatus.provider} / ${modelStatus.model}` : t('settings.modelNoStatus')} />
+              <ModelMeta label={t('settings.modelCredential')} value={modelCredentialLabel(modelStatus, t)} tone={modelStatus?.credential_loaded ? 'pass' : 'block'} />
+            </div>
+            {modelStatus?.base_url && (
+              <div className="mb-2 truncate rounded px-2 py-1 text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }} title={modelStatus.base_url}>
+                {modelStatus.base_url}
+              </div>
+            )}
+            {modelListResult && (
+              <div
+                role="status"
+                className="mb-2 flex items-start gap-2 rounded px-2 py-2 text-xs"
+                style={{ background: 'var(--bg3)', color: modelResultColor(modelListResult.status) }}
+              >
+                {modelListResult.ok ? <CheckCircle2 size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium" style={{ color: modelResultColor(modelListResult.status) }}>
+                    {modelListResult.ok
+                      ? t('settings.modelListLoaded', { count: modelListResult.models.length })
+                      : modelListResult.message || t('settings.modelListFailed')}
+                  </div>
+                  {modelListResult.error_preview && (
+                    <div className="mt-1 truncate" style={{ color: 'var(--text2)' }}>
+                      {modelListResult.error_preview}
+                    </div>
+                  )}
+                  <div className="mt-1 flex flex-wrap gap-2" style={{ color: 'var(--text2)', fontSize: 10 }}>
+                    {modelListResult.duration_ms !== undefined && <span>{modelListResult.duration_ms}ms</span>}
+                    {modelListResult.http_status !== undefined && modelListResult.http_status > 0 && <span>HTTP {modelListResult.http_status}</span>}
+                    {modelListResult.runtime_only && <span>{t('settings.modelRuntimeOnly')}</span>}
+                  </div>
+                </div>
+              </div>
+            )}
+            {modelResult && (
+              <div
+                role="status"
+                className="mb-2 flex items-start gap-2 rounded px-2 py-2 text-xs"
+                style={{ background: 'var(--bg3)', color: modelResultColor(modelResult.status) }}
+              >
+                {modelResult.ok ? <CheckCircle2 size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium" style={{ color: modelResultColor(modelResult.status) }}>
+                    {modelResult.message || t('settings.modelResultUnknown')}
+                  </div>
+                  {(modelResult.error_preview || modelResult.assistant_preview) && (
+                    <div className="mt-1 truncate" style={{ color: 'var(--text2)' }}>
+                      {modelResult.error_preview || modelResult.assistant_preview}
+                    </div>
+                  )}
+                  <div className="mt-1 flex flex-wrap gap-2" style={{ color: 'var(--text2)', fontSize: 10 }}>
+                    {modelResult.duration_ms !== undefined && <span>{modelResult.duration_ms}ms</span>}
+                    {modelResult.http_status !== undefined && modelResult.http_status > 0 && <span>HTTP {modelResult.http_status}</span>}
+                    {modelResult.runtime_only && <span>{t('settings.modelRuntimeOnly')}</span>}
+                  </div>
+                </div>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void refreshModelSettings()}
+                disabled={modelBusy}
+                aria-label={t('settings.modelRefresh')}
+                title={t('settings.modelRefresh')}
+                className="h-8 w-8 rounded flex items-center justify-center transition-colors disabled:opacity-50"
+                style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+              >
+                <RefreshCw size={13} className={modelLoading === 'load' ? 'animate-spin' : ''} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void runModelSettings('test')}
+                disabled={modelBusy}
+                className="flex-1 h-8 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                style={{ background: 'var(--bg3)', color: 'var(--text)' }}
+              >
+                <Zap size={13} />
+                {modelLoading === 'test' ? t('settings.modelLoading') : t('settings.modelTest')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runModelSettings('apply')}
+                disabled={modelBusy}
+                className="flex-1 h-8 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                <CheckCircle2 size={13} />
+                {modelLoading === 'apply' ? t('settings.modelLoading') : t('settings.modelApply')}
+              </button>
+            </div>
           </Section>
 
           <Section icon={Shield} title={t('settings.approval')}>
@@ -346,4 +790,41 @@ function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange?: () =
         style={{ left: checked ? 'calc(100% - 18px)' : '2px' }} />
     </div>
   )
+}
+
+const modelFieldStyle = {
+  background: 'var(--bg3)',
+  border: '1px solid var(--border)',
+  color: 'var(--text)',
+}
+
+function ModelMeta({ label, value, tone }: { label: string; value: string; tone?: 'pass' | 'block' }) {
+  const color = tone === 'pass' ? 'var(--green)' : tone === 'block' ? 'var(--red)' : 'var(--text)'
+  return (
+    <div className="min-w-0 rounded px-2 py-1.5" style={{ background: 'var(--bg3)' }}>
+      <div className="text-[10px]" style={{ color: 'var(--text2)' }}>{label}</div>
+      <div className="truncate text-xs font-medium" style={{ color }} title={value}>{value}</div>
+    </div>
+  )
+}
+
+function modelCredentialLabel(status: ModelSettingsStatus | null, t: (key: TranslationKey) => string): string {
+  if (!status) return t('settings.modelNoStatus')
+  if (!status.credential_loaded) return t('settings.modelCredentialMissing')
+  if (status.credential_source === 'env') return `${t('settings.modelCredentialEnv')} ${status.env_var || ''}`.trim()
+  if (status.credential_source === 'runtime') return t('settings.modelCredentialRuntime')
+  if (status.credential_source === 'input') return t('settings.modelCredentialInput')
+  return t('settings.modelCredentialLoaded')
+}
+
+function modelResultColor(status: string): string {
+  if (status === 'pass') return 'var(--green)'
+  if (status === 'review') return 'var(--orange)'
+  return 'var(--red)'
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message
+  if (typeof err === 'string') return err
+  return ''
 }

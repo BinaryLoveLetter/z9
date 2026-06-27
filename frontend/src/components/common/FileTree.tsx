@@ -21,6 +21,7 @@ interface FileTreeProps {
 
 function FileTreeInner({ tree, onSelect, onToggleDir, search = '', className }: FileTreeProps) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const normalizedSearch = search.trim().toLowerCase()
 
   const toggle = (entry: FileTreeEntry) => {
     const nextExpanded = !expanded.has(entry.path)
@@ -34,8 +35,8 @@ function FileTreeInner({ tree, onSelect, onToggleDir, search = '', className }: 
 
   const renderEntry = (entry: FileTreeEntry, depth: number): React.ReactNode => {
     const isExpanded = expanded.has(entry.path)
-    const matchSearch = !search || entry.name.toLowerCase().includes(search.toLowerCase())
-    if (search && !matchSearch && !entry.isDir) return null
+    const matchSearch = !normalizedSearch || entry.name.toLowerCase().includes(normalizedSearch)
+    if (normalizedSearch && !matchSearch && !entry.isDir) return null
 
     return (
       <div key={entry.path}>
@@ -56,7 +57,7 @@ function FileTreeInner({ tree, onSelect, onToggleDir, search = '', className }: 
           </span>
         </button>
         {entry.isDir && isExpanded && entry.children?.map((child) => renderEntry(child, depth + 1))}
-        {search && !matchSearch && entry.isDir && entry.children?.map((child) => renderEntry(child, depth + 1))}
+        {normalizedSearch && !matchSearch && entry.isDir && entry.children?.map((child) => renderEntry(child, depth + 1))}
       </div>
     )
   }

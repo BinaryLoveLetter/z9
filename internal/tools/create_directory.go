@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -30,18 +29,26 @@ func (t *CreateDirectoryTool) Execute(ctx context.Context, input map[string]any,
 		return types.ToolResult{Error: "path is required", IsError: true}, nil
 	}
 
+	if result, denied := denySensitiveFileMutationTargets(path); denied {
+		return result, nil
+	}
+
 	// Resolve path
 	fullPath, err := resolveSafePath(t.workingDir, path)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 	}
 
 	// Create directory
 	if err := os.MkdirAll(fullPath, 0750); err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("failed to create directory: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("failed to create directory: %v", err), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content: fmt.Sprintf("Created directory: %s", path),
+		Content: redactedToolMessage("Created directory: %s", path),
 	}, nil
+}
+
+func (t *CreateDirectoryTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return checkFileMutationPermissions("create_directory", []string{getString(input, "path")}, ctx)
 }

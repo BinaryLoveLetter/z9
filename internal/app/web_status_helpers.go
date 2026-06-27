@@ -249,10 +249,8 @@ func (s *webServer) historyStorePath() string {
 		return ""
 	}
 	dataDir := ""
-	if s.cfg != nil && strings.TrimSpace(s.cfg.DataDir) != "" {
-		dataDir = s.cfg.DataDir
-	} else if s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.DataDir) != "" {
-		dataDir = s.app.Config.DataDir
+	if cfg := s.effectiveConfig(); cfg != nil && strings.TrimSpace(cfg.DataDir) != "" {
+		dataDir = cfg.DataDir
 	}
 	if strings.TrimSpace(dataDir) == "" {
 		return ""
@@ -704,6 +702,9 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 		return out
 	}
 	providerName := cfg.DefaultProvider
+	if providerName == "" {
+		return out
+	}
 	out.Provider = string(providerName)
 	pcfg, ok := cfg.Providers[providerName]
 	if !ok {
@@ -752,8 +753,7 @@ var (
 // 工具路径在进程生命周期内基本不变，用 sync.Once 缓存避免重复 LookPath 开销。
 func detectLocalTools() []webLocalToolStatus {
 	localToolsOnce.Do(func() {
-		tools := make([]webLocalToolStatus, 0, 5)
-		for _, tool := range []struct {
+		specs := []struct {
 			name     string
 			required bool
 		}{
@@ -762,22 +762,31 @@ func detectLocalTools() []webLocalToolStatus {
 			{name: "npm", required: true},
 			{name: "git", required: true},
 			{name: "gh", required: false},
-		} {
-			_, err := exec.LookPath(tool.name)
-			found := err == nil
-			message := "已在 PATH 中找到"
-			if !found && tool.required {
-				message = "未在 PATH 中找到，相关本地验证可能不可用"
-			} else if !found {
-				message = "未在 PATH 中找到，仅影响可选功能"
-			}
-			tools = append(tools, webLocalToolStatus{
-				Name:     tool.name,
-				Required: tool.required,
-				Found:    found,
-				Message:  message,
-			})
 		}
+		tools := make([]webLocalToolStatus, len(specs))
+		var wg sync.WaitGroup
+		wg.Add(len(specs))
+		for i, tool := range specs {
+			i, tool := i, tool
+			go func() {
+				defer wg.Done()
+				_, err := exec.LookPath(tool.name)
+				found := err == nil
+				message := "已在 PATH 中找到"
+				if !found && tool.required {
+					message = "未在 PATH 中找到，相关本地验证可能不可用"
+				} else if !found {
+					message = "未在 PATH 中找到，仅影响可选功能"
+				}
+				tools[i] = webLocalToolStatus{
+					Name:     tool.name,
+					Required: tool.required,
+					Found:    found,
+					Message:  message,
+				}
+			}()
+		}
+		wg.Wait()
 		localToolsCache = tools
 	})
 	return localToolsCache

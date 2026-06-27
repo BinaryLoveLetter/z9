@@ -94,6 +94,26 @@ function sectionIdForTab(tab: string, sections: Section[] = SECTIONS): SectionId
   return sections.find((section) => section.children?.some((child) => child.id === tab))?.id ?? 'sessions'
 }
 
+function preloadSidebarTab(tab: string) {
+  if (tab === 'workspace') {
+    void import('../inspector/WorkspaceTab')
+      .then((module) => module.preloadWorkspaceTree())
+      .catch(() => undefined)
+  }
+  if (tab === 'events') {
+    void import('../inspector/EventsTab').catch(() => undefined)
+  }
+}
+
+function preloadSidebarSection(sectionId: SectionId) {
+  if (sectionId === 'workspace') {
+    preloadSidebarTab('workspace')
+  }
+  if (sectionId === 'tools') {
+    preloadSidebarTab('events')
+  }
+}
+
 type DateGroup = { label: string; key: string; sessions: Session[] }
 
 export function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey) => string): DateGroup[] {
@@ -176,6 +196,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
 
   const openSection = useCallback((sectionId: SectionId) => {
     if (compact) setCompactExpanded(true)
+    preloadSidebarSection(sectionId)
     if (sectionId === 'sessions') {
       setSidebarTab('sessions')
       return
@@ -183,6 +204,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
     const section = sections.find((s) => s.id === sectionId)
     const next = section?.children?.find((child) => child.id === sidebarTab) ?? section?.children?.[0]
     if (next) {
+      preloadSidebarTab(next.id)
       setSidebarTab(next.id)
     }
   }, [compact, sections, setSidebarTab, sidebarTab])
@@ -308,6 +330,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
             type="button"
             key={child.id}
             onClick={() => {
+              preloadSidebarTab(child.id)
               setSidebarTab(child.id)
               if (isMobile) setMobileInspectorOpen(true)
             }}

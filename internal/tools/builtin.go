@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -174,11 +175,11 @@ func (t *ReadTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 
 	fullPath, err := resolveSafePath(t.workingDir, path)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 	}
 	content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("读取文件失败: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("读取文件失败: %v", err), IsError: true}, nil
 	}
 
 	result := string(content)
@@ -222,17 +223,21 @@ func (t *WriteTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 	path := getString(input, "file_path")
 	content := getString(input, "content")
 
+	if result, denied := denySensitiveFileMutationTargets(path); denied {
+		return result, nil
+	}
+
 	fullPath, err := resolveSafePath(t.workingDir, path)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 	}
 
 	if err := patch.AtomicWriteFile(fullPath, []byte(content)); err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("写入文件失败: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("写入文件失败: %v", err), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content:    fmt.Sprintf("文件已写入: %s (%d字节)", path, len(content)),
+		Content:    redactedToolMessage("文件已写入: %s (%d字节)", path, len(content)),
 		ToolCallID: toolCtx.CallID,
 	}, nil
 }
@@ -270,21 +275,25 @@ func (t *EditTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	newStr := getString(input, "new_string")
 	replaceAll := getBool(input, "replace_all")
 
+	if result, denied := denySensitiveFileMutationTargets(filePath); denied {
+		return result, nil
+	}
+
 	fullPath, err := resolveSafePath(t.workingDir, filePath)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 	}
 
 	content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("读取文件失败: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("读取文件失败: %v", err), IsError: true}, nil
 	}
 
 	text := string(content)
 	count := strings.Count(text, oldStr)
 	if count == 0 {
 		return types.ToolResult{
-			Error:   fmt.Sprintf("未找到要替换的文本 '%s'", truncateStr(oldStr, 80)),
+			Error:   fmt.Sprintf("未找到要替换的文本 %s", redactedRuntimeValueSummary(oldStr)),
 			IsError: true,
 		}, nil
 	}
@@ -297,11 +306,11 @@ func (t *EditTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	}
 
 	if err := patch.AtomicWriteFile(fullPath, []byte(newText)); err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("写入文件失败: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("写入文件失败: %v", err), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content:    fmt.Sprintf("文件已编辑: %s (%d处替换)", filePath, min(count, 1)),
+		Content:    redactedToolMessage("文件已编辑: %s (%d处替换)", filePath, min(count, 1)),
 		ToolCallID: toolCtx.CallID,
 	}, nil
 }
@@ -347,17 +356,21 @@ func (t *PatchTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 		NewLines:      newLines,
 	}}
 
+	if result, denied := denySensitiveFileMutationTargets(filePath); denied {
+		return result, nil
+	}
+
 	fullPath, err := resolveSafePath(t.workingDir, filePath)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 	}
 
 	if err := patch.ApplyToFile(fullPath, &patch.Patch{Hunks: hunks}); err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("patch 应用失败: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("patch 应用失败: %v", err), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content:    fmt.Sprintf("Patch 已应用: %s (%d行 → %d行)", filePath, len(oldLines), len(newLines)),
+		Content:    redactedToolMessage("Patch 已应用: %s (%d行 → %d行)", filePath, len(oldLines), len(newLines)),
 		ToolCallID: toolCtx.CallID,
 	}, nil
 }
@@ -382,6 +395,8 @@ type BashTool struct {
 	workingDir string
 }
 
+const bashCommandWaitDelay = 2 * time.Second
+
 func NewBashTool(workingDir string) *BashTool {
 	return &BashTool{
 		BaseTool:   NewBaseTool("bash", GetToolDescription("bash"), false, false, schema.BashToolSchema),
@@ -399,17 +414,14 @@ func (t *BashTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	cmdCtx, cancel := context.WithTimeout(ctx, commandDuration(timeout))
 	defer cancel()
 
-	var cmd *exec.Cmd
-	if isWindows() {
-		cmd = exec.CommandContext(cmdCtx, "cmd", "/C", command) // #nosec G204 -- this is the explicit shell command tool; execution is permission/runtime controlled.
-	} else {
-		cmd = exec.CommandContext(cmdCtx, "sh", "-c", command) // #nosec G204 -- this is the explicit shell command tool; execution is permission/runtime controlled.
+	cmd, err := newBashCommand(cmdCtx, t.workingDir, command)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	cmd.Dir = t.workingDir
 	if toolCtx.Runtime != nil {
 		wrapped, err := toolCtx.Runtime.PrepareCommand(cmdCtx, cmd)
 		if err != nil {
-			return types.ToolResult{Error: fmt.Sprintf("沙箱拒绝命令: %v", err), IsError: true}, nil
+			return types.ToolResult{Error: redactedToolMessage("沙箱拒绝命令: %v", err), IsError: true}, nil
 		}
 		cmd = wrapped
 		defer toolCtx.Runtime.CleanupCommand(cmd)
@@ -417,7 +429,7 @@ func (t *BashTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 
 	output, err := cmd.CombinedOutput()
 
-	result := string(output)
+	result := redactCommandOutput(string(output))
 	if len(result) > 100000 {
 		result = result[:100000] + "\n... [输出已截断]"
 	}
@@ -454,6 +466,111 @@ func (t *BashTool) CheckPermissions(input map[string]any, ctx types.ToolContext)
 	return engine.Check("bash", command, ctx)
 }
 
+func newBashCommand(ctx context.Context, workingDir, command string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+
+	var cmd *exec.Cmd
+	if isWindows() {
+		cmd = exec.CommandContext(ctx, "cmd.exe", "/C", command) // #nosec G204 -- explicit local shell tool; permission/runtime checks gate execution.
+	} else {
+		cmd = exec.CommandContext(ctx, "sh", "-c", command) // #nosec G204 -- explicit local shell tool; permission/runtime checks gate execution.
+	}
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
+}
+
+func resolveCommandWorkingDir(workingDir string) (string, error) {
+	if strings.TrimSpace(workingDir) == "" {
+		return "", fmt.Errorf("命令工作目录不可用: empty working directory")
+	}
+	dir, err := filepath.Abs(workingDir)
+	if err != nil {
+		return "", fmt.Errorf("命令工作目录不可用: %w", err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", fmt.Errorf("命令工作目录不可用: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("命令工作目录不可用: not a directory: %s", workingDir)
+	}
+	return dir, nil
+}
+
+func nonInteractiveCommandEnv(base []string) []string {
+	env := append([]string(nil), base...)
+	for key, value := range map[string]string{
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_OPTIONAL_LOCKS":  "0",
+		"GIT_PAGER":           "cat",
+		"PAGER":               "cat",
+		"TERM":                "dumb",
+		"NO_COLOR":            "1",
+	} {
+		env = upsertEnv(env, key, value)
+	}
+	return env
+}
+
+func upsertEnv(env []string, key, value string) []string {
+	prefix := strings.ToUpper(key) + "="
+	item := key + "=" + value
+	for i, existing := range env {
+		if strings.HasPrefix(strings.ToUpper(existing), prefix) {
+			env[i] = item
+			return env
+		}
+	}
+	return append(env, item)
+}
+
+var commandOutputSecretPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)bearer\s+[a-z0-9._~+/=-]+`),
+	regexp.MustCompile(`(?i)(api[_-]?key|token|password|secret)\s*[:=]\s*[^\s;&|]+`),
+	regexp.MustCompile(`sk-[A-Za-z0-9_-]{10,}`),
+	regexp.MustCompile(`github_pat_[A-Za-z0-9_]+`),
+	regexp.MustCompile(`ya29\.[A-Za-z0-9_-]+`),
+	regexp.MustCompile(`xox[baprs]-[A-Za-z0-9-]+`),
+}
+
+func redactCommandOutput(output string) string {
+	safe := output
+	for _, pattern := range commandOutputSecretPatterns {
+		safe = pattern.ReplaceAllStringFunc(safe, redactCommandOutputMatch)
+	}
+	return safe
+}
+
+func redactedToolMessage(format string, args ...any) string {
+	return redactCommandOutput(fmt.Sprintf(format, args...))
+}
+
+func redactCommandOutputMatch(match string) string {
+	lower := strings.ToLower(match)
+	separatorIndex := -1
+	separator := ""
+	for _, sep := range []string{":", "="} {
+		if idx := strings.Index(match, sep); idx > 0 {
+			if separatorIndex == -1 || idx < separatorIndex {
+				separatorIndex = idx
+				separator = sep
+			}
+		}
+	}
+	if separatorIndex > 0 {
+		return strings.TrimSpace(match[:separatorIndex]) + separator + "<redacted>"
+	}
+	if strings.HasPrefix(lower, "bearer ") {
+		return "Bearer <redacted>"
+	}
+	return "<redacted>"
+}
+
 // ============================================================================
 // GrepTool — 内容搜索工具
 // ============================================================================
@@ -479,7 +596,7 @@ func (t *GrepTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		var err error
 		searchPath, err = resolveSafePath(t.workingDir, searchPath)
 		if err != nil {
-			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+			return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 		}
 	}
 	fileGlob := getString(input, "glob")
@@ -490,10 +607,13 @@ func (t *GrepTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	}
 	args = append(args, pattern, searchPath)
 
-	cmd := exec.CommandContext(ctx, "rg", args...)
+	cmd, err := newGrepCommand(ctx, t.workingDir, args...)
+	if err != nil {
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
+	}
 	output, err := cmd.CombinedOutput()
 
-	result := string(output)
+	result := redactCommandOutput(string(output))
 	if len(result) > 50000 {
 		result = result[:50000] + "\n... [结果已截断]"
 	}
@@ -502,6 +622,18 @@ func (t *GrepTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	}
 
 	return types.ToolResult{Content: result, ToolCallID: toolCtx.CallID}, nil
+}
+
+func newGrepCommand(ctx context.Context, workingDir string, args ...string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, "rg", args...) // #nosec G204 -- fixed search executable; args are tool-controlled after safe path resolution.
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
 }
 
 // ============================================================================
@@ -529,13 +661,13 @@ func (t *GlobTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		var err error
 		searchPath, err = resolveSafePath(t.workingDir, searchPath)
 		if err != nil {
-			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+			return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 		}
 	}
 
 	matches, err := filepath.Glob(filepath.Join(searchPath, pattern))
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("glob 错误: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("glob 错误: %v", err), IsError: true}, nil
 	}
 
 	if len(matches) == 0 {
@@ -548,7 +680,7 @@ func (t *GlobTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		if rel == "" {
 			rel = m
 		}
-		sb.WriteString(rel + "\n")
+		sb.WriteString(redactCommandOutput(rel) + "\n")
 	}
 	result := sb.String()
 	if len(result) > 50000 {
@@ -587,13 +719,13 @@ func (t *LSTool) Execute(ctx context.Context, input map[string]any, toolCtx type
 		var err error
 		path, err = resolveSafePath(t.workingDir, path)
 		if err != nil {
-			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+			return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 		}
 	}
 
 	entries, err := os.ReadDir(path)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("读取目录失败: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("读取目录失败: %v", err), IsError: true}, nil
 	}
 
 	var sb strings.Builder
@@ -609,7 +741,7 @@ func (t *LSTool) Execute(ctx context.Context, input map[string]any, toolCtx type
 		if info != nil && !entry.IsDir() {
 			size = fmt.Sprintf(" (%s)", formatSize(info.Size()))
 		}
-		fmt.Fprintf(&sb, "%s %s%s\n", prefix, entry.Name(), size)
+		fmt.Fprintf(&sb, "%s %s%s\n", prefix, redactCommandOutput(entry.Name()), size)
 	}
 
 	return types.ToolResult{
@@ -655,8 +787,65 @@ func resolveSafePath(workingDir, path string) (string, error) {
 	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
 		return "", fmt.Errorf("拒绝访问工作目录外路径: %s", path)
 	}
+	if err := ensureNoSymlinkEscape(base, full, path); err != nil {
+		return "", err
+	}
 
 	return full, nil
+}
+
+func ensureNoSymlinkEscape(base, full, originalPath string) error {
+	baseReal, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		return fmt.Errorf("解析工作目录符号链接失败: %w", err)
+	}
+	baseReal, err = filepath.Abs(baseReal)
+	if err != nil {
+		return fmt.Errorf("解析工作目录失败: %w", err)
+	}
+
+	rel, err := filepath.Rel(base, full)
+	if err != nil {
+		return fmt.Errorf("解析相对路径失败: %w", err)
+	}
+	current := base
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		if part == "" || part == "." {
+			continue
+		}
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return fmt.Errorf("检查路径失败: %w", err)
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		resolved, err := filepath.EvalSymlinks(current)
+		if err != nil {
+			return fmt.Errorf("解析符号链接失败: %w", err)
+		}
+		resolved, err = filepath.Abs(resolved)
+		if err != nil {
+			return fmt.Errorf("解析符号链接失败: %w", err)
+		}
+		if !pathInsideBase(baseReal, resolved) {
+			return fmt.Errorf("拒绝访问工作目录外路径: %s", originalPath)
+		}
+		current = resolved
+	}
+	return nil
+}
+
+func pathInsideBase(base, target string) bool {
+	rel, err := filepath.Rel(base, target)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel))
 }
 
 func permissionMode(ctx types.ToolContext) types.PermissionMode {
@@ -706,6 +895,11 @@ func getBool(input map[string]any, key string) bool {
 
 func getStringArray(input map[string]any, key string) []string {
 	if v, ok := input[key]; ok {
+		if arr, ok := v.([]string); ok {
+			result := make([]string, len(arr))
+			copy(result, arr)
+			return result
+		}
 		if arr, ok := v.([]any); ok {
 			result := make([]string, len(arr))
 			for i, item := range arr {

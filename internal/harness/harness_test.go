@@ -119,6 +119,59 @@ func TestRun_RoutesLatestSimpleUserMessageToExecutor(t *testing.T) {
 	}
 }
 
+func TestRunTracksMutatingToolCalls(t *testing.T) {
+	provider := &mockProvider{
+		responses: []string{"调用写工具"},
+		toolCalls: []types.ToolCall{{
+			ID:    "call-mutating",
+			Name:  "mutating",
+			Input: json.RawMessage(`{}`),
+		}},
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("mutating", "mutating test tool", false, false, nil),
+		result:   types.ToolResult{Content: "ok"},
+	}
+	h := New(provider, "system", []tools.Tool{tool}, nil, "", 3, 8, types.ModeAcceptEdits, nil)
+
+	if _, err := h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "run mutating tool"}}},
+	}); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if !h.HasMutatingToolCalls() {
+		t.Fatal("expected mutating tool call to be tracked")
+	}
+	if got := h.MutatingToolCallCount(); got != 1 {
+		t.Fatalf("mutating tool count = %d, want 1", got)
+	}
+}
+
+func TestRunDoesNotTrackReadOnlyToolCalls(t *testing.T) {
+	provider := &mockProvider{
+		responses: []string{"调用只读工具"},
+		toolCalls: []types.ToolCall{{
+			ID:    "call-readonly",
+			Name:  "readonly",
+			Input: json.RawMessage(`{}`),
+		}},
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("readonly", "readonly test tool", true, true, nil),
+		result:   types.ToolResult{Content: "ok"},
+	}
+	h := New(provider, "system", []tools.Tool{tool}, nil, "", 3, 8, types.ModeAcceptEdits, nil)
+
+	if _, err := h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "run readonly tool"}}},
+	}); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if h.HasMutatingToolCalls() {
+		t.Fatal("did not expect readonly tool call to be tracked as mutating")
+	}
+}
+
 func TestRun_RoutesLatestComplexUserMessageToPlanner(t *testing.T) {
 	planner := &mockProvider{
 		responses: []string{"planner"},
@@ -841,6 +894,82 @@ func TestToolResultSessionEventIncludesErrorCause(t *testing.T) {
 		return
 	}
 	t.Fatalf("expected tool result session event, got %#v", events)
+}
+
+func TestToolBatchSummarySessionEventCapturesCountsAndRedacts(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "tool-batch-summary", "")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	toolsForHarness := []tools.Tool{
+		stubHarnessTool{
+			BaseTool: tools.NewBaseTool("read", "readonly", true, true, nil),
+			result:   types.ToolResult{Content: "read ok"},
+		},
+		stubHarnessTool{
+			BaseTool: tools.NewBaseTool("bash", "bash", false, false, nil),
+			result:   types.ToolResult{Error: "permission denied", IsError: true},
+		},
+	}
+	h := New(&mockProvider{}, "system", toolsForHarness, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	calls := []types.ToolCall{
+		{ID: "call-read", Name: "read", Input: json.RawMessage(`{"file_path":"internal/harness/tools.go"}`)},
+		{ID: "call-test", Name: "bash", Input: json.RawMessage(`{"command":"go test ./internal/harness bearer local-example-value"}`)},
+	}
+	if err := h.processToolCalls(context.Background(), calls); err != nil {
+		t.Fatalf("processToolCalls failed: %v", err)
+	}
+
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Type: types.SessionEventAgentToolBatch, Limit: 10})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("expected one tool batch event, got %#v", events)
+	}
+	data, ok := events[0].Data.(map[string]any)
+	if !ok {
+		t.Fatalf("tool batch data should be map, got %T", events[0].Data)
+	}
+	if data["tool_call_count"] != float64(2) || data["mutating_tool_call_count"] != float64(1) || data["validation_tool_call_count"] != float64(1) || data["error_count"] != float64(1) {
+		t.Fatalf("unexpected tool batch counts: %#v", data)
+	}
+	if data["primary_error_cause"] != "permission_required" {
+		t.Fatalf("primary_error_cause = %#v, want permission_required", data["primary_error_cause"])
+	}
+	if strings.Contains(anyToString(data), "local-example-value") {
+		t.Fatalf("tool batch event leaked secret-like value: %#v", data)
+	}
+}
+
+func TestBuildToolBatchSummarySeparatesUnknownToolsFromReadOnly(t *testing.T) {
+	toolMap := map[string]tools.Tool{
+		"read": stubHarnessTool{
+			BaseTool: tools.NewBaseTool("read", "readonly", true, true, nil),
+			result:   types.ToolResult{Content: "ok"},
+		},
+	}
+	calls := []types.ToolCall{
+		{ID: "call-read", Name: "read", Input: json.RawMessage(`{"file_path":"README.md"}`)},
+		{ID: "call-missing", Name: "missing.tool", Input: json.RawMessage(`{}`)},
+	}
+	results := []*executor.ToolTaskResult{
+		{CallID: "call-read", Result: types.ToolResult{Content: "ok"}},
+		{CallID: "call-missing", Result: types.ToolResult{Error: "Unknown tool 'missing.tool'", IsError: true}},
+	}
+
+	summary := buildToolBatchSummary(calls, toolMap, results)
+	if summary["read_only_tool_call_count"] != 1 || summary["mutating_tool_call_count"] != 0 || summary["unknown_tool_call_count"] != 1 {
+		t.Fatalf("unexpected tool access counts: %#v", summary)
+	}
+	if summary["primary_error_cause"] != "unknown_tool" {
+		t.Fatalf("primary_error_cause = %#v, want unknown_tool", summary["primary_error_cause"])
+	}
 }
 
 func TestProcessToolCallsRecordsUnknownToolAsToolResult(t *testing.T) {

@@ -177,3 +177,33 @@ func TestLoadHookConfigMissingFileIsIgnored(t *testing.T) {
 		t.Fatalf("missing hooks config should be ignored, got %v", err)
 	}
 }
+
+func TestLoadHookConfigEmptyWorkingDirDoesNotReadProcessCwd(t *testing.T) {
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	hookDir := filepath.Join(cwd, ".alaric")
+	if err := os.MkdirAll(hookDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	configPath := filepath.Join(hookDir, "hooks.json")
+	if err := os.WriteFile(configPath, []byte(`{
+		"hooks": [
+			{"id":"cwd-hook","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config:     &config.Config{},
+		HookEngine: hooks.NewEngine(),
+	}
+	if err := application.loadHookConfig(); err != nil {
+		t.Fatalf("loadHookConfig failed: %v", err)
+	}
+
+	summary := application.HookEngine.Summary()
+	if summary.TotalHandlers != 0 {
+		t.Fatalf("empty working dir should not load hooks from process cwd: %#v", summary.Handlers)
+	}
+}

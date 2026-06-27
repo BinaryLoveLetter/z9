@@ -90,6 +90,40 @@ func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	}
 }
 
+func TestWebCommandContextUsesConfiguredWorkingDir(t *testing.T) {
+	configDir := t.TempDir()
+	servicesDir := t.TempDir()
+	srv := &webServer{
+		cfg: &config.Config{WorkingDir: configDir},
+		app: &App{CommandServices: &commands.ServiceContext{WorkingDir: servicesDir}},
+	}
+
+	ctx := srv.webCommandContext("session-1", &webSession{}, nil, "/status")
+
+	if ctx.WorkingDir != servicesDir {
+		t.Fatalf("command context working dir = %q, want command services dir %q", ctx.WorkingDir, servicesDir)
+	}
+	if ctx.Services == nil || ctx.Services.WorkingDir != servicesDir {
+		t.Fatalf("command services copy missing working dir: %#v", ctx.Services)
+	}
+}
+
+func TestWebStartMaxTurnsUsesEffectiveConfig(t *testing.T) {
+	srv := &webServer{cfg: &config.Config{MaxTurns: 7}, app: &App{}}
+
+	if got := srv.webStartMaxTurns(); got != 7 {
+		t.Fatalf("webStartMaxTurns = %d, want effective config value", got)
+	}
+}
+
+func TestWebStartMaxTurnsFallbackKeepsHarnessDefault(t *testing.T) {
+	srv := &webServer{app: &App{}}
+
+	if got := srv.webStartMaxTurns(); got != 0 {
+		t.Fatalf("webStartMaxTurns = %d, want 0 to keep harness default", got)
+	}
+}
+
 func TestInferWebTaskIntent(t *testing.T) {
 	cases := []struct {
 		name string

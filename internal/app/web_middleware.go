@@ -75,7 +75,7 @@ func requestHasBearerAPIToken(r *http.Request, token string) bool {
 }
 
 func requestHasAuthCookie(store *webAuthSessionStore, r *http.Request, token string) bool {
-	if token == "" || r == nil {
+	if token == "" || r == nil || store == nil {
 		return false
 	}
 	cookie, err := r.Cookie(webAuthCookieName)
@@ -183,13 +183,21 @@ func checkAPIToken(store *webAuthSessionStore, next http.Handler) http.Handler {
 }
 
 func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	token := apiToken()
 	if token == "" {
 		webJSON(w, http.StatusOK, map[string]any{"ok": true, "auth": "disabled"})
+		return
+	}
+	if r.Method == http.MethodGet {
+		if requestHasAuthCookie(s.authSessionStore, r, token) || requestHasBearerAPIToken(r, token) {
+			webJSON(w, http.StatusOK, map[string]any{"ok": true, "authenticated": true})
+			return
+		}
+		webJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "authenticated": false, "error": "unauthorized"})
 		return
 	}
 	if !requestHasBearerAPIToken(r, token) {

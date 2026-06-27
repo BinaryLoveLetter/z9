@@ -40,7 +40,7 @@ func (t *AgentSpawnTool) Execute(ctx context.Context, input map[string]any, tool
 	maxTurns := getInt(input, "max_turns")
 
 	agentConfig := map[string]any{
-		"prompt":    prompt,
+		"prompt":    redactedRuntimeValueSummary(prompt),
 		"label":     label,
 		"model":     model,
 		"max_turns": maxTurns,
@@ -75,7 +75,7 @@ func (t *AgentSendMessageTool) Execute(ctx context.Context, input map[string]any
 	}
 
 	return types.ToolResult{
-		Content: fmt.Sprintf("消息已发送到 Agent %s: %s", agentID, message),
+		Content: fmt.Sprintf("消息已发送到 Agent %s: %s", agentID, redactedRuntimeValueSummary(message)),
 	}, nil
 }
 

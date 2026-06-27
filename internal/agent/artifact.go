@@ -12,24 +12,40 @@ import (
 // It is emitted as a session event after the agent completes and persisted
 // to the session event log for frontend display and replay.
 type RunArtifact struct {
-	ThreadID      string    `json:"thread_id"`
-	AgentName     string    `json:"agent_name"`
-	AgentRole     string    `json:"agent_role"`
-	Status        string    `json:"status"` // completed / failed / stopped
-	DiffStat      string    `json:"diff_stat,omitempty"`
-	DiffFiles     []string  `json:"diff_files,omitempty"`
-	DiffCount     int       `json:"diff_count"`
-	TestOutput    string    `json:"test_output,omitempty"`
-	ErrorMessage  string    `json:"error_message,omitempty"`
-	Summary       string    `json:"summary,omitempty"`
-	FilesCreated  []string  `json:"files_created,omitempty"`
-	FilesModified []string  `json:"files_modified,omitempty"`
-	FilesDeleted  []string  `json:"files_deleted,omitempty"`
-	DurationMs    int64     `json:"duration_ms"`
-	ToolCalls     int       `json:"tool_calls"`
-	StartedAt     time.Time `json:"started_at"`
-	FinishedAt    time.Time `json:"finished_at"`
-	Worktree      string    `json:"worktree,omitempty"`
+	ThreadID              string            `json:"thread_id"`
+	AgentName             string            `json:"agent_name"`
+	AgentRole             string            `json:"agent_role"`
+	Status                string            `json:"status"` // completed / failed / stopped
+	DiffStat              string            `json:"diff_stat,omitempty"`
+	DiffFiles             []string          `json:"diff_files,omitempty"`
+	DiffCount             int               `json:"diff_count"`
+	TestOutput            string            `json:"test_output,omitempty"`
+	ErrorMessage          string            `json:"error_message,omitempty"`
+	Summary               string            `json:"summary,omitempty"`
+	FilesCreated          []string          `json:"files_created,omitempty"`
+	FilesModified         []string          `json:"files_modified,omitempty"`
+	FilesDeleted          []string          `json:"files_deleted,omitempty"`
+	DurationMs            int64             `json:"duration_ms"`
+	ToolCalls             int               `json:"tool_calls"`
+	StartedAt             time.Time         `json:"started_at"`
+	FinishedAt            time.Time         `json:"finished_at"`
+	Worktree              string            `json:"worktree,omitempty"`
+	WorktreeRetained      bool              `json:"worktree_retained,omitempty"`
+	ReviewStatus          string            `json:"review_status,omitempty"` // none / ready / manual_review / unavailable / applied / discarded / manual_merged
+	ReviewAction          string            `json:"review_action,omitempty"` // none / open_review / discard / manual_merge
+	ReviewReason          string            `json:"review_reason,omitempty"`
+	ReviewResolvedAt      *time.Time        `json:"review_resolved_at,omitempty"`
+	ReviewRemovedWorktree string            `json:"review_removed_worktree,omitempty"`
+	ReviewResolution      *ReviewResolution `json:"review_resolution,omitempty"`
+}
+
+type ReviewResolution struct {
+	Status          string     `json:"status,omitempty"`
+	Action          string     `json:"action,omitempty"`
+	Reason          string     `json:"reason,omitempty"`
+	ResolvedAt      *time.Time `json:"resolved_at,omitempty"`
+	RemovedWorktree string     `json:"removed_worktree,omitempty"`
+	FileCount       int        `json:"file_count,omitempty"`
 }
 
 // ToJSON marshals the artifact to JSON bytes.
@@ -48,6 +64,7 @@ func RunArtifactFromJSON(raw any) (*RunArtifact, error) {
 	if err := json.Unmarshal(b, &a); err != nil {
 		return nil, err
 	}
+	a.EnsureReviewMetadata()
 	return &a, nil
 }
 
@@ -102,6 +119,7 @@ func BuildRunArtifact(params ArtifactParams) *RunArtifact {
 	if len(params.DiffStat) > 0 {
 		classifyFilesFromDiffStat(params.DiffStat, artifact)
 	}
+	artifact.EnsureReviewMetadata()
 
 	return artifact
 }
@@ -121,6 +139,120 @@ type ArtifactParams struct {
 	DurationMs    int64
 	StartedAt     time.Time
 	FinishedAt    time.Time
+}
+
+// EnsureReviewMetadata derives local review/apply/discard hints from the
+// retained worktree and diff shape. Existing explicit metadata is preserved.
+func (a *RunArtifact) EnsureReviewMetadata() {
+	if a == nil {
+		return
+	}
+	a.WorktreeRetained = strings.TrimSpace(a.Worktree) != ""
+	status, action, reason := deriveReviewMetadata(a)
+	if a.ReviewStatus == "" {
+		a.ReviewStatus = status
+	}
+	if a.ReviewAction == "" {
+		a.ReviewAction = action
+	}
+	if a.ReviewReason == "" {
+		a.ReviewReason = reason
+	}
+	if a.ReviewResolution == nil {
+		a.ReviewResolution = deriveReviewResolution(a)
+	}
+}
+
+func deriveReviewMetadata(a *RunArtifact) (status, action, reason string) {
+	diffCount := a.DiffCount
+	if len(a.DiffFiles) > diffCount {
+		diffCount = len(a.DiffFiles)
+	}
+	if !a.WorktreeRetained {
+		if diffCount > 0 {
+			return "unavailable", "none", "diff files exist but retained worktree is unavailable"
+		}
+		return "none", "none", "no retained worktree changes"
+	}
+	if diffCount == 0 {
+		return "manual_review", "discard", "worktree retained but no reviewable file changes were captured"
+	}
+	if strings.TrimSpace(a.Status) != string(types.AgentThreadCompleted) {
+		return "manual_review", "manual_merge", "agent did not complete cleanly; inspect retained worktree before applying"
+	}
+	return "ready", "open_review", "retained worktree changes are ready for local review, apply, or discard"
+}
+
+func NewReviewResolution(status, reason string, resolvedAt *time.Time, removedWorktree string, fileCount int) *ReviewResolution {
+	action := reviewResolutionAction(status)
+	if action == "" {
+		return nil
+	}
+	if fileCount < 0 {
+		fileCount = 0
+	}
+	return &ReviewResolution{
+		Status:          status,
+		Action:          action,
+		Reason:          reason,
+		ResolvedAt:      resolvedAt,
+		RemovedWorktree: removedWorktree,
+		FileCount:       fileCount,
+	}
+}
+
+func deriveReviewResolution(a *RunArtifact) *ReviewResolution {
+	if a == nil {
+		return nil
+	}
+	return NewReviewResolution(a.ReviewStatus, a.ReviewReason, a.ReviewResolvedAt, a.ReviewRemovedWorktree, reviewFileCount(a))
+}
+
+func reviewResolutionAction(status string) string {
+	switch strings.TrimSpace(status) {
+	case "applied":
+		return "apply"
+	case "discarded":
+		return "discard"
+	case "manual_merged":
+		return "manual_merge"
+	default:
+		return ""
+	}
+}
+
+func reviewFileCount(a *RunArtifact) int {
+	if a == nil {
+		return 0
+	}
+	seen := map[string]bool{}
+	for _, file := range a.DiffFiles {
+		if strings.TrimSpace(file) != "" {
+			seen[file] = true
+		}
+	}
+	for _, file := range a.FilesCreated {
+		if strings.TrimSpace(file) != "" {
+			seen[file] = true
+		}
+	}
+	for _, file := range a.FilesModified {
+		if strings.TrimSpace(file) != "" {
+			seen[file] = true
+		}
+	}
+	for _, file := range a.FilesDeleted {
+		if strings.TrimSpace(file) != "" {
+			seen[file] = true
+		}
+	}
+	if len(seen) > 0 {
+		return len(seen)
+	}
+	if a.DiffCount > 0 {
+		return a.DiffCount
+	}
+	return 0
 }
 
 // classifyFilesFromDiffStat parses git diff --stat output to categorize files

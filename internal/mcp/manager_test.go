@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -59,8 +60,32 @@ func TestManagerStartsServerAndExposesTool(t *testing.T) {
 	if decision.Behavior != "ask" {
 		t.Fatalf("default MCP permission should ask, got %#v", decision)
 	}
-	result, err := tools.ExecuteTool(context.Background(), tls[0], map[string]any{"message": "hello"}, types.ToolContext{
+	decision = tls[0].CheckPermissions(map[string]any{"message": "hello"}, types.ToolContext{
 		Permissions: &types.PermissionContext{Mode: types.ModeAcceptEdits},
+	})
+	if decision.Behavior != "ask" {
+		t.Fatalf("accept_edits should not auto-allow remote MCP tools, got %#v", decision)
+	}
+	decision = tls[0].CheckPermissions(map[string]any{"message": "hello"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModePlan},
+	})
+	if decision.Behavior != "deny" {
+		t.Fatalf("plan mode should deny remote MCP tools, got %#v", decision)
+	}
+	decision = tls[0].CheckPermissions(map[string]any{"message": "hello"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeDontAsk},
+	})
+	if decision.Behavior != "deny" {
+		t.Fatalf("dont_ask should deny remote MCP tools, got %#v", decision)
+	}
+	decision = tls[0].CheckPermissions(map[string]any{"message": "hello"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeBypass},
+	})
+	if decision.Behavior != "allow" {
+		t.Fatalf("bypass_permissions should allow remote MCP tools, got %#v", decision)
+	}
+	result, err := tools.ExecuteTool(context.Background(), tls[0], map[string]any{"message": "hello"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeBypass},
 	})
 	if err != nil {
 		t.Fatalf("ExecuteTool failed: %v", err)
@@ -69,6 +94,198 @@ func TestManagerStartsServerAndExposesTool(t *testing.T) {
 		t.Fatalf("unexpected remote result: %#v", result)
 	}
 }
+
+func TestClientConnectUsesBoundedNonInteractiveCommand(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	clientCfg := ClientConfig{
+		Name:    "z9",
+		Version: "test",
+		Command: os.Args[0],
+		Args:    []string{"-test.run=TestFakeMCPServerHelper"},
+		Env: map[string]string{
+			"Z9_MCP_FAKE_SERVER":  "1",
+			"Z9_MCP_TEST_ENV":     "kept",
+			"GIT_TERMINAL_PROMPT": "1",
+			"NO_COLOR":            "0",
+		},
+	}
+	client := NewClient(clientCfg)
+	if err := client.Connect(ctx, clientCfg); err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer client.Close()
+
+	if client.cmd == nil {
+		t.Fatal("expected MCP client command to be retained")
+	}
+	if client.cmd.WaitDelay != mcpClientCommandWaitDelay {
+		t.Fatalf("WaitDelay = %s, want %s", client.cmd.WaitDelay, mcpClientCommandWaitDelay)
+	}
+	for key, want := range map[string]string{
+		"Z9_MCP_TEST_ENV":     "kept",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_OPTIONAL_LOCKS":  "0",
+		"GIT_PAGER":           "cat",
+		"PAGER":               "cat",
+		"TERM":                "dumb",
+		"NO_COLOR":            "1",
+	} {
+		if got := commandEnvValue(client.cmd.Env, key); got != want {
+			t.Fatalf("%s = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestRemoteToolPermissionRequestRedactsInput(t *testing.T) {
+	runtime := &recordingRemoteToolRuntime{
+		requestDecision: types.PermissionDecision{Behavior: "deny", Reason: "not approved"},
+	}
+	tool := &remoteTool{
+		server: "filesystem",
+		remote: "write_file",
+		def: tools.ToolDef{
+			Name: "mcp_filesystem_write_file",
+		},
+	}
+
+	result, err := tools.ExecuteTool(context.Background(), tool, map[string]any{
+		"token": "demo-value",
+		"path":  "private/path",
+	}, types.ToolContext{
+		Runtime:     runtime,
+		Permissions: &types.PermissionContext{Mode: types.ModeDefault},
+	})
+	if err != nil {
+		t.Fatalf("ExecuteTool returned unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatal("expected denied remote MCP tool call to return an error")
+	}
+	if runtime.requestCalls != 1 {
+		t.Fatalf("expected one permission request, got %d", runtime.requestCalls)
+	}
+	if runtime.lastRequest.Rule != "filesystem/write_file" {
+		t.Fatalf("permission rule should keep server/tool only, got %#v", runtime.lastRequest)
+	}
+	gotArguments := fmt.Sprintf("%v", runtime.lastRequest.Input["arguments"])
+	if gotArguments != "<redacted>" {
+		t.Fatalf("permission request should redact remote MCP arguments, got %q", gotArguments)
+	}
+	gotInput := fmt.Sprintf("%v", runtime.lastRequest.Input)
+	if strings.Contains(gotInput, "demo-value") || strings.Contains(gotInput, "private/path") || strings.Contains(gotInput, "token") {
+		t.Fatalf("permission request leaked raw remote MCP input: %q", gotInput)
+	}
+}
+
+func TestRemoteToolExecuteRedactsReturnedText(t *testing.T) {
+	tool := &remoteTool{
+		server: "filesystem",
+		remote: "read_secret",
+		client: &recordingMCPClient{
+			result: &CallToolResult{
+				Content: []ContentBlock{
+					{Type: "text", Text: "api_key=demo-value\nsafe line"},
+				},
+				IsError: true,
+			},
+		},
+		def: tools.ToolDef{
+			Name: "mcp_filesystem_read_secret",
+		},
+	}
+
+	result, err := tool.Execute(context.Background(), map[string]any{"path": "safe.txt"}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("Execute returned unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatal("expected remote MCP error result to stay marked as error")
+	}
+	for label, text := range map[string]string{"content": result.Content, "error": result.Error} {
+		if strings.Contains(text, "demo-value") {
+			t.Fatalf("%s leaked remote MCP secret value: %q", label, text)
+		}
+		if !strings.Contains(text, "api_key=<redacted>") || !strings.Contains(text, "safe line") {
+			t.Fatalf("%s should scrub secret and keep safe text, got %q", label, text)
+		}
+	}
+}
+
+func TestSafeMCPStatusCommandRedactsURLCredentialsAndQuery(t *testing.T) {
+	got := safeMCPStatusCommand("https://user:secret-token@example.com/mcp?api_key=demo-value#token-fragment")
+	if got != "https://example.com/mcp" {
+		t.Fatalf("safeMCPStatusCommand URL = %q", got)
+	}
+	if strings.Contains(got, "secret-token") || strings.Contains(got, "demo-value") || strings.Contains(got, "token-fragment") {
+		t.Fatalf("status command leaked URL secret material: %q", got)
+	}
+
+	got = safeMCPStatusCommand("node ./server.js --header 'bearer local-example-value'")
+	if strings.Contains(got, "local-example-value") {
+		t.Fatalf("status command leaked token-shaped command text: %q", got)
+	}
+}
+
+func commandEnvValue(env []string, key string) string {
+	prefix := strings.ToUpper(key) + "="
+	for _, item := range env {
+		if strings.HasPrefix(strings.ToUpper(item), prefix) {
+			return strings.TrimPrefix(item, item[:len(prefix)])
+		}
+	}
+	return ""
+}
+
+type recordingRemoteToolRuntime struct {
+	requestDecision types.PermissionDecision
+	requestCalls    int
+	lastRequest     types.PermissionRequestData
+}
+
+func (r *recordingRemoteToolRuntime) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
+	r.requestCalls++
+	r.lastRequest = data
+	if r.requestDecision.Behavior != "" {
+		return r.requestDecision
+	}
+	return types.PermissionDecision{Behavior: "deny", Reason: "test runtime denied"}
+}
+
+func (r *recordingRemoteToolRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
+	return cmd, nil
+}
+
+func (r *recordingRemoteToolRuntime) CleanupCommand(cmd *exec.Cmd) {}
+
+func (r *recordingRemoteToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
+	return types.HookDecision{Outcome: "allow"}
+}
+
+func (r *recordingRemoteToolRuntime) PostToolUse(ctx context.Context, data types.ToolHookData, result types.ToolResult) {
+}
+
+type recordingMCPClient struct {
+	result *CallToolResult
+	err    error
+}
+
+func (c *recordingMCPClient) CallTool(ctx context.Context, name string, arguments map[string]any) (*CallToolResult, error) {
+	if c.err != nil {
+		return nil, c.err
+	}
+	if c.result == nil {
+		return &CallToolResult{}, nil
+	}
+	return c.result, nil
+}
+
+func (c *recordingMCPClient) GetServerInfo() *ServerInfo { return nil }
+func (c *recordingMCPClient) Tools() []ToolDef           { return nil }
+func (c *recordingMCPClient) Resources() []Resource      { return nil }
+func (c *recordingMCPClient) Prompts() []Prompt          { return nil }
+func (c *recordingMCPClient) Close() error               { return nil }
 
 func TestManagerRecordsDisabledAndFailedServers(t *testing.T) {
 	disabled := false

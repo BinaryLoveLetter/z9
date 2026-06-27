@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -24,7 +26,7 @@ type TestCoverageTool struct {
 
 func NewTestCoverageTool(workingDir string) *TestCoverageTool {
 	return &TestCoverageTool{
-		BaseTool: NewBaseTool("test_coverage", GetToolDescription("test_coverage"), true, true, []schema.Field{
+		BaseTool: NewBaseTool("test_coverage", GetToolDescription("test_coverage"), false, false, []schema.Field{
 			{Name: "file_path", Type: schema.TypeString, Description: "文件路径（可选，分析整个项目）"},
 			{Name: "language", Type: schema.TypeString, Description: "编程语言（可选，自动检测）"},
 		}),
@@ -41,12 +43,48 @@ func (t *TestCoverageTool) Execute(ctx context.Context, input map[string]any, to
 		language = detectLanguage(filePath)
 	}
 
-	// 根据语言执行覆盖率分析
+	cmd, err := newTestCoverageCommand(ctx, t.workingDir, language, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
+	out, err := cmd.CombinedOutput()
+	content := redactCommandOutput(string(out))
+	if err != nil {
+		return types.ToolResult{
+			Content: content,
+			IsError: false, // 测试失败不是工具错误
+		}, nil
+	}
+
+	return types.ToolResult{
+		Content: content,
+	}, nil
+}
+
+func (t *TestCoverageTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	filePath := getString(input, "file_path")
+	language := getString(input, "language")
+	if language == "" && filePath != "" {
+		language = detectLanguage(filePath)
+	}
+	return checkTestExecutionPermission("test_coverage", testExecutionOperation(language, filePath), ctx)
+}
+
+func newTestCoverageCommand(ctx context.Context, workingDir, language, filePath string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+
 	var cmd *exec.Cmd
 	switch language {
 	case "go":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", filePath) // #nosec G204 -- test executable is selected from a language whitelist.
+			target, err := safeTestCommandTarget(workingDir, filePath)
+			if err != nil {
+				return nil, err
+			}
+			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", target) // #nosec G204 -- test executable is selected from a language whitelist.
 		} else {
 			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", "./...") // #nosec G204 -- test executable is selected from a language whitelist.
 		}
@@ -55,21 +93,95 @@ func (t *TestCoverageTool) Execute(ctx context.Context, input map[string]any, to
 	case "python":
 		cmd = exec.CommandContext(ctx, "pytest", "--cov", "--cov-report=term-missing") // #nosec G204 -- test executable is selected from a language whitelist.
 	default:
-		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
+		return nil, fmt.Errorf("unsupported language: %s", language)
 	}
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
+}
 
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
+func coverageMutationPaths(language string) []string {
+	switch language {
+	case "go":
+		return []string{"coverage.out"}
+	case "javascript", "typescript":
+		return []string{"coverage"}
+	case "python":
+		return []string{".coverage", "htmlcov"}
+	default:
+		return []string{"coverage.out", "coverage", ".coverage", "htmlcov"}
+	}
+}
+
+func checkTestExecutionPermission(toolName, operation string, ctx types.ToolContext) types.PermissionDecision {
+	operation = redactCommandOutput(strings.TrimSpace(operation))
+	if operation == "" {
+		operation = toolName
+	}
+	rule := toolName
+	if operation != toolName {
+		rule = toolName + ":" + operation
+	}
+	if ctx.PermChecker != nil {
+		return ctx.PermChecker.Check(toolName, operation, ctx)
+	}
+	if ctx.Permissions != nil {
+		switch ctx.Permissions.Mode {
+		case types.ModeBypass:
+			return types.PermissionDecision{Behavior: "allow", Reason: "bypass_permissions mode", Rule: rule}
+		case types.ModeDontAsk:
+			return types.PermissionDecision{Behavior: "deny", Reason: "test execution requires confirmation", Rule: rule}
+		case types.ModePlan:
+			return types.PermissionDecision{Behavior: "deny", Reason: "test execution not allowed in plan mode", Rule: rule}
+		}
+	}
+	return types.PermissionDecision{Behavior: "ask", Reason: "test execution requires confirmation", Rule: rule}
+}
+
+func testExecutionOperation(language, filePath string) string {
+	parts := []string{}
+	if strings.TrimSpace(language) != "" {
+		parts = append(parts, strings.TrimSpace(language))
+	}
+	if strings.TrimSpace(filePath) != "" {
+		parts = append(parts, strings.TrimSpace(filePath))
+	}
+	return strings.Join(parts, ":")
+}
+
+func safeTestCommandTarget(workingDir, filePath string) (string, error) {
+	filePath = strings.TrimSpace(filePath)
+	if filePath == "" {
+		return "", nil
+	}
+	fullPath, err := resolveSafePath(workingDir, filePath)
 	if err != nil {
-		return types.ToolResult{
-			Content: string(out),
-			IsError: false, // 测试失败不是工具错误
-		}, nil
+		return "", err
 	}
+	if filepath.IsAbs(filePath) {
+		base, err := filepath.Abs(workingDir)
+		if err != nil {
+			return "", fmt.Errorf("解析工作目录失败: %w", err)
+		}
+		rel, err := filepath.Rel(base, fullPath)
+		if err != nil {
+			return "", fmt.Errorf("解析相对路径失败: %w", err)
+		}
+		return localTestTarget(rel), nil
+	}
+	return localTestTarget(filePath), nil
+}
 
-	return types.ToolResult{
-		Content: string(out),
-	}, nil
+func localTestTarget(target string) string {
+	target = strings.TrimSpace(filepath.ToSlash(target))
+	if target == "" {
+		return ""
+	}
+	if target == "." || strings.HasPrefix(target, "./") {
+		return target
+	}
+	return "./" + target
 }
 
 // TestSmartGenerateTool 智能测试生成工具
@@ -105,8 +217,10 @@ func (t *TestSmartGenerateTool) Execute(ctx context.Context, input map[string]an
 		language = detectLanguage(filePath)
 	}
 
-	// 读取源文件内容
-	fullPath := t.workingDir + "/" + filePath
+	fullPath, err := resolveSafePath(t.workingDir, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
 	content, err := readFileContent(fullPath)
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
@@ -208,12 +322,48 @@ func (t *TestRunTool) Execute(ctx context.Context, input map[string]any, toolCtx
 		language = detectLanguage(filePath)
 	}
 
-	// 构建命令
+	cmd, err := newTestRunCommand(ctx, t.workingDir, language, filePath, verbose)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
+	out, err := cmd.CombinedOutput()
+	content := redactCommandOutput(string(out))
+	if err != nil {
+		return types.ToolResult{
+			Content: content,
+			IsError: false, // 测试失败不是工具错误
+		}, nil
+	}
+
+	return types.ToolResult{
+		Content: content,
+	}, nil
+}
+
+func (t *TestRunTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	filePath := getString(input, "file_path")
+	language := getString(input, "language")
+	if language == "" && filePath != "" {
+		language = detectLanguage(filePath)
+	}
+	return checkTestExecutionPermission("test_run", testExecutionOperation(language, filePath), ctx)
+}
+
+func newTestRunCommand(ctx context.Context, workingDir, language, filePath string, verbose bool) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+
 	var cmd *exec.Cmd
 	switch language {
 	case "go":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "go", "test", "-v", filePath) // #nosec G204 -- test executable is selected from a language whitelist.
+			target, err := safeTestCommandTarget(workingDir, filePath)
+			if err != nil {
+				return nil, err
+			}
+			cmd = exec.CommandContext(ctx, "go", "test", "-v", target) // #nosec G204 -- test executable is selected from a language whitelist.
 		} else {
 			cmd = exec.CommandContext(ctx, "go", "test", "-v", "./...") // #nosec G204 -- test executable is selected from a language whitelist.
 		}
@@ -226,21 +376,12 @@ func (t *TestRunTool) Execute(ctx context.Context, input map[string]any, toolCtx
 			cmd = exec.CommandContext(ctx, "pytest") // #nosec G204 -- test executable is selected from a language whitelist.
 		}
 	default:
-		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
+		return nil, fmt.Errorf("unsupported language: %s", language)
 	}
-
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return types.ToolResult{
-			Content: string(out),
-			IsError: false, // 测试失败不是工具错误
-		}, nil
-	}
-
-	return types.ToolResult{
-		Content: string(out),
-	}, nil
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
 }
 
 // TestReportTool 测试报告工具
@@ -251,7 +392,7 @@ type TestReportTool struct {
 
 func NewTestReportTool(workingDir string) *TestReportTool {
 	return &TestReportTool{
-		BaseTool: NewBaseTool("test_report", GetToolDescription("test_report"), true, true, []schema.Field{
+		BaseTool: NewBaseTool("test_report", GetToolDescription("test_report"), false, false, []schema.Field{
 			{Name: "file_path", Type: schema.TypeString, Description: "测试结果文件路径（可选）"},
 			{Name: "format", Type: schema.TypeString, Description: "报告格式：text, json, html"},
 		}),
@@ -270,7 +411,10 @@ func (t *TestReportTool) Execute(ctx context.Context, input map[string]any, tool
 	// 读取测试结果
 	var content string
 	if filePath != "" {
-		fullPath := t.workingDir + "/" + filePath
+		fullPath, err := resolveSafePath(t.workingDir, filePath)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		}
 		data, err := readFileContent(fullPath)
 		if err != nil {
 			return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
@@ -278,14 +422,13 @@ func (t *TestReportTool) Execute(ctx context.Context, input map[string]any, tool
 		content = data
 	} else {
 		// 运行测试并获取结果
-		cmd := exec.Command("go", "test", "-v", "./...")
-		cmd.Dir = t.workingDir
-		out, err := cmd.CombinedOutput()
+		cmd, err := newTestRunCommand(ctx, t.workingDir, "go", "", true)
 		if err != nil {
-			content = string(out)
-		} else {
-			content = string(out)
+			return types.ToolResult{Error: err.Error(), IsError: true}, nil
 		}
+		out, err := cmd.CombinedOutput()
+		content = redactCommandOutput(string(out))
+		_ = err // 测试失败不是报告生成错误，报告内容保留脱敏后的测试输出。
 	}
 
 	// 生成报告
@@ -296,13 +439,24 @@ func (t *TestReportTool) Execute(ctx context.Context, input map[string]any, tool
 	}, nil
 }
 
+func (t *TestReportTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	filePath := getString(input, "file_path")
+	if filePath != "" {
+		if ctx.PermChecker != nil {
+			return ctx.PermChecker.Check("read", filePath, ctx)
+		}
+		return types.PermissionDecision{Behavior: "allow", Reason: "test_report reads an existing report file"}
+	}
+	return checkTestExecutionPermission("test_report", "go", ctx)
+}
+
 // generateTestReport 生成测试报告
 func generateTestReport(content string, format string) string {
 	switch format {
 	case "json":
 		return fmt.Sprintf(`{"content": %q}`, content)
 	case "html":
-		return fmt.Sprintf("<html><body><pre>%s</pre></body></html>", content)
+		return fmt.Sprintf("<html><body><pre>%s</pre></body></html>", html.EscapeString(content))
 	default:
 		return content
 	}
@@ -329,8 +483,10 @@ func (t *TestQualityTool) Execute(ctx context.Context, input map[string]any, too
 		return types.ToolResult{Error: "file_path is required", IsError: true}, nil
 	}
 
-	// 读取测试文件内容
-	fullPath := t.workingDir + "/" + filePath
+	fullPath, err := resolveSafePath(t.workingDir, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
 	content, err := readFileContent(fullPath)
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil

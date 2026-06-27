@@ -8,6 +8,24 @@ $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..")
 
+function ConvertTo-SafeText {
+    param([AllowNull()][object]$Value)
+
+    if ($null -eq $Value) {
+        return ""
+    }
+
+    $safe = [string]$Value
+    $safe = $safe -replace '(?i)(api[_-]?key|token|bearer|password|secret)\s*[:=]\s*[^,\s;''"]+', '$1=[redacted]'
+    $safe = $safe -replace '(?i)Bearer\s+[A-Za-z0-9._~+/\-]+=*', 'Bearer [redacted]'
+    $safe = $safe -replace 'sk-[A-Za-z0-9_\-]{8,}', 'sk-[redacted]'
+    $safe = $safe -replace 'github_pat_[A-Za-z0-9_]{8,}', 'github_pat_[redacted]'
+    $safe = $safe -replace 'gh[pousr]_[A-Za-z0-9_]{8,}', 'gh[redacted]'
+    $safe = $safe -replace 'ya29\.[A-Za-z0-9_\-]+', 'ya29.[redacted]'
+    $safe = $safe -replace 'xox[baprs]-[A-Za-z0-9\-]+', 'xox[redacted]'
+    return $safe
+}
+
 function Get-RelativeRepoPath {
     param([string]$Path)
 
@@ -22,7 +40,7 @@ function Assert-InRepo {
     $root = [System.IO.Path]::GetFullPath($repoRoot.Path).TrimEnd('\', '/')
     $target = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
     if (-not ($target.Equals($root, [System.StringComparison]::OrdinalIgnoreCase) -or $target.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase))) {
-        throw "cleanup target must stay inside repository: $Path"
+        throw "cleanup target must stay inside repository: $(ConvertTo-SafeText $Path)"
     }
 }
 
@@ -36,7 +54,7 @@ function Test-GitIgnored {
 function Get-PathSizeBytes {
     param([string]$Path)
 
-    if (Test-Path $Path -PathType Leaf) {
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
         return (Get-Item -LiteralPath $Path -Force).Length
     }
     $sum = (Get-ChildItem -LiteralPath $Path -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
@@ -44,6 +62,47 @@ function Get-PathSizeBytes {
         return 0
     }
     return [int64]$sum
+}
+
+function Assert-NotReparsePoint {
+    param(
+        [string]$Path,
+        [string]$RelativePath
+    )
+
+    $item = Get-Item -LiteralPath $Path -Force
+    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "cleanup target must not be a symlink or junction: $(ConvertTo-SafeText $RelativePath)"
+    }
+    return $item
+}
+
+function Assert-NoNestedReparsePoints {
+    param(
+        [string]$Path,
+        [string]$RelativePath
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        return
+    }
+
+    $nested = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($nested.Count -gt 0) {
+        $nestedRelative = Get-RelativeRepoPath $nested[0].FullName
+        throw "cleanup target must not contain a symlink or junction: $(ConvertTo-SafeText $nestedRelative)"
+    }
+}
+
+function Get-PublicCandidate {
+    param([object]$Candidate)
+
+    [pscustomobject]@{
+        path       = ConvertTo-SafeText $Candidate.path
+        kind       = ConvertTo-SafeText $Candidate.kind
+        size_bytes = [int64]$Candidate.size_bytes
+        reason     = ConvertTo-SafeText $Candidate.reason
+    }
 }
 
 function Add-Candidate {
@@ -61,10 +120,11 @@ function Add-Candidate {
     Assert-InRepo $fullPath
     $relativePath = Get-RelativeRepoPath $fullPath
     if (-not (Test-GitIgnored $relativePath)) {
-        throw "cleanup target must be ignored by git: $relativePath"
+        throw "cleanup target must be ignored by git: $(ConvertTo-SafeText $relativePath)"
     }
 
-    $item = Get-Item -LiteralPath $fullPath -Force
+    $item = Assert-NotReparsePoint $fullPath $relativePath
+    Assert-NoNestedReparsePoints $fullPath $relativePath
     $Candidates.Add([pscustomobject]@{
         path = $relativePath
         full_path = $fullPath
@@ -109,19 +169,28 @@ try {
 
     Add-Candidate $candidates (Join-Path $repoRoot "frontend/.tmp-vite-changes-qa.log") "frontend QA log"
 
+    $sortedCandidates = @($candidates | Sort-Object path)
     $summary = [pscustomobject]@{
+        schema_version = 1
         mode = if ($Apply) { "apply" } else { "preview" }
         count = $candidates.Count
         total_size_bytes = [int64](($candidates | Measure-Object size_bytes -Sum).Sum)
-        candidates = @($candidates | Sort-Object path)
+        candidates = @($sortedCandidates | ForEach-Object { Get-PublicCandidate $_ })
+        sensitive_policy = [ordered]@{
+            stores_secret_value = $false
+            stores_full_path    = $false
+            stores_full_output  = $false
+        }
     }
 
     if ($Apply) {
-        foreach ($candidate in $summary.candidates) {
+        foreach ($candidate in $sortedCandidates) {
             Assert-InRepo $candidate.full_path
             if (-not (Test-GitIgnored $candidate.path)) {
-                throw "cleanup target became non-ignored before removal: $($candidate.path)"
+                throw "cleanup target became non-ignored before removal: $(ConvertTo-SafeText $candidate.path)"
             }
+            Assert-NotReparsePoint $candidate.full_path $candidate.path | Out-Null
+            Assert-NoNestedReparsePoints $candidate.full_path $candidate.path
             Remove-Item -LiteralPath $candidate.full_path -Recurse -Force
         }
     }

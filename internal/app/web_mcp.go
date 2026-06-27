@@ -21,7 +21,7 @@ import (
 // POST /api/mcp/toggle  — enable/disable a server
 // GET  /api/mcp/list    — list configured servers
 func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
-	if s.app == nil || s.app.Config == nil {
+	if s == nil {
 		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
@@ -78,6 +78,14 @@ func (s *webServer) handleMCPList(w http.ResponseWriter, _ *http.Request) {
 	webJSON(w, http.StatusOK, map[string]any{"servers": servers})
 }
 
+func (s *webServer) requireWritableMCPConfig(w http.ResponseWriter) bool {
+	if s == nil || s.app == nil || s.app.Config == nil {
+		webJSONError(w, http.StatusServiceUnavailable, "mcp config is not writable")
+		return false
+	}
+	return true
+}
+
 func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 	var req mcpServerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
@@ -86,6 +94,9 @@ func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.URL == "" && req.Command == "" {
 		webJSONError(w, http.StatusBadRequest, "url or command required")
+		return
+	}
+	if !s.requireWritableMCPConfig(w) {
 		return
 	}
 
@@ -116,6 +127,9 @@ func (s *webServer) handleMCPUpdate(w http.ResponseWriter, r *http.Request) {
 	var req mcpServerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
 		webJSONError(w, http.StatusBadRequest, "name required")
+		return
+	}
+	if !s.requireWritableMCPConfig(w) {
 		return
 	}
 
@@ -150,6 +164,9 @@ func (s *webServer) handleMCPRemove(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusBadRequest, "name required")
 		return
 	}
+	if !s.requireWritableMCPConfig(w) {
+		return
+	}
 
 	servers := s.getMCPConfigs()
 	if _, exists := servers[req.Name]; !exists {
@@ -175,6 +192,9 @@ func (s *webServer) handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusBadRequest, "name required")
 		return
 	}
+	if !s.requireWritableMCPConfig(w) {
+		return
+	}
 
 	servers := s.getMCPConfigs()
 	srv, exists := servers[req.Name]
@@ -196,18 +216,19 @@ func (s *webServer) handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 // getMCPConfigs reads current MCP server configs from the config.
 func (s *webServer) getMCPConfigs() map[string]mcpServerRequest {
 	servers := make(map[string]mcpServerRequest)
-	if s.app.Config.MCPServers == nil {
+	cfg := s.effectiveConfig()
+	if cfg == nil || cfg.MCPServers == nil {
 		return servers
 	}
-	for name, cfg := range s.app.Config.MCPServers {
+	for name, serverCfg := range cfg.MCPServers {
 		servers[name] = mcpServerRequest{
 			Name:    name,
-			URL:     cfg.URL,
-			Command: cfg.Command,
-			Args:    cfg.Args,
-			Env:     cfg.Env,
-			Headers: cfg.Headers,
-			Enabled: cfg.Enabled,
+			URL:     serverCfg.URL,
+			Command: serverCfg.Command,
+			Args:    serverCfg.Args,
+			Env:     serverCfg.Env,
+			Headers: serverCfg.Headers,
+			Enabled: serverCfg.Enabled,
 		}
 	}
 	return servers
@@ -215,6 +236,9 @@ func (s *webServer) getMCPConfigs() map[string]mcpServerRequest {
 
 // saveMCPConfigs persists MCP server configs to .alaric/mcp-servers.json.
 func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
+	if s == nil || s.app == nil || s.app.Config == nil {
+		return fmt.Errorf("MCP app config is not available")
+	}
 	mcpServers := make(map[string]config.MCPServerConfig)
 	for name, srv := range servers {
 		mcpServers[name] = config.MCPServerConfig{
@@ -228,7 +252,11 @@ func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
 	}
 	s.app.Config.MCPServers = mcpServers
 
-	dir := filepath.Join(s.app.Config.WorkingDir, ".alaric")
+	workingDir, ok := s.configuredWorkingDir()
+	if !ok {
+		return fmt.Errorf("MCP config working directory is not configured")
+	}
+	dir := filepath.Join(workingDir, ".alaric")
 	if err := os.MkdirAll(dir, 0750); err != nil {
 		return fmt.Errorf("create MCP config directory: %w", err)
 	}
@@ -242,6 +270,9 @@ func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
 
 // reloadMCPManager restarts the MCP manager with updated configs.
 func (s *webServer) reloadMCPManager() {
+	if s == nil || s.app == nil || s.app.Config == nil {
+		return
+	}
 	if s.app.MCPManager != nil {
 		if err := s.app.MCPManager.Close(); err != nil {
 			slog.Warn("mcp: manager close failed during reload", "error", err)

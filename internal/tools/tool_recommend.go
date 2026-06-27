@@ -42,8 +42,8 @@ func (t *ToolRecommendTool) Execute(ctx context.Context, input map[string]any, t
 	recommendations := recommendTools(task, language)
 
 	result := map[string]any{
-		"task":           task,
-		"language":       language,
+		"task":            redactedRuntimeValueSummary(task),
+		"language":        language,
 		"recommendations": recommendations,
 	}
 

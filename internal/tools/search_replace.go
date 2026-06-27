@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 
@@ -37,16 +36,20 @@ func (t *SearchReplaceTool) Execute(ctx context.Context, input map[string]any, t
 		return types.ToolResult{Error: "file_path and old_text are required", IsError: true}, nil
 	}
 
+	if result, denied := denySensitiveFileMutationTargets(filePath); denied {
+		return result, nil
+	}
+
 	// Resolve file path
 	fullPath, err := resolveSafePath(t.workingDir, filePath)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
 	}
 
 	// Read file
 	content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("failed to read file: %v", err), IsError: true}, nil
 	}
 
 	// Check if old_text exists
@@ -59,10 +62,14 @@ func (t *SearchReplaceTool) Execute(ctx context.Context, input map[string]any, t
 
 	// Write back
 	if err := os.WriteFile(fullPath, []byte(newContent), 0600); err != nil { // #nosec G703 -- fullPath is constrained by resolveSafePath.
-		return types.ToolResult{Error: fmt.Sprintf("failed to write file: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("failed to write file: %v", err), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content: fmt.Sprintf("Replaced in %s", filePath),
+		Content: redactedToolMessage("Replaced in %s", filePath),
 	}, nil
+}
+
+func (t *SearchReplaceTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return checkFileMutationPermissions("search_replace", []string{getString(input, "file_path")}, ctx)
 }

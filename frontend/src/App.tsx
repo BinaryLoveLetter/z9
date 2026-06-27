@@ -87,6 +87,22 @@ function AuthenticatedApp() {
     }
   }, [loadFromServer])
 
+  useEffect(() => {
+    if (!workbenchEnabled) return
+    const preloadWorkbenchTabs = () => {
+      void import('./components/inspector/WorkspaceTab')
+        .then((module) => module.preloadWorkspaceTree())
+        .catch(() => {})
+      void import('./components/inspector/EventsTab').catch(() => {})
+    }
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(preloadWorkbenchTabs, { timeout: 800 })
+      return () => window.cancelIdleCallback(idleId)
+    }
+    const timer = globalThis.setTimeout(preloadWorkbenchTabs, 200)
+    return () => globalThis.clearTimeout(timer)
+  }, [workbenchEnabled])
+
   // Detect mobile viewport
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 768px)')

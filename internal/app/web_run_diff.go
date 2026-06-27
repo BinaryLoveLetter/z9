@@ -58,8 +58,12 @@ func webRunDiffSummaryFile(file map[string]any) map[string]any {
 	if len(file) == 0 {
 		return nil
 	}
-	out := map[string]any{}
-	for _, key := range []string{"path", "kind", "summary", "source", "blocked_reason"} {
+	path := webRunSafeArtifactPath(file["path"])
+	if path == "" {
+		return nil
+	}
+	out := map[string]any{"path": path}
+	for _, key := range []string{"kind", "summary", "source", "blocked_reason"} {
 		if text := webAuditSafeString(file[key], 220); text != "" {
 			out[key] = text
 		}
@@ -184,7 +188,7 @@ func webRunUnifiedDiffFile(file map[string]any) map[string]any {
 	if len(file) == 0 {
 		return nil
 	}
-	path := webRunUnifiedDiffSafePath(file["path"])
+	path := webRunSafeArtifactPath(file["path"])
 	if path == "" {
 		return nil
 	}
@@ -212,6 +216,10 @@ func webRunUnifiedDiffFile(file map[string]any) map[string]any {
 }
 
 func webRunUnifiedDiffSafePath(raw any) string {
+	return webRunSafeArtifactPath(raw)
+}
+
+func webRunSafeArtifactPath(raw any) string {
 	path := strings.TrimSpace(fmt.Sprint(raw))
 	if path == "" || path == "<nil>" {
 		return ""
@@ -220,7 +228,7 @@ func webRunUnifiedDiffSafePath(raw any) string {
 	if path == "." || strings.HasPrefix(path, "../") || strings.HasPrefix(path, "/") || filepath.IsAbs(path) {
 		return ""
 	}
-	if strings.Contains(strings.ToLower(path), ".env") || strings.Contains(strings.ToLower(path), "secret") {
+	if webWorkspaceSensitiveRel(path) {
 		return ""
 	}
 	return webAuditSafeString(path, 220)

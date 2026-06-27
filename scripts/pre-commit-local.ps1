@@ -1,13 +1,72 @@
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$PlanOnly,
+    [switch]$PlanOnlyNoScan,
     [switch]$SkipTests,
-    [string[]]$ChangedFiles = @()
+    [string[]]$ChangedFiles = @(),
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$RemainingArguments = @()
 )
 
 $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+
+function Expand-ChangedFilesFromTrailingArgs {
+    param(
+        [string[]]$Files,
+        [object[]]$TrailingArgs
+    )
+
+    $extra = @($TrailingArgs | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
+    $fileFlags = @($Files | Where-Object { $_ -and ([string]$_).StartsWith("-") })
+    if ($fileFlags.Count -gt 0) {
+        throw "Unknown argument(s): $(Format-SafeValueList $fileFlags)"
+    }
+    if ($extra.Count -eq 0) {
+        return @($Files)
+    }
+
+    $unexpectedFlags = @($extra | Where-Object { $_.StartsWith("-") })
+    if ($unexpectedFlags.Count -gt 0) {
+        throw "Unknown argument(s): $(Format-SafeValueList $unexpectedFlags)"
+    }
+    if ($Files.Count -eq 0) {
+        throw "Unexpected positional argument(s): $(Format-SafeValueList $extra); use -ChangedFiles"
+    }
+
+    return @($Files + $extra)
+}
+
+function ConvertTo-SafeText {
+    param(
+        [string]$Text,
+        [int]$MaxLength = 240
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Text)) {
+        return ""
+    }
+    $safe = $Text
+    $safe = $safe -replace '(?i)(api[_-]?key|token|bearer|password|secret)\s*[:=]\s*[^,\s;''"]+', '$1=[redacted]'
+    $safe = $safe -replace '(?i)bearer\s+[a-z0-9._~+/=-]+', 'Bearer [redacted]'
+    $safe = $safe -replace '(?i)sk-[a-z0-9][a-z0-9_-]{7,}', 'sk-[redacted]'
+    $safe = $safe -replace '(?i)github_pat_[a-z0-9_]{8,}', 'github_pat_[redacted]'
+    $safe = $safe -replace '(?i)gh[pousr]_[a-z0-9_]{8,}', 'gh[redacted]'
+    $safe = $safe -replace '(?i)ya29\.[a-z0-9._-]+', 'ya29.[redacted]'
+    $safe = $safe -replace '(?i)xox[baprs]-[a-z0-9-]+', 'xox[redacted]'
+    if ($MaxLength -gt 0 -and $safe.Length -gt $MaxLength) {
+        return $safe.Substring(0, $MaxLength) + "..."
+    }
+    return $safe
+}
+
+function Format-SafeValueList {
+    param([object[]]$Values)
+
+    return (@($Values | ForEach-Object { ConvertTo-SafeText ([string]$_) 0 }) -join ", ")
+}
 
 function Write-Step {
     param([string]$Message)
@@ -26,7 +85,7 @@ function Invoke-NativeCommand {
     try {
         & $FilePath @Arguments
         if ($LASTEXITCODE -ne 0) {
-            throw "$FilePath $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+            throw "$(ConvertTo-SafeText "$FilePath $($Arguments -join ' ')" 0) failed with exit code $LASTEXITCODE"
         }
     } finally {
         Pop-Location
@@ -177,10 +236,26 @@ function New-ValidationPlan {
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
     $hasGitIgnore = $Files | Where-Object { $_ -match '^\.gitignore$' }
     $hasCleanupScript = $Files | Where-Object { $_ -match '^scripts/clean-local-artifacts\.ps1$' }
+    $hasConfigHealth = $Files | Where-Object {
+        $_ -match '^scripts/check-local-config\.ps1$' -or
+        $_ -match '^\.z9\.example\.toml$'
+    }
+    $hasUpgradeHealth = $Files | Where-Object {
+        $_ -match '^scripts/check-local-upgrade\.ps1$' -or
+        $_ -match '^(go\.mod|go\.sum|frontend/package\.json|frontend/package-lock\.json)$'
+    }
+    $hasRaceEnv = $Files | Where-Object {
+        $_ -match '^scripts/check-go-race-env\.ps1$'
+    }
     $hasDoctorCheck = $Files | Where-Object {
         $_ -match '^\.gitignore$' -or
         $_ -match '^docs/INDEX\.md$' -or
-        $_ -match '^scripts/personal-doctor\.ps1$'
+        $_ -match '^scripts/personal-doctor\.ps1$' -or
+        $_ -match '^scripts/check-local-config\.ps1$' -or
+        $_ -match '^scripts/check-local-upgrade\.ps1$' -or
+        $_ -match '^scripts/check-go-race-env\.ps1$' -or
+        $_ -match '^\.z9\.example\.toml$' -or
+        $_ -match '^(go\.mod|go\.sum|frontend/package\.json|frontend/package-lock\.json)$'
     }
     $hasWeeklyMaintenanceDocs = $Files | Where-Object {
         $_ -match '^docs/INDEX\.md$' -or
@@ -210,9 +285,10 @@ function New-ValidationPlan {
         $_ -match '^\.gitignore$' -or
         $_ -match '^docs/AGENT_' -or
         $_ -match '^docs/INDEX\.md$' -or
+        $_ -match '^internal/(mcp/manager|permission/permission|worktree/worktree|tools/(builtin|mcp_tools|file_permissions|git_permissions|batch_ops|git_tools|git_workflow|copy_file|create_directory|delete_file|move_file|search_replace|code_generate|format_code|web_fetch|web_search|browser)|app/(web_status|web_phase_handlers|web_review_safety|web_review_git|web_git_summary|web_misc_handlers|web_workspace))\.go$' -or
         $_ -match '^scripts/update-(repo-map|agent-context-pack)\.ps1$' -or
         $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or
-        $_ -match '^scripts/record-ai-change\.ps1$' -or
+        $_ -match '^scripts/(record-ai-change|summarize-ai-changes|summarize-worktree-changes|export-worktree-review-plan|record-worktree-review-decision|export-agent-review-summary|summarize-wake-state|show-wake-state|check-local-config|check-provider-models|check-local-upgrade|check-go-race-env|run-local-workflow)\.ps1$' -or
         $_ -match '^scripts/watch-process-health\.ps1$' -or
         $_ -match '^scripts/personal-doctor\.ps1$' -or
         $_ -match '^scripts/clean-local-artifacts\.ps1$' -or
@@ -260,6 +336,18 @@ function New-ValidationPlan {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-doctor.ps1")
     }
 
+    if ($hasConfigHealth) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-local-config.ps1")
+    }
+
+    if ($hasUpgradeHealth) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-local-upgrade.ps1")
+    }
+
+    if ($hasRaceEnv) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-go-race-env.ps1")
+    }
+
     if ($hasGitIgnore) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
     }
@@ -289,7 +377,11 @@ function New-ValidationPlan {
     }
 
     if ($hasAgentBoundary) {
-        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1")
+        if ($hasAgentContext) {
+            $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Quiet -TrustFreshRepoMap")
+        } else {
+            $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Quiet")
+        }
     }
 
     if ($hasScript) {
@@ -336,6 +428,18 @@ function Invoke-ValidationCommand {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-doctor.ps1")
         return
     }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-local-config.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-local-config.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-local-upgrade.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-local-upgrade.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-go-race-env.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-go-race-env.ps1")
+        return
+    }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/clean-local-artifacts.ps1")
         return
@@ -356,8 +460,20 @@ function Invoke-ValidationCommand {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/update-agent-context-pack.ps1")
         return
     }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Quiet") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-regression-check.ps1", "-Quiet")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Quiet -TrustFreshRepoMap") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-regression-check.ps1", "-Quiet", "-TrustFreshRepoMap")
+        return
+    }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-regression-check.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -TrustFreshRepoMap") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-regression-check.ps1", "-TrustFreshRepoMap")
         return
     }
     if ($Command.StartsWith("go test ")) {
@@ -371,6 +487,11 @@ function Invoke-ValidationCommand {
 Push-Location $repoRoot
 try {
     Write-Step "Changed files"
+    $ChangedFiles = @(Expand-ChangedFilesFromTrailingArgs $ChangedFiles $RemainingArguments)
+    if ($PlanOnlyNoScan -and -not $PlanOnly) {
+        throw "PlanOnlyNoScan requires -PlanOnly; use normal PlanOnly for local gate checks."
+    }
+
     if ($ChangedFiles.Count -gt 0) {
         $files = @(Normalize-ChangedFiles $ChangedFiles)
     } else {
@@ -382,17 +503,22 @@ try {
         $files | ForEach-Object { Write-Host " - $_" }
     }
 
-    Write-Step "Whitespace check"
-    Invoke-NativeCommand "git" @("diff", "--check")
-    Invoke-NativeCommand "git" @("diff", "--cached", "--check")
+    if ($PlanOnlyNoScan) {
+        Write-Step "Whitespace and secret scan"
+        Write-Host "Skipped for plan-only output inspection; run -PlanOnly without -PlanOnlyNoScan for local gate checks."
+    } else {
+        Write-Step "Whitespace check"
+        Invoke-NativeCommand "git" @("diff", "--check")
+        Invoke-NativeCommand "git" @("diff", "--cached", "--check")
 
-    Write-Step "Secret scan"
-    Test-ForbiddenStagedFiles
-    Test-SecretDiff @("diff", "--unified=0")
-    Test-SecretDiff @("diff", "--cached", "--unified=0")
-    $untracked = @(git ls-files --others --exclude-standard)
-    Test-SecretFiles $untracked
-    Write-Host "No obvious secrets found in staged, unstaged, or untracked changes."
+        Write-Step "Secret scan"
+        Test-ForbiddenStagedFiles
+        Test-SecretDiff @("diff", "--unified=0")
+        Test-SecretDiff @("diff", "--cached", "--unified=0")
+        $untracked = @(git ls-files --others --exclude-standard)
+        Test-SecretFiles $untracked
+        Write-Host "No obvious secrets found in staged, unstaged, or untracked changes."
+    }
 
     Write-Step "Validation plan"
     $plan = @(New-ValidationPlan $files)

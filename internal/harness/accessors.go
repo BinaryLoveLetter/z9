@@ -70,6 +70,24 @@ func (h *Harness) SystemPrompt() string {
 	return h.state.SystemPrompt
 }
 
+func (h *Harness) HasMutatingToolCalls() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.state.MutatingToolCallCount > 0
+}
+
+func (h *Harness) MutatingToolCallCount() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.state.MutatingToolCallCount
+}
+
+func (h *Harness) markMutatingToolCall() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.state.MutatingToolCallCount++
+}
+
 func (h *Harness) SetRuntime(runtime types.ToolRuntime) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

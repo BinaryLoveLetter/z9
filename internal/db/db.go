@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -28,18 +29,14 @@ func Connect(dataDir string) (*DB, error) {
 	}
 
 	dbPath := filepath.Join(dataDir, "alaric.db")
-	conn, err := sql.Open("sqlite", dbPath)
+	conn, err := sql.Open("sqlite", sqliteDSN(dbPath))
 	if err != nil {
 		return nil, fmt.Errorf("打开数据库失败: %w", err)
 	}
-	// 性能设置
+	// 数据库级设置。连接级 PRAGMA 通过 DSN _pragma 配置，确保连接池新连接也会继承。
 	pragmas := []string{
-		"PRAGMA busy_timeout = 5000",
 		"PRAGMA journal_mode = WAL",
-		"PRAGMA foreign_keys = ON",
-		"PRAGMA synchronous = NORMAL",
 		"PRAGMA page_size = 4096",
-		"PRAGMA cache_size = -8000", // 约 8MB 缓存
 	}
 	for _, pragma := range pragmas {
 		if _, err := conn.Exec(pragma); err != nil {
@@ -54,6 +51,23 @@ func Connect(dataDir string) (*DB, error) {
 	}
 
 	return db, nil
+}
+
+func sqliteDSN(dbPath string) string {
+	values := url.Values{}
+	for _, pragma := range sqliteConnectionPragmas() {
+		values.Add("_pragma", pragma)
+	}
+	return dbPath + "?" + values.Encode()
+}
+
+func sqliteConnectionPragmas() []string {
+	return []string{
+		"busy_timeout=5000",
+		"foreign_keys=ON",
+		"synchronous=NORMAL",
+		"cache_size=-8000", // 约 8MB 缓存
+	}
 }
 
 // Close 关闭数据库连接

@@ -1,9 +1,12 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ---------------------------------------------------------------------------
@@ -73,6 +76,26 @@ func TestNewExportToFileTool(t *testing.T) {
 	tool := NewExportToFileTool("/tmp")
 	if tool == nil {
 		t.Fatal("expected non-nil tool")
+	}
+}
+
+func TestExportToFileTool_ExecuteRedactsContent(t *testing.T) {
+	tool := NewExportToFileTool(t.TempDir())
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"file_path": "out.txt",
+		"content":   "api_key=demo-value",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("expected success, got %#v", result)
+	}
+	if strings.Contains(result.Content, "demo-value") || strings.Contains(result.Content, "api_key") {
+		t.Fatalf("export_to_file output leaked content: %q", result.Content)
+	}
+	if !strings.Contains(result.Content, "redacted") {
+		t.Fatalf("export_to_file output should include redacted summary, got %q", result.Content)
 	}
 }
 

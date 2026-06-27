@@ -7,18 +7,23 @@ export async function fetchWithAuth(input: RequestInfo | URL, init: RequestInit 
 }
 
 export async function loginAuthSession(token: string): Promise<boolean> {
-  const trimmed = token.trim()
-  if (!trimmed) return false
-  const res = await fetch('/api/auth/session', {
+	const trimmed = token.trim()
+	if (!trimmed) return false
+	const res = await fetch('/api/auth/session', {
     method: 'POST',
     headers: { Authorization: `Bearer ${trimmed}` },
     credentials: 'same-origin',
   })
   if (!res.ok) return false
-  const data = await res.json().catch(() => null) as { cookie?: boolean } | null
-  return data?.cookie === true
+	const data = await res.json().catch(() => null) as { cookie?: boolean } | null
+	return data?.cookie === true
+}
+
+export async function checkAuthSession(): Promise<boolean> {
+	const res = await fetch('/api/auth/session', { credentials: 'same-origin' })
+	return res.ok
 }
 
 export async function logoutAuthSession(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+	await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
 }

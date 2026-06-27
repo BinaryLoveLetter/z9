@@ -5,20 +5,29 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 var defaultStartEditorCommand = func(name string, args ...string) error {
 	return exec.Command(name, args...).Start() // #nosec G204 -- editor command is explicit local UI configuration.
 }
 
+const (
+	webShellCommandTimeout     = 30 * time.Second
+	webShellCommandWaitDelay   = 2 * time.Second
+	webShellCommandOutputLimit = 5000
+)
+
 func (s *webServer) webWorkingDir() string {
 	if s != nil && s.app != nil && s.app.CommandServices != nil && strings.TrimSpace(s.app.CommandServices.WorkingDir) != "" {
 		return s.app.CommandServices.WorkingDir
 	}
-	if s != nil && s.cfg != nil && strings.TrimSpace(s.cfg.WorkingDir) != "" {
-		return s.cfg.WorkingDir
+	if cfg := s.effectiveConfig(); cfg != nil && strings.TrimSpace(cfg.WorkingDir) != "" {
+		return cfg.WorkingDir
 	}
 	if wd, err := os.Getwd(); err == nil {
 		return wd
@@ -50,20 +59,90 @@ if ($f.ShowDialog() -eq 'OK') { $f.SelectedPath }`
 }
 
 func runShellCmd(dir, cmd string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), webShellCommandTimeout)
 	defer cancel()
 
-	c := exec.CommandContext(ctx, "bash", "-c", cmd) // #nosec G204 -- explicit local shell helper for configured system commands.
-	if isWindowsShell() {
-		c = exec.CommandContext(ctx, "powershell.exe", "-Command", cmd) // #nosec G204 -- explicit local shell helper for configured system commands.
+	c, err := newWebShellCommand(ctx, dir, cmd)
+	if err != nil {
+		return "", err
 	}
-	c.Dir = dir
 	out, err := c.CombinedOutput()
-	if len(out) > 5000 {
-		out = out[:5000]
+	safeOutput := truncateWebShellOutput(vault.ScrubSecrets(string(out)))
+	if ctx.Err() == context.DeadlineExceeded {
+		return safeOutput, fmt.Errorf("shell command timed out after %s", webShellCommandTimeout)
 	}
 	if err != nil {
-		return string(out), err
+		return safeOutput, err
 	}
-	return string(out), nil
+	return safeOutput, nil
+}
+
+func newWebShellCommand(ctx context.Context, dir, command string) (*exec.Cmd, error) {
+	resolvedDir, err := resolveWebShellWorkingDir(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	var cmd *exec.Cmd
+	if isWindowsShell() {
+		cmd = exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command) // #nosec G204 -- configured Web shell action is permission-gated and passed to a fixed local shell.
+	} else {
+		cmd = exec.CommandContext(ctx, "bash", "--noprofile", "--norc", "-c", command) // #nosec G204 -- configured Web shell action is permission-gated and passed to a fixed local shell.
+	}
+	cmd.Dir = resolvedDir
+	cmd.Env = webNonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = webShellCommandWaitDelay
+	return cmd, nil
+}
+
+func resolveWebShellWorkingDir(dir string) (string, error) {
+	if strings.TrimSpace(dir) == "" {
+		return "", fmt.Errorf("Web shell working directory unavailable: empty working directory")
+	}
+	resolvedDir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("Web shell working directory unavailable: %w", err)
+	}
+	info, err := os.Stat(resolvedDir)
+	if err != nil {
+		return "", fmt.Errorf("Web shell working directory unavailable: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("Web shell working directory unavailable: not a directory: %s", dir)
+	}
+	return resolvedDir, nil
+}
+
+func webNonInteractiveCommandEnv(base []string) []string {
+	env := append([]string(nil), base...)
+	for key, value := range map[string]string{
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_OPTIONAL_LOCKS":  "0",
+		"GIT_PAGER":           "cat",
+		"PAGER":               "cat",
+		"TERM":                "dumb",
+		"NO_COLOR":            "1",
+	} {
+		env = upsertWebCommandEnv(env, key, value)
+	}
+	return env
+}
+
+func upsertWebCommandEnv(env []string, key, value string) []string {
+	prefix := strings.ToUpper(key) + "="
+	item := key + "=" + value
+	for i, existing := range env {
+		if strings.HasPrefix(strings.ToUpper(existing), prefix) {
+			env[i] = item
+			return env
+		}
+	}
+	return append(env, item)
+}
+
+func truncateWebShellOutput(output string) string {
+	if len(output) > webShellCommandOutputLimit {
+		return output[:webShellCommandOutputLimit]
+	}
+	return output
 }

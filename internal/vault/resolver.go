@@ -23,7 +23,7 @@ func (v *Vault) ResolveCredential(providerName types.ModelProvider, metas []Prov
 	if e, ok := v.Get(string(providerName), ScopeProvider); ok {
 		return e
 	}
-	return detectCredentialEntry(providerName, metas)
+	return DetectCredential(providerName, metas)
 }
 
 // ResolveAll 解析所有已知 Provider 的凭证状态
@@ -45,11 +45,16 @@ func (v *Vault) ResolveAll(metas []ProviderMeta) []CredentialEntry {
 		key := entryKey(string(d.Provider), ScopeProvider)
 		if !seen[key] {
 			seen[key] = true
-			out = append(out, detectCredentialEntry(d.Provider, metas))
+			out = append(out, DetectCredential(d.Provider, metas))
 		}
 	}
 
 	return out
+}
+
+// DetectCredential 从当前进程环境重新检测 provider 凭证元数据，不复用 Vault 缓存。
+func DetectCredential(providerName types.ModelProvider, metas []ProviderMeta) CredentialEntry {
+	return detectCredentialEntry(providerName, metas)
 }
 
 // detectCredentialEntry 从环境变量检测凭证状态

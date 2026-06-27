@@ -166,6 +166,42 @@ func TestStdioClientInitialize(t *testing.T) {
 	}
 }
 
+func TestStdioClientUsesBoundedNonInteractiveCommand(t *testing.T) {
+	bin := echoBinaryForTest(t)
+	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
+	defer cancel()
+
+	client, err := NewStdioClient(ctx, StdioServerConfig{
+		Command: bin,
+		Env: map[string]string{
+			"Z9_MCP_TEST_ENV":     "kept",
+			"GIT_TERMINAL_PROMPT": "1",
+			"NO_COLOR":            "0",
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewStdioClient: %v", err)
+	}
+	defer client.Close()
+
+	if client.cmd.WaitDelay != mcpClientCommandWaitDelay {
+		t.Fatalf("WaitDelay = %s, want %s", client.cmd.WaitDelay, mcpClientCommandWaitDelay)
+	}
+	for key, want := range map[string]string{
+		"Z9_MCP_TEST_ENV":     "kept",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_OPTIONAL_LOCKS":  "0",
+		"GIT_PAGER":           "cat",
+		"PAGER":               "cat",
+		"TERM":                "dumb",
+		"NO_COLOR":            "1",
+	} {
+		if got := commandEnvValue(client.cmd.Env, key); got != want {
+			t.Fatalf("%s = %q, want %q", key, got, want)
+		}
+	}
+}
+
 func TestStdioClientListTools(t *testing.T) {
 	bin := echoBinaryForTest(t)
 	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)

@@ -41,7 +41,7 @@ func (t *DependencyVulnTool) Execute(ctx context.Context, input map[string]any, 
 
 	// 构建扫描请求
 	request := map[string]any{
-		"file_path": filePath,
+		"file_path": redactCommandOutput(filePath),
 		"language":  language,
 	}
 
@@ -59,24 +59,24 @@ type DependencyVulnResult struct {
 
 // DependencyVulnerability 依赖漏洞
 type DependencyVulnerability struct {
-	Package     string `json:"package"`
-	Version     string `json:"version"`
-	VulnID      string `json:"vuln_id"`
-	Severity    string `json:"severity"` // critical, high, medium, low
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	FixedIn     string `json:"fixed_in"`
+	Package     string   `json:"package"`
+	Version     string   `json:"version"`
+	VulnID      string   `json:"vuln_id"`
+	Severity    string   `json:"severity"` // critical, high, medium, low
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	FixedIn     string   `json:"fixed_in"`
 	References  []string `json:"references"`
 }
 
 // DependencyVulnSummary 依赖漏洞摘要
 type DependencyVulnSummary struct {
-	TotalDeps      int `json:"total_deps"`
-	VulnDeps       int `json:"vuln_deps"`
-	CriticalVulns  int `json:"critical_vulns"`
-	HighVulns      int `json:"high_vulns"`
-	MediumVulns    int `json:"medium_vulns"`
-	LowVulns       int `json:"low_vulns"`
+	TotalDeps     int `json:"total_deps"`
+	VulnDeps      int `json:"vuln_deps"`
+	CriticalVulns int `json:"critical_vulns"`
+	HighVulns     int `json:"high_vulns"`
+	MediumVulns   int `json:"medium_vulns"`
+	LowVulns      int `json:"low_vulns"`
 }
 
 // KnownVulnerabilities 已知漏洞数据库（示例）

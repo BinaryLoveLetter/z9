@@ -12,6 +12,29 @@ $repoRoot = Resolve-Path (Join-Path $scriptDir "..")
 $frontendDir = Join-Path $repoRoot "frontend"
 $binaryPath = Join-Path $repoRoot "alaric.exe"
 
+function ConvertTo-SafeText {
+    param(
+        [string]$Text,
+        [int]$MaxLength = 240
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Text)) {
+        return ""
+    }
+    $safe = $Text
+    $safe = $safe -replace '(?i)(api[_-]?key|token|bearer|password|secret)\s*[:=]\s*[^,\s;''"]+', '$1=[redacted]'
+    $safe = $safe -replace '(?i)bearer\s+[a-z0-9._~+/=-]+', 'Bearer [redacted]'
+    $safe = $safe -replace '(?i)sk-[a-z0-9][a-z0-9_-]{7,}', 'sk-[redacted]'
+    $safe = $safe -replace '(?i)github_pat_[a-z0-9_]{8,}', 'github_pat_[redacted]'
+    $safe = $safe -replace '(?i)gh[pousr]_[a-z0-9_]{8,}', 'gh[redacted]'
+    $safe = $safe -replace '(?i)ya29\.[a-z0-9._-]+', 'ya29.[redacted]'
+    $safe = $safe -replace '(?i)xox[baprs]-[a-z0-9-]+', 'xox[redacted]'
+    if ($MaxLength -gt 0 -and $safe.Length -gt $MaxLength) {
+        return $safe.Substring(0, $MaxLength) + "..."
+    }
+    return $safe
+}
+
 function Write-Step {
     param([string]$Message)
     Write-Host ""
@@ -29,7 +52,7 @@ function Invoke-NativeCommand {
     try {
         & $FilePath @Arguments
         if ($LASTEXITCODE -ne 0) {
-            throw "$FilePath $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+            throw "$(ConvertTo-SafeText "$FilePath $($Arguments -join ' ')" 0) failed with exit code $LASTEXITCODE"
         }
     } finally {
         Pop-Location
@@ -68,7 +91,7 @@ function Remove-TemporaryCheckBinary {
         Write-Step "Removed temporary quick-check binary"
         Write-Host $binaryPath
     } catch {
-        Write-Host "Failed to remove temporary quick-check binary: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Host "Failed to remove temporary quick-check binary: $(ConvertTo-SafeText ([string]$_.Exception.Message) 0)" -ForegroundColor Yellow
     }
 }
 

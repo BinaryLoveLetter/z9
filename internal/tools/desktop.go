@@ -167,7 +167,7 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		handle := getString(input, "handle")
 		keys := getString(input, "keys")
 		if desktop.IsDangerousHotkey(keys) {
-			return types.ToolResult{Error: "dangerous hotkey denied: " + keys, IsError: true, ToolCallID: tc.CallID}, nil
+			return types.ToolResult{Error: "dangerous hotkey denied", IsError: true, ToolCallID: tc.CallID}, nil
 		}
 		if _, err := t.focusAndConfirm(handle); err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
@@ -175,7 +175,7 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		if err := t.service.Hotkey(keys); err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
-		out := map[string]any{"pressed_hotkey": keys}
+		out := map[string]any{"pressed_hotkey": redactedRuntimeValueSummary(keys)}
 		obs, err := t.observeAfterAction(ctx, input, nil)
 		if err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil

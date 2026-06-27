@@ -19,7 +19,7 @@ type DependencyAnalyzeTool struct {
 
 func NewDependencyAnalyzeTool(workingDir string) *DependencyAnalyzeTool {
 	return &DependencyAnalyzeTool{
-		BaseTool: NewBaseTool("dependency_analyze", GetToolDescription("dependency_analyze"), true, true, []schema.Field{
+		BaseTool: NewBaseTool("dependency_analyze", GetToolDescription("dependency_analyze"), false, false, []schema.Field{
 			{Name: "language", Type: schema.TypeString, Description: "Language: go, node, python, etc."},
 		}),
 		workingDir: workingDir,
@@ -34,7 +34,27 @@ func (t *DependencyAnalyzeTool) Execute(ctx context.Context, input map[string]an
 		language = detectProjectLanguage(t.workingDir)
 	}
 
-	// Run dependency analysis based on language
+	cmd, err := newDependencyAnalyzeCommand(ctx, t.workingDir, language)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
+	out, err := cmd.CombinedOutput()
+	content := redactCommandOutput(string(out))
+	if err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("analysis failed: %v\n%s", err, content), IsError: true}, nil
+	}
+
+	return types.ToolResult{
+		Content: content,
+	}, nil
+}
+
+func newDependencyAnalyzeCommand(ctx context.Context, workingDir, language string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+
 	var cmd *exec.Cmd
 	switch language {
 	case "go":
@@ -44,38 +64,37 @@ func (t *DependencyAnalyzeTool) Execute(ctx context.Context, input map[string]an
 	case "python":
 		cmd = exec.CommandContext(ctx, "pip", "list")
 	default:
-		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
+		return nil, fmt.Errorf("unsupported language: %s", language)
 	}
-
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("analysis failed: %v\n%s", err, out), IsError: true}, nil
-	}
-
-	return types.ToolResult{
-		Content: string(out),
-	}, nil
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
 }
 
 func detectProjectLanguage(workingDir string) string {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return "unknown"
+	}
+
 	// Check for Go
 	if _, err := exec.LookPath("go"); err == nil {
-		if _, err := os.Stat(filepath.Join(workingDir, "go.mod")); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
 			return "go"
 		}
 	}
 
 	// Check for Node.js
 	if _, err := exec.LookPath("npm"); err == nil {
-		if _, err := os.Stat(filepath.Join(workingDir, "package.json")); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, "package.json")); err == nil {
 			return "node"
 		}
 	}
 
 	// Check for Python
 	if _, err := exec.LookPath("pip"); err == nil {
-		if _, err := os.Stat(filepath.Join(workingDir, "requirements.txt")); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, "requirements.txt")); err == nil {
 			return "python"
 		}
 	}

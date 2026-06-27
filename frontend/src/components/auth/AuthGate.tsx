@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
-import { loginAuthSession } from '../../services/auth'
+import { checkAuthSession, loginAuthSession } from '../../services/auth'
 import { useTranslation } from '../../i18n'
 
 interface AuthGateProps {
@@ -15,8 +15,8 @@ export default function AuthGate({ children }: AuthGateProps) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch('/api/status', { credentials: 'same-origin' })
-      .then((res) => setAuthed(res.ok))
+    checkAuthSession()
+      .then(setAuthed)
       .catch(() => setAuthed(false))
       .finally(() => setChecking(false))
   }, [])

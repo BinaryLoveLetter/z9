@@ -1,7 +1,7 @@
 # 性能优化下一轮执行方案
 
 > 日期：2026-06-21
-> 状态：进行中（已补 worktree enabled Orchestrator benchmark、status quick/detail split、workspace 10000 文件 benchmark；下一步优先 worktree pooling spike 与窄屏 workspace wait-readme 复跑确认）
+> 状态：进行中（已补 worktree enabled Orchestrator benchmark、分段 benchmark、clean cleanup 与 no-write 快速路径、status quick/detail split、status 本地工具预热、status Git summary cache 命中 benchmark、workspace 10000 文件 benchmark；窄屏 workspace 尖峰已复跑并通过 idle 预加载压住；下一步优先 worktree pooling / 复用 spike）
 > 前置文档：[当前性能基线](PERFORMANCE_BASELINE_CURRENT.md)、[性能与架构稳定性下一阶段方案](PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md)
 > 维护入口：本文件记录下一轮性能攻坚的四个方向、真实代码依据、分阶段步骤和验证方式。每完成一个方向更新 [DEV_PROGRESS.md](../DEV_PROGRESS.md) 并回写本文件状态。
 
@@ -22,13 +22,13 @@ A1-A5 第一轮性能优化已完成（见 `PERFORMANCE_ARCHITECTURE_NEXT_STAGE_
 
 | 指标 | 当前值 | 阈值 | 关注度 |
 |---|---:|---:|---|
-| 桌面 `open-workspace-panel` | 930ms | 3000ms | 高（最慢交互项） |
-| 桌面 `workspace.wait-readme` 子指标 | 323ms | — | 高（已定位主要成本） |
-| 桌面 `open-run-details` | 193ms | 4000ms | 中 |
+| 桌面 `open-workspace-panel` | 最新约 161-172ms | 3000ms | 低（已稳定） |
+| 桌面 `workspace.wait-readme` 子指标 | 最新约 39-43ms | — | 低（已稳定） |
+| 桌面 `open-run-details` | 最新约 268-273ms | 4000ms | 中 |
 | 桌面 `open-readme-file` | 59ms | 5000ms | 低（已稳定） |
-| 窄屏 `open-workspace-panel` | 759ms | 3000ms | 中 |
-| 窄屏 `open-run-details` | 476ms | 4000ms | 中 |
-| 后端 status 冷聚合 | 默认约 0.31s/op；含 diff 约 0.66s/op | — | 中（默认路径已拆 quick/detail） |
+| 窄屏 `open-workspace-panel` | 最新约 513-517ms | 3000ms | 中 |
+| 窄屏 `open-run-details` | 最新约 271-273ms | 4000ms | 中 |
+| 后端 status 冷聚合 | 当前样本默认约 0.09-0.11s/op；quick Git 子进程约 0.09-0.11s/op；server Git summary cache 命中约 90ns/op；with-diff git summary 约 0.31s/op | — | 中（默认路径已拆 quick/detail，剩余主要是冷 Git 子进程） |
 | 后端 workspace tree | 2000 文件约 16ms/op；10000 文件约 52.5ms/op | — | 中（大目录场景） |
 | 后端 workspace search 冷扫描 | 360 文件约 62.7ms/op；10000 文件约 88.9ms/op | — | 中（早停与缓存已覆盖） |
 
@@ -124,9 +124,9 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 前端 [WorkspaceTab.tsx:24-34](../frontend/src/components/inspector/WorkspaceTab.tsx) `normalizeEntry` 只取 name/path/isDir/children/childrenLoaded/truncated，**不使用 size/mtime**。
 - 后端 [web_workspace.go:489-495](../internal/app/web_workspace.go) `webWorkspaceEntry` 填充了 Size/ModifiedAt，但前端不用。
 
-**前端 FileTree 未 memo 化**：
-- [frontend/src/components/common/FileTree.tsx:22](../frontend/src/components/common/FileTree.tsx) 是 `export default function FileTree(...)`，**无 `React.memo`，内部无 `useMemo`**。
-- WorkspaceTab 每次 `setTree`/`setLoading`/`setSearch` 都触发 FileTree 重渲染。
+**前端 FileTree 外层 memo 与搜索词标准化已完成，内部可见树派生仍可再优化**：
+- [frontend/src/components/common/FileTree.tsx](../frontend/src/components/common/FileTree.tsx) 当前已通过 `memo(FileTreeInner)` 避免 props 引用不变时的重复渲染。
+- 内部已把 `search.trim().toLowerCase()` 提前到单次 render；若后续继续攻大目录场景，可只补可见树派生缓存，不需要重写 WorkspaceTab。
 
 **前端预取已立即触发**：
 - [RightContext.tsx:55-58](../frontend/src/components/layout/RightContext.tsx) 挂载时立即 `void import('../inspector/WorkspaceTab').then(module => module.preloadWorkspaceTree())`。
@@ -140,14 +140,15 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 
 1. **smoke mock 场景下后端优化不可见**：tree API 瞬时返回，`workspace.wait-readme` 323ms 是前端渲染 + 测量噪声。攻坚这 323ms 必须从前端渲染链路入手。
 2. **真实大目录场景下后端 tree 无缓存是潜在瓶颈**：smoke 无法反映，但真实项目（如本仓库 40000+ 字符的 LS 结果）会触发递归 ReadDir + Info()。
-3. **FileTree 未 memo 在真实大目录场景下会成为瓶颈**：smoke 只有 2 个 entry 影响小，真实目录树展开后每次 state 变化都全量重渲染。
+3. **FileTree 外层 memo 和搜索词标准化已完成，但搜索递归仍是可观察点**：smoke 只有 2 个 entry 影响小，真实目录树展开后搜索和展开态变化仍可能触发较多递归渲染。
 
 ### 执行步骤（分阶段，每阶段独立可验证）
 
-**阶段 2.1：前端 FileTree memo 化（低风险，先做）**
+**阶段 2.1：前端 FileTree memo 化（已完成外层 memo 和搜索词标准化，剩余为可选微调）**
 
-- 改 [FileTree.tsx:22](../frontend/src/components/common/FileTree.tsx)：`export default memo(FileTree)`，props 比较按 `tree`/`search`/`onSelect`/`onToggleDir` 引用。
-- 内部派生（如搜索过滤后的可见列表）用 `useMemo`。
+- 当前 [FileTree.tsx](../frontend/src/components/common/FileTree.tsx) 已 `export default memo(FileTreeInner)`，props 比较沿用 React 默认浅比较，匹配 `tree`/`search`/`onSelect`/`onToggleDir` 引用稳定场景。
+- 当前 [FileTree.tsx](../frontend/src/components/common/FileTree.tsx) 已把搜索词标准化提前到单次 render，递归渲染时复用 `normalizedSearch`。
+- 可选剩余项：内部派生（如搜索过滤后的可见列表）再用 `useMemo`，但需用 smoke/大目录数据证明收益。
 - 验证：`npm run lint` + `npm test` + `npm run smoke:interaction-performance`（repeat=3），确认 `open-workspace-panel` 不退化。
 - 预期：真实大目录场景收益显著，smoke 场景收益小（因 entry 少）。
 
@@ -239,6 +240,9 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 阶段 3.4 已按低复杂度方案推进：`/api/status` 默认改用 quick git summary，只跑 `git status --porcelain=v1 -b`，保留 branch、changed files 和计数；diff 行详情与 last commit 改为 `include_git_diff=1` 时返回。
 - status 响应缓存和 git summary 缓存均加入 include-diff 维度，避免默认 quick 响应与详情响应互相复用错误缓存。
 - `scripts/perf-baseline.ps1 -BenchTime 1x -Count 1` 样本：默认 `BenchmarkHandleStatus` 约 305ms/op；`BenchmarkHandleStatusWithGitDiff` 约 659ms/op；`gitSummaryQuick` 约 235ms/op；`gitSummaryWithDiff` 约 706ms/op。
+- 2026-06-25 补充：本机 `BenchmarkHandleStatusBreakdown` 发现 `localEnv` 首轮会被 PATH 工具探测放大到约百毫秒级，但 steady-state 只有微秒级；`detectLocalTools()` 已改为并发探测，`newWebServer()` 会异步预热本地工具缓存。该优化不改变 `/api/status` 响应结构，只减少前端首次 status 请求撞上冷工具探测的概率。随后 `newWebServer()` 的预热扩展到 quick git summary：启动后若工作目录是 Git 仓库，会异步填充现有 5 秒 quick git summary cache，避免首次 status 请求稳定撞上 `git status --porcelain=v1 -b`。Git quick 仍是主要波动源，后续需要多轮 median 再决定是否做更大的 git summary 异步化。
+- 2026-06-27 补充：`BenchmarkHandleStatusBreakdown` 新增 `gitSummaryQuickServerCached`，把裸 quick Git 子进程成本和 server 内 Git summary cache 命中成本拆开。当前样本 `gitSummaryQuick` 约 `113ms/op`，`gitSummaryQuickServerCached` 约 `90ns/op`、`0 allocs/op`，说明运行时 5 秒 Git summary cache 命中路径足够轻，后续若继续优化应聚焦冷 Git 子进程或异步刷新策略。
+- 2026-06-27 追加：`include_git_diff=1` 的完整 git summary 已收窄到 status 可见 changed files 的 pathspec，不再解析全仓库 diff。focused 3x 样本中 `gitSummaryWithDiff` 从约 `341ms/op` 降到约 `308ms/op`；默认 status 冷路径不受该改动影响，继续以 quick Git 子进程为主。
 - 阶段 3.2 并行化暂缓：当前默认冷聚合已接近 0.3s 目标，剩余主要是单次 git 子进程成本；为了避免引入线程安全风险，暂不并行化整个 status 聚合。
 - 阶段 3.3 暂缓：当前 breakdown 未显示 deepSeek/DB 项是热点，先不为微小收益改动稳定路径。
 
@@ -326,7 +330,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 **Worktree Manager 无池化**（[internal/worktree/worktree.go](../internal/worktree/worktree.go)）：
 - `Create`（L51-84）：`git worktree add --detach <path> HEAD`，每次 fork git 进程 + checkout 整个文件树。
 - `Remove`（L87-112）：`git worktree remove --force` + fallback `os.RemoveAll` + `git worktree prune`。
-- 无复用、无池化。并行 spawn 时多个 goroutine 并发 `Create`，git worktree 内部有锁，可能串行化。
+- 无复用、无池化。`Manager` 已在本机串行化 create/remove/GC 这类 mutation，避免多个 goroutine 直接争 Git worktree 管理锁；并行 spawn 的 worktree 阶段仍会排队。
 
 **Registry 并发控制**（[internal/agent/registry.go](../internal/agent/registry.go)）：
 - `AttemptEntry`（L90-100）：CAS 循环，上限 `MaxAgents=128`，无退避。
@@ -355,10 +359,15 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 步骤 4.3 已完成：`BenchmarkRegistryAttemptEntryParallel` 约 124ns/op；`BenchmarkRegistryUnregister` 在 agents=10/50/100 下约 2.27us/7.61us/14.85us，增长趋势符合当前全表扫描实现。
 - 步骤 4.4 已完成：新增 `BenchmarkOrchestratorRunSequential`，覆盖 coordinator → workers → reviewer 串行编排、任务拆解、DB 写入 `agent_threads/session_events` 与结果聚合；本机约 23.3ms/op。
 - 步骤 4.6 已完成：`scripts/perf-baseline.ps1` 已包含 `./internal/agent` 和 `./internal/worktree`。
-- 步骤 4.2 已补完整：`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove` 和 `BenchmarkWorktreeCreateParallel` 覆盖 10/100/1000 文件仓库维度，用于判断 worktree pooling 是否值得继续推进。
+- 步骤 4.2 已补完整：`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 和 `BenchmarkWorktreeReuseResetClean` 覆盖 10/100/1000 文件仓库维度，用于判断 worktree pooling 是否值得继续推进。
 - 2026-06-23 数据补充：1000 文件维度下，create/remove 约 1.84s/op，create 单项约 1.09s/op，remove 单项约 0.64s/op，并发 create 约 1.63s/op；worktree pooling 有明确评估价值。
 - 2026-06-23 端到端数据补充：新增 `BenchmarkOrchestratorSpawnSyncWithWorktree` 和 `BenchmarkOrchestratorSpawnParallelWithWorktree`。`perf-baseline.ps1 -BenchTime 1x` 样本中，sync worktree files=10/100/1000 约 1.38s/3.05s/10.35s；parallel tasks=2/4 files=100 约 2.85s/3.13s。该数据覆盖 create、agent run、tool factory、diff stat/files 和 cleanup，比单独 worktree create/remove 更贴近产品路径。
-- 下一轮如果做 worktree pooling，不能只池化 `git worktree add`；还需要分段测量 tool factory、`DiffStat`、`DiffFiles` 和 cleanup。1000 文件 sync 约 10.35s，已经足够支撑 pooling/复用 spike 的优先级。
+- 2026-06-23 分段数据补充：新增 `BenchmarkOrchestratorWorktreeSegments`。1000 文件单次样本中，create 约 1.56s/op，remove 约 0.83s/op，tool_factory 约 0.075ms/op，diff_stat_clean 约 1.53s/op，diff_files_clean 约 2.69s/op，cleanup_clean 约 7.22s/op。
+- 2026-06-23 clean cleanup 快速路径已完成：Orchestrator 先取 changed files，clean worktree 不再跑 `DiffStat`；`DiffFiles` 改为先用 `git diff-index --quiet HEAD --` 做 tracked clean probe，再收集 reviewable untracked 文件。1000 文件样本中 `cleanup_clean` 从约 7.22s/op 降到约 3.07s/op，`BenchmarkOrchestratorSpawnSyncWithWorktree/files=1000` 从约 10.35s/op 降到约 4.77s/op。
+- 2026-06-23 no-write 快速路径已完成：Harness 记录非只读工具调用；如果 agent 未调用潜在写工具，Orchestrator 在构建 run artifact 时跳过 `DiffFiles`，直接清理 worktree。1000 文件 sync 样本继续降到约 2.68s/op。
+- 2026-06-27 复用清理对照已补：`BenchmarkWorktreeReuseResetClean` 预先创建 worktree，只测归还前 `git reset --hard HEAD` + `git clean -fdx`。单次样本中 10/100/1000 文件约 0.35s/1.51s/1.64s，同期 create/remove 1000 文件约 1.40s。结论：pooling 不能假设复用清理免费；若每次归还都执行 reset+clean，可能不比直接 create/remove 更快，后续实现应优先围绕 clean/no-write 快速归还或延迟清理策略设计。
+- 2026-06-23 Git 子进程边界补强：`worktree.Manager` 的真实 Git 调用统一使用 30 秒本地超时、非交互环境和有限 `WaitDelay`，create/remove/GC 通过 mutex 串行化；`TestConcurrentCreate` 在 Windows 本机通过，约 28 秒。
+- 下一轮如果做 worktree pooling，不能只看单次样本；tool factory 基本不是热点，create/remove 仍有池化价值，但有写工具路径下 `DiffFiles` 在 Windows 上波动明显，建议使用 `-count=3` 或 repeat median 判断收益。
 - 步骤 4.5 已完成：旧兼容入口不再使用 `context.TODO()`；`SpawnParallelContext` 与 `RunSequentialContext` 已接入 Web `POST /api/agent/run`，并补取消传播回归测试。
 - 用户 abort 硬取消已完成：Orchestrator 按 registry state id、runtime `thread_id`、DB `agent_threads.id` 注册运行句柄；Web `POST /api/agent/abort` 会取消对应 `Harness` 与运行 context，并返回 `runtime_canceled`。
 
@@ -381,6 +390,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - `BenchmarkWorktreeCreate`：单独测 create，remove 停表后清理。
 - `BenchmarkWorktreeRemove`：单独测 remove，create 停表后准备。
 - `BenchmarkWorktreeCreateParallel`：`b.RunParallel` 测并发 create 的 git 锁争用，remove 停表后统一清理。
+- `BenchmarkWorktreeReuseResetClean`：预先创建 worktree，计时 `git reset --hard HEAD` + `git clean -fdx`，对照 pooling 归还清理成本。
 - 注意：依赖真实 git，`testing.Short()` 下跳过。
 - 验证：`go test -run '^$' -bench BenchmarkWorktree -benchmem ./internal/worktree`。
 
@@ -459,7 +469,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 方向一优先，确认基线后再启动方向二/三/四。
 - 方向二/三/四相互独立，可并行推进（但建议一次专注一个，避免改动交叉）。
 - 方向三的阶段 3.1（测量）必须先于 3.2-3.5（优化），避免盲优化。
-- 方向四的步骤 4.5（修 context.TODO）与用户 abort 硬取消已完成；后续若继续增强，优先补 worktree 文件数/并发 benchmark，再按数据决定是否做 worktree pooling 或 Registry 结构优化。
+- 方向四的 worktree 文件数/并发 benchmark、步骤 4.5（修 context.TODO）与用户 abort 硬取消均已完成；后续若继续增强，优先按现有数据推进 worktree pooling / 复用 spike，或观察 Registry 结构优化是否仍有必要。
 
 ## 验证与门禁
 

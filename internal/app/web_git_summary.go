@@ -60,25 +60,35 @@ func webGitSummaryForContextOptions(ctx context.Context, workingDir string, opts
 		out.Branch = "unknown"
 	}
 	out.Files = parseWebGitStatus(statusBody)
+	populateWebGitSummaryDetails(ctx, workingDir, &out, opts)
+	return out
+}
+
+func populateWebGitSummaryDetails(ctx context.Context, workingDir string, out *webGitSummary, opts webGitSummaryOptions) {
+	if out == nil {
+		return
+	}
 	if opts.IncludeDiff && len(out.Files) > 0 {
-		if webGitSummaryNeedsUnstagedDiff(out.Files) {
-			if diff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
+		if paths := webGitSummaryDiffPaths(out.Files, false); len(paths) > 0 {
+			args := append([]string{"diff", "--no-ext-diff", "--unified=3", "--"}, paths...)
+			if diff, err := runGitSummaryCommandContext(ctx, workingDir, args...); err == nil {
 				safeDiff, _ := webSafeContent(diff)
 				attachWebGitDiff(out.Files, safeDiff)
 			}
 		}
-		if webGitSummaryNeedsStagedDiff(out.Files) {
-			if stagedDiff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
+		if paths := webGitSummaryDiffPaths(out.Files, true); len(paths) > 0 {
+			args := append([]string{"diff", "--cached", "--no-ext-diff", "--unified=3", "--"}, paths...)
+			if stagedDiff, err := runGitSummaryCommandContext(ctx, workingDir, args...); err == nil {
 				safeDiff, _ := webSafeContent(stagedDiff)
 				attachWebGitDiff(out.Files, safeDiff)
 			}
 		}
 	}
-	finalizeWebGitSummary(&out)
+	finalizeWebGitSummary(out)
 	if opts.IncludeLastCommit {
 		commit, err := runGitSummaryCommandContext(ctx, workingDir, "log", "-1", "--pretty=format:%h%x00%s")
 		if err != nil {
-			return out
+			return
 		}
 		parts := strings.SplitN(commit, "\x00", 2)
 		out.LastCommit = strings.TrimSpace(parts[0])
@@ -86,7 +96,6 @@ func webGitSummaryForContextOptions(ctx context.Context, workingDir string, opts
 			out.LastCommitMsg = strings.TrimSpace(parts[1])
 		}
 	}
-	return out
 }
 
 func parseWebGitStatusBranch(status string) (string, string) {
@@ -109,22 +118,28 @@ func parseWebGitStatusBranch(status string) (string, string) {
 	return branch, strings.Join(lines[1:], "\n")
 }
 
-func webGitSummaryNeedsUnstagedDiff(files []webGitFileSummary) bool {
+func webGitSummaryDiffPaths(files []webGitFileSummary, staged bool) []string {
+	paths := make([]string, 0, len(files))
+	seen := make(map[string]struct{}, len(files))
 	for _, file := range files {
-		if file.Unstaged != "" && file.Unstaged != "untracked" {
-			return true
+		path := strings.TrimSpace(file.Path)
+		if path == "" {
+			continue
 		}
-	}
-	return false
-}
-
-func webGitSummaryNeedsStagedDiff(files []webGitFileSummary) bool {
-	for _, file := range files {
-		if file.Staged != "" {
-			return true
+		if staged {
+			if file.Staged == "" {
+				continue
+			}
+		} else if file.Unstaged == "" || file.Unstaged == "untracked" {
+			continue
 		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		paths = append(paths, path)
 	}
-	return false
+	return paths
 }
 
 func webGitMetadataExists(workingDir string) bool {
@@ -328,6 +343,11 @@ func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ..
 	// #nosec G204 -- fixed git executable; args come from git summary helpers and are passed without a shell.
 	cmd := exec.CommandContext(cmdCtx, "git", args...)
 	cmd.Dir = workingDir
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_OPTIONAL_LOCKS=0",
+		"GIT_PAGER=cat",
+	)
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
@@ -370,6 +390,21 @@ func (s *webServer) gitSummaryForOptions(workingDir string, includeDiff bool) we
 	if cached.WorkingDir == workingDir && cached.IncludeDiff == includeDiff && cached.ExpiresAt > now {
 		return cached.Summary
 	}
+	if cached.WorkingDir == workingDir && includeDiff && !cached.IncludeDiff && cached.ExpiresAt > now && cached.Summary.Error == "" {
+		summary := cloneWebGitSummary(cached.Summary)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		populateWebGitSummaryDetails(ctx, workingDir, &summary, webGitSummaryOptions{IncludeDiff: true, IncludeLastCommit: true})
+		s.gitSummaryMu.Lock()
+		s.gitSummaryCache = webGitSummaryCacheEntry{
+			WorkingDir:  workingDir,
+			IncludeDiff: true,
+			Summary:     summary,
+			ExpiresAt:   time.Now().Add(webGitSummaryCacheTTL).UnixNano(),
+		}
+		s.gitSummaryMu.Unlock()
+		return summary
+	}
 	var summary webGitSummary
 	if includeDiff {
 		summary = webGitSummaryFor(workingDir)
@@ -385,4 +420,18 @@ func (s *webServer) gitSummaryForOptions(workingDir string, includeDiff bool) we
 	}
 	s.gitSummaryMu.Unlock()
 	return summary
+}
+
+func cloneWebGitSummary(in webGitSummary) webGitSummary {
+	out := in
+	if in.Files != nil {
+		out.Files = make([]webGitFileSummary, len(in.Files))
+		copy(out.Files, in.Files)
+		for i := range out.Files {
+			if in.Files[i].Lines != nil {
+				out.Files[i].Lines = append([]webPermissionDiffLine(nil), in.Files[i].Lines...)
+			}
+		}
+	}
+	return out
 }

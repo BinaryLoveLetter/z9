@@ -42,8 +42,8 @@ func (t *RefactorTool) Execute(ctx context.Context, input map[string]any, toolCt
 
 	// 构建重构请求
 	request := map[string]any{
-		"file_path": filePath,
-		"function":  functionName,
+		"file_path": redactCommandOutput(filePath),
+		"function":  redactCommandOutput(functionName),
 		"type":      refactorType,
 	}
 

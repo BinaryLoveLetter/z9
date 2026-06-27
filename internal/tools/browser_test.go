@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alaric-ai/alaric/internal/permission"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -180,6 +181,154 @@ func TestBrowserTool_Find(t *testing.T) {
 	}
 }
 
+func TestBrowserTool_ResultSummariesRedactSensitiveInputs(t *testing.T) {
+	cases := []struct {
+		name    string
+		content string
+		want    []string
+		leaks   []string
+	}{
+		{
+			name:    "navigate_url",
+			content: browserNavigateContent("https://example.com/private/path?page=demo-value"),
+			want:    []string{"Navigated to https://example.com"},
+			leaks:   []string{"private/path", "demo-value", "page="},
+		},
+		{
+			name:    "type_text",
+			content: browserTypeContent("private browser text"),
+			want:    []string{"Typed text <redacted"},
+			leaks:   []string{"private browser text"},
+		},
+		{
+			name:    "find_empty",
+			content: browserFindContent("private browser query", ""),
+			want:    []string{"No elements found for query <redacted"},
+			leaks:   []string{"private browser query"},
+		},
+		{
+			name:    "find_results",
+			content: browserFindContent("private browser query", `[{"text":"Visible result","x":1}]`),
+			want:    []string{"Found elements for query <redacted", "Visible result"},
+			leaks:   []string{"private browser query"},
+		},
+		{
+			name:    "key_sequence",
+			content: browserKeyContent("private-key-sequence"),
+			want:    []string{"Pressed key sequence <redacted"},
+			leaks:   []string{"private-key-sequence"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, want := range tc.want {
+				if !strings.Contains(tc.content, want) {
+					t.Fatalf("expected %q in %q", want, tc.content)
+				}
+			}
+			for _, leak := range tc.leaks {
+				if strings.Contains(tc.content, leak) {
+					t.Fatalf("browser result leaked %q in %q", leak, tc.content)
+				}
+			}
+		})
+	}
+}
+
+func TestBrowserTool_CheckPermissionsNavigateUsesNetworkTarget(t *testing.T) {
+	tool := NewBrowserTool()
+	engine := permission.NewEngine(types.ModeDefault)
+	engine.AddRule(types.PermissionRule{
+		ToolName: "browser",
+		Pattern:  "browser:https://example.com",
+		Behavior: "allow",
+		Source:   "test",
+	})
+
+	decision := tool.CheckPermissions(map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com/private/path?page=demo-value",
+	}, types.ToolContext{
+		SessionID:   "session-1",
+		CallID:      "call-1",
+		PermChecker: engine,
+	})
+	if decision.Behavior != "allow" {
+		t.Fatalf("expected browser navigate allow via host rule, got %#v", decision)
+	}
+
+	trail := engine.AuditTrail()
+	if len(trail) != 1 {
+		t.Fatalf("expected one browser audit record, got %d", len(trail))
+	}
+	got := trail[0]
+	if got.ToolName != "browser" || got.Input != "browser:https://example.com" {
+		t.Fatalf("browser navigate should audit only the network target, got %#v", got)
+	}
+	if strings.Contains(got.Input, "private/path") || strings.Contains(got.Input, "demo-value") {
+		t.Fatalf("browser navigate audit leaked URL path/query: %#v", got)
+	}
+	if got.SessionID != "session-1" || got.CallID != "call-1" {
+		t.Fatalf("browser audit should retain tool context ids, got %#v", got)
+	}
+}
+
+func TestBrowserTool_CheckPermissionsNavigateRejectsSensitiveURL(t *testing.T) {
+	tool := NewBrowserTool()
+	decision := tool.CheckPermissions(map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com/?api_key=demo-value",
+	}, types.ToolContext{})
+	if decision.Behavior != "deny" {
+		t.Fatalf("sensitive browser navigate URL should be denied, got %#v", decision)
+	}
+	if strings.Contains(decision.Reason, "demo-value") {
+		t.Fatalf("permission reason leaked sensitive query value: %#v", decision)
+	}
+}
+
+func TestBrowserTool_DoNavigateRejectsSensitiveURLBeforeChrome(t *testing.T) {
+	tool := NewBrowserTool()
+	result, err := tool.doNavigate(context.Background(), map[string]any{
+		"url": "https://example.com/?access_token=demo-value",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected sensitive URL to be rejected before browser navigation, got %#v", result)
+	}
+	if strings.Contains(result.Error, "demo-value") {
+		t.Fatalf("navigate error leaked sensitive query value: %#v", result)
+	}
+	if !strings.Contains(result.Error, "sensitive URL query parameter") {
+		t.Fatalf("unexpected navigate error: %#v", result)
+	}
+}
+
+func TestBrowserTool_ExecuteRejectsSensitiveNavigateURLBeforeChrome(t *testing.T) {
+	tool := NewBrowserTool()
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com/?access_token=demo-value",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected sensitive URL to be rejected before browser startup, got %#v", result)
+	}
+	if tool.started {
+		t.Fatal("sensitive navigate URL should be rejected before Chrome starts")
+	}
+	if strings.Contains(result.Error, "demo-value") {
+		t.Fatalf("execute error leaked sensitive query value: %#v", result)
+	}
+	if !strings.Contains(result.Error, "sensitive URL query parameter") {
+		t.Fatalf("unexpected execute error: %#v", result)
+	}
+}
+
 func TestBrowserTool_InvalidAction(t *testing.T) {
 	tool := NewBrowserTool()
 	defer func() {
@@ -197,6 +346,31 @@ func TestBrowserTool_InvalidAction(t *testing.T) {
 	}
 	if !result.IsError {
 		t.Error("expected error for invalid action")
+	}
+	if tool.started {
+		t.Fatal("invalid action should be rejected before Chrome starts")
+	}
+}
+
+func TestBrowserTool_InvalidActionRedactsSensitiveInput(t *testing.T) {
+	tool := NewBrowserTool()
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "invalid api_key=demo-value",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if !result.IsError {
+		t.Fatal("expected error for invalid action")
+	}
+	if strings.Contains(result.Error, "demo-value") || strings.Contains(result.Error, "api_key") {
+		t.Fatalf("invalid action error leaked sensitive input: %q", result.Error)
+	}
+	if !strings.Contains(result.Error, "<redacted") {
+		t.Fatalf("invalid action error should include redaction marker, got %q", result.Error)
+	}
+	if tool.started {
+		t.Fatal("invalid action should be rejected before Chrome starts")
 	}
 }
 
@@ -222,7 +396,7 @@ func TestBrowserTool_Click(t *testing.T) {
 	}, types.ToolContext{})
 
 	result, err := tool.Execute(context.Background(), map[string]any{
-		"action": "click",
+		"action":   "click",
 		"selector": "a",
 	}, types.ToolContext{})
 	if err != nil {
@@ -276,7 +450,7 @@ func TestBrowserTool_Scroll(t *testing.T) {
 	}, types.ToolContext{})
 
 	result, err := tool.Execute(context.Background(), map[string]any{
-		"action": "scroll",
+		"action":    "scroll",
 		"direction": "down",
 	}, types.ToolContext{})
 	if err != nil {
@@ -330,7 +504,7 @@ func TestBrowserTool_Hover(t *testing.T) {
 	}, types.ToolContext{})
 
 	result, err := tool.Execute(context.Background(), map[string]any{
-		"action": "hover",
+		"action":   "hover",
 		"selector": "a",
 	}, types.ToolContext{})
 	if err != nil {

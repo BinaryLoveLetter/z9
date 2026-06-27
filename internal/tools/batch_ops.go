@@ -35,7 +35,7 @@ func NewBatchRenameTool(workingDir string) *BatchRenameTool {
 }
 
 func (t *BatchRenameTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	files, _ := input["files"].([]any)
+	files := getStringArray(input, "files")
 	pattern := getString(input, "pattern")
 	replacement := getString(input, "replacement")
 
@@ -46,21 +46,31 @@ func (t *BatchRenameTool) Execute(ctx context.Context, input map[string]any, too
 	// 编译正则表达式
 	regex, err := regexp.Compile(pattern)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("invalid pattern: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("invalid pattern: %v", err), IsError: true}, nil
+	}
+
+	paths := append([]string(nil), files...)
+	for _, filePath := range files {
+		oldName := filepath.Base(filePath)
+		newName := regex.ReplaceAllString(oldName, replacement)
+		if oldName != newName {
+			paths = append(paths, filepath.Join(filepath.Dir(filePath), newName))
+		}
+	}
+	if result, denied := denySensitiveFileMutationTargets(paths...); denied {
+		return result, nil
 	}
 
 	// 批量重命名
 	var results []map[string]any
 	var errors []string
 
-	for _, file := range files {
-		filePath, ok := file.(string)
-		if !ok {
+	for _, filePath := range files {
+		fullPath, err := resolveSafePath(t.workingDir, filePath)
+		if err != nil {
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
-
-		fullPath := filepath.Join(t.workingDir, filePath)
-		dir := filepath.Dir(fullPath)
 		oldName := filepath.Base(fullPath)
 		newName := regex.ReplaceAllString(oldName, replacement)
 
@@ -68,15 +78,20 @@ func (t *BatchRenameTool) Execute(ctx context.Context, input map[string]any, too
 			continue
 		}
 
-		newPath := filepath.Join(dir, newName)
+		newRelativePath := filepath.Join(filepath.Dir(filePath), newName)
+		newPath, err := resolveSafePath(t.workingDir, newRelativePath)
+		if err != nil {
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
+			continue
+		}
 		if err := os.Rename(fullPath, newPath); err != nil {
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
 
 		results = append(results, map[string]any{
-			"old": filePath,
-			"new": filepath.Join(filepath.Dir(filePath), newName),
+			"old": redactCommandOutput(filePath),
+			"new": redactCommandOutput(newRelativePath),
 		})
 	}
 
@@ -98,6 +113,27 @@ func (t *BatchRenameTool) Execute(ctx context.Context, input map[string]any, too
 	}, nil
 }
 
+func (t *BatchRenameTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	files := getStringArray(input, "files")
+	paths := append([]string(nil), files...)
+
+	pattern := getString(input, "pattern")
+	replacement := getString(input, "replacement")
+	if pattern != "" {
+		if regex, err := regexp.Compile(pattern); err == nil {
+			for _, filePath := range files {
+				oldName := filepath.Base(filePath)
+				newName := regex.ReplaceAllString(oldName, replacement)
+				if oldName != newName {
+					paths = append(paths, filepath.Join(filepath.Dir(filePath), newName))
+				}
+			}
+		}
+	}
+
+	return checkFileMutationPermissions("batch_rename", paths, ctx)
+}
+
 // BatchReplaceTool 批量替换工具
 type BatchReplaceTool struct {
 	BaseTool
@@ -116,7 +152,7 @@ func NewBatchReplaceTool(workingDir string) *BatchReplaceTool {
 }
 
 func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	files, _ := input["files"].([]any)
+	files := getStringArray(input, "files")
 	oldText := getString(input, "old_text")
 	newText := getString(input, "new_text")
 
@@ -124,24 +160,23 @@ func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, to
 		return types.ToolResult{Error: "files and old_text are required", IsError: true}, nil
 	}
 
+	if result, denied := denySensitiveFileMutationTargets(files...); denied {
+		return result, nil
+	}
+
 	// 批量替换
 	var results []map[string]any
 	var errors []string
 
-	for _, file := range files {
-		filePath, ok := file.(string)
-		if !ok {
-			continue
-		}
-
+	for _, filePath := range files {
 		fullPath, err := resolveSafePath(t.workingDir, filePath)
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
 		content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
 
@@ -153,13 +188,13 @@ func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, to
 		}
 
 		if err := os.WriteFile(fullPath, []byte(newContent), 0600); err != nil { // #nosec G703 -- fullPath is constrained by resolveSafePath.
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
 
 		count := strings.Count(oldContent, oldText)
 		results = append(results, map[string]any{
-			"file":         filePath,
+			"file":         redactCommandOutput(filePath),
 			"replacements": count,
 		})
 	}
@@ -182,6 +217,10 @@ func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, to
 	}, nil
 }
 
+func (t *BatchReplaceTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return checkFileMutationPermissions("batch_replace", getStringArray(input, "files"), ctx)
+}
+
 // BatchDeleteTool 批量删除工具
 type BatchDeleteTool struct {
 	BaseTool
@@ -199,11 +238,15 @@ func NewBatchDeleteTool(workingDir string) *BatchDeleteTool {
 }
 
 func (t *BatchDeleteTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	files, _ := input["files"].([]any)
+	files := getStringArray(input, "files")
 	confirm := getBool(input, "confirm")
 
 	if len(files) == 0 {
 		return types.ToolResult{Error: "files is required", IsError: true}, nil
+	}
+
+	if result, denied := denySensitiveFileMutationTargets(files...); denied {
+		return result, nil
 	}
 
 	if !confirm {
@@ -216,20 +259,19 @@ func (t *BatchDeleteTool) Execute(ctx context.Context, input map[string]any, too
 	var results []map[string]any
 	var errors []string
 
-	for _, file := range files {
-		filePath, ok := file.(string)
-		if !ok {
+	for _, filePath := range files {
+		fullPath, err := resolveSafePath(t.workingDir, filePath)
+		if err != nil {
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
-
-		fullPath := filepath.Join(t.workingDir, filePath)
 		if err := os.Remove(fullPath); err != nil {
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
 			continue
 		}
 
 		results = append(results, map[string]any{
-			"file": filePath,
+			"file": redactCommandOutput(filePath),
 		})
 	}
 
@@ -251,6 +293,10 @@ func (t *BatchDeleteTool) Execute(ctx context.Context, input map[string]any, too
 	}, nil
 }
 
+func (t *BatchDeleteTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return checkFileMutationPermissions("batch_delete", getStringArray(input, "files"), ctx)
+}
+
 // BatchCopyTool 批量复制工具
 type BatchCopyTool struct {
 	BaseTool
@@ -268,48 +314,54 @@ func NewBatchCopyTool(workingDir string) *BatchCopyTool {
 }
 
 func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	files, _ := input["files"].([]any)
+	files := getStringArray(input, "files")
 	destination := getString(input, "destination")
 
 	if len(files) == 0 || destination == "" {
 		return types.ToolResult{Error: "files and destination are required", IsError: true}, nil
 	}
 
-	// 创建目标目录
-	destPath := filepath.Join(t.workingDir, destination)
-	if err := os.MkdirAll(destPath, 0750); err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
+	paths := make([]string, 0, 1+len(files)*2)
+	paths = append(paths, destination)
+	for _, filePath := range files {
+		paths = append(paths, filePath, filepath.Join(destination, filepath.Base(filePath)))
+	}
+	if result, denied := denySensitiveFileMutationTargets(paths...); denied {
+		return result, nil
+	}
+
+	destPath, err := resolveSafePath(t.workingDir, destination)
+	if err != nil {
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
+	}
+
+	pairs, errors := resolveBatchTransferPairs(t.workingDir, files, destination)
+	if len(pairs) > 0 {
+		if err := os.MkdirAll(destPath, 0750); err != nil {
+			return types.ToolResult{Error: redactedToolMessage("failed to create destination: %v", err), IsError: true}, nil
+		}
 	}
 
 	// 批量复制
 	var results []map[string]any
-	var errors []string
 
-	for _, file := range files {
-		filePath, ok := file.(string)
-		if !ok {
-			continue
-		}
-
-		srcPath := filepath.Join(t.workingDir, filePath)
-		dstPath := filepath.Join(destPath, filepath.Base(filePath))
-
+	for _, pair := range pairs {
 		// 读取源文件
-		content, err := os.ReadFile(srcPath) // #nosec G304 -- srcPath is constrained by resolveSafePath.
+		content, err := os.ReadFile(pair.sourcePath) // #nosec G304 -- sourcePath is constrained by resolveSafePath.
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			errors = append(errors, redactedToolMessage("%s: %v", pair.sourceInput, err))
 			continue
 		}
 
 		// 写入目标文件
-		if err := os.WriteFile(dstPath, content, 0600); err != nil { // #nosec G703 -- dstPath is constrained by resolveSafePath.
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+		if err := os.WriteFile(pair.destinationPath, content, 0600); err != nil { // #nosec G703 -- destinationPath is constrained by resolveSafePath.
+			errors = append(errors, redactedToolMessage("%s: %v", pair.sourceInput, err))
 			continue
 		}
 
 		results = append(results, map[string]any{
-			"source":      filePath,
-			"destination": filepath.Join(destination, filepath.Base(filePath)),
+			"source":      redactCommandOutput(pair.sourceInput),
+			"destination": redactCommandOutput(pair.destinationInput),
 		})
 	}
 
@@ -318,7 +370,7 @@ func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolC
 		"total":       len(files),
 		"copied":      len(results),
 		"errors":      len(errors),
-		"destination": destination,
+		"destination": redactCommandOutput(destination),
 		"results":     results,
 	}
 
@@ -330,6 +382,20 @@ func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolC
 	return types.ToolResult{
 		Content: string(resultJSON),
 	}, nil
+}
+
+func (t *BatchCopyTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	files := getStringArray(input, "files")
+	destination := getString(input, "destination")
+	paths := make([]string, 0, 1+len(files)*2)
+	paths = append(paths, destination)
+	for _, filePath := range files {
+		paths = append(paths, filePath)
+		if destination != "" {
+			paths = append(paths, filepath.Join(destination, filepath.Base(filePath)))
+		}
+	}
+	return checkFileMutationPermissions("batch_copy", paths, ctx)
 }
 
 // BatchMoveTool 批量移动工具
@@ -349,41 +415,47 @@ func NewBatchMoveTool(workingDir string) *BatchMoveTool {
 }
 
 func (t *BatchMoveTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	files, _ := input["files"].([]any)
+	files := getStringArray(input, "files")
 	destination := getString(input, "destination")
 
 	if len(files) == 0 || destination == "" {
 		return types.ToolResult{Error: "files and destination are required", IsError: true}, nil
 	}
 
-	// 创建目标目录
-	destPath := filepath.Join(t.workingDir, destination)
-	if err := os.MkdirAll(destPath, 0750); err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
+	paths := make([]string, 0, 1+len(files)*2)
+	paths = append(paths, destination)
+	for _, filePath := range files {
+		paths = append(paths, filePath, filepath.Join(destination, filepath.Base(filePath)))
+	}
+	if result, denied := denySensitiveFileMutationTargets(paths...); denied {
+		return result, nil
+	}
+
+	destPath, err := resolveSafePath(t.workingDir, destination)
+	if err != nil {
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
+	}
+
+	pairs, errors := resolveBatchTransferPairs(t.workingDir, files, destination)
+	if len(pairs) > 0 {
+		if err := os.MkdirAll(destPath, 0750); err != nil {
+			return types.ToolResult{Error: redactedToolMessage("failed to create destination: %v", err), IsError: true}, nil
+		}
 	}
 
 	// 批量移动
 	var results []map[string]any
-	var errors []string
 
-	for _, file := range files {
-		filePath, ok := file.(string)
-		if !ok {
-			continue
-		}
-
-		srcPath := filepath.Join(t.workingDir, filePath)
-		dstPath := filepath.Join(destPath, filepath.Base(filePath))
-
+	for _, pair := range pairs {
 		// 移动文件
-		if err := os.Rename(srcPath, dstPath); err != nil {
-			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+		if err := os.Rename(pair.sourcePath, pair.destinationPath); err != nil {
+			errors = append(errors, redactedToolMessage("%s: %v", pair.sourceInput, err))
 			continue
 		}
 
 		results = append(results, map[string]any{
-			"source":      filePath,
-			"destination": filepath.Join(destination, filepath.Base(filePath)),
+			"source":      redactCommandOutput(pair.sourceInput),
+			"destination": redactCommandOutput(pair.destinationInput),
 		})
 	}
 
@@ -392,7 +464,7 @@ func (t *BatchMoveTool) Execute(ctx context.Context, input map[string]any, toolC
 		"total":       len(files),
 		"moved":       len(results),
 		"errors":      len(errors),
-		"destination": destination,
+		"destination": redactCommandOutput(destination),
 		"results":     results,
 	}
 
@@ -404,4 +476,52 @@ func (t *BatchMoveTool) Execute(ctx context.Context, input map[string]any, toolC
 	return types.ToolResult{
 		Content: string(resultJSON),
 	}, nil
+}
+
+func (t *BatchMoveTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	files := getStringArray(input, "files")
+	destination := getString(input, "destination")
+	paths := make([]string, 0, 1+len(files)*2)
+	paths = append(paths, destination)
+	for _, filePath := range files {
+		paths = append(paths, filePath)
+		if destination != "" {
+			paths = append(paths, filepath.Join(destination, filepath.Base(filePath)))
+		}
+	}
+	return checkFileMutationPermissions("batch_move", paths, ctx)
+}
+
+type batchTransferPair struct {
+	sourceInput      string
+	destinationInput string
+	sourcePath       string
+	destinationPath  string
+}
+
+func resolveBatchTransferPairs(workingDir string, files []string, destination string) ([]batchTransferPair, []string) {
+	pairs := make([]batchTransferPair, 0, len(files))
+	var errors []string
+	for _, filePath := range files {
+		srcPath, err := resolveSafePath(workingDir, filePath)
+		if err != nil {
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
+			continue
+		}
+
+		destinationFile := filepath.Join(destination, filepath.Base(filePath))
+		dstPath, err := resolveSafePath(workingDir, destinationFile)
+		if err != nil {
+			errors = append(errors, redactedToolMessage("%s: %v", filePath, err))
+			continue
+		}
+
+		pairs = append(pairs, batchTransferPair{
+			sourceInput:      filePath,
+			destinationInput: destinationFile,
+			sourcePath:       srcPath,
+			destinationPath:  dstPath,
+		})
+	}
+	return pairs, errors
 }

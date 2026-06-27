@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json
 ```
 
-`pre-commit-local.ps1 -PlanOnly` 会做空白检查、敏感扫描，并把 `scripts\test-impact-plan.ps1` 纳入验证计划；如果已经单独运行过影响计划，可以把它作为同一份计划复核，不需要为了文档流程重复执行。
+`pre-commit-local.ps1 -PlanOnly` 会做空白检查、敏感扫描，并把 `scripts\test-impact-plan.ps1` 纳入验证计划；如果已经单独运行过影响计划，可以把它作为同一份计划复核，不需要为了文档流程重复执行。`-PlanOnlyNoScan` 只用于 Agent 回归脚本快速读取计划输出，日常本地门禁不要使用它。
 
 如果计划合理，再执行计划中的聚焦命令。前端组件有同名测试时，优先跑 targeted Vitest；没有同名测试或影响面较宽时，回退到全量 `npm test`。
 

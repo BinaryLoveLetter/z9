@@ -28,7 +28,7 @@ func (a *App) syncVaultFromProviders() {
 	}
 	metas := providerMetas()
 	for _, d := range provider.DetectableProviders {
-		entry := a.Vault.ResolveCredential(d.Provider, metas)
+		entry := vault.DetectCredential(d.Provider, metas)
 		if a.DB != nil {
 			persisted, err := a.DB.ListVaultEntriesByScope(vault.ScopeProvider)
 			if err == nil {

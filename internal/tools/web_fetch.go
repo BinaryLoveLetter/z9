@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -28,14 +29,14 @@ func NewWebFetchTool() *WebFetchTool {
 }
 
 func (t *WebFetchTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	url := getString(input, "url")
-	if url == "" {
+	rawURL := getString(input, "url")
+	if rawURL == "" {
 		return types.ToolResult{Error: "url is required", IsError: true}, nil
 	}
 
-	// 只允许 http/https scheme
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return types.ToolResult{Error: "only http/https URLs are allowed", IsError: true}, nil
+	fetchURL, err := parseWebFetchURL(rawURL)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
 
 	// Create HTTP client with timeout and SSRF protection
@@ -47,9 +48,9 @@ func (t *WebFetchTool) Execute(ctx context.Context, input map[string]any, toolCt
 	}
 
 	// Create request with context
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fetchURL.String(), nil)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("failed to create request: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: "failed to create request", IsError: true}, nil
 	}
 
 	// Set user agent
@@ -58,7 +59,7 @@ func (t *WebFetchTool) Execute(ctx context.Context, input map[string]any, toolCt
 	// Execute request
 	resp, err := client.Do(req)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("failed to fetch URL: %v", err), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("failed to fetch URL: %s", safeWebFetchError(err, fetchURL)), IsError: true}, nil
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -76,6 +77,102 @@ func (t *WebFetchTool) Execute(ctx context.Context, input map[string]any, toolCt
 	return types.ToolResult{
 		Content: string(body),
 	}, nil
+}
+
+func (t *WebFetchTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	fetchURL, err := parseWebFetchURL(getString(input, "url"))
+	if err != nil {
+		return types.PermissionDecision{Behavior: "deny", Reason: err.Error(), Rule: "web_fetch"}
+	}
+	return networkToolPermission("web_fetch", networkPermissionURLTarget(fetchURL), ctx)
+}
+
+func networkToolPermission(toolName, target string, ctx types.ToolContext) types.PermissionDecision {
+	rule := toolName
+	if target != "" {
+		rule = toolName + ":" + target
+	}
+	if ctx.PermChecker != nil {
+		return ctx.PermChecker.Check(toolName, rule, ctx)
+	}
+	if ctx.Permissions != nil {
+		switch ctx.Permissions.Mode {
+		case types.ModeBypass:
+			return types.PermissionDecision{Behavior: "allow", Reason: "bypass_permissions mode", Rule: rule}
+		case types.ModeDontAsk:
+			return types.PermissionDecision{Behavior: "deny", Reason: "network access requires confirmation", Rule: rule}
+		case types.ModePlan:
+			return types.PermissionDecision{Behavior: "deny", Reason: "network access not allowed in plan mode", Rule: rule}
+		}
+	}
+	return types.PermissionDecision{Behavior: "ask", Reason: "network access requires confirmation", Rule: rule}
+}
+
+func parseWebFetchURL(rawURL string) (*url.URL, error) {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil, fmt.Errorf("invalid URL")
+	}
+	if !strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https") {
+		return nil, fmt.Errorf("only http/https URLs are allowed")
+	}
+	if parsed.User != nil {
+		return nil, fmt.Errorf("URL userinfo is not allowed")
+	}
+	for key := range parsed.Query() {
+		if isSensitiveWebFetchQueryKey(key) {
+			return nil, fmt.Errorf("sensitive URL query parameter is not allowed: %s", key)
+		}
+	}
+	return parsed, nil
+}
+
+func isSensitiveWebFetchQueryKey(key string) bool {
+	normalized := strings.NewReplacer("-", "_", ".", "_", " ", "_").Replace(strings.ToLower(strings.TrimSpace(key)))
+	switch normalized {
+	case "api_key", "apikey", "access_token", "id_token", "refresh_token", "auth_token",
+		"token", "password", "passwd", "secret", "client_secret", "private_key":
+		return true
+	default:
+		return false
+	}
+}
+
+func networkPermissionURLTarget(parsed *url.URL) string {
+	if parsed == nil {
+		return ""
+	}
+	host := parsed.Hostname()
+	if host == "" {
+		return ""
+	}
+	if port := parsed.Port(); port != "" {
+		host = net.JoinHostPort(host, port)
+	} else if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	return strings.ToLower(parsed.Scheme) + "://" + host
+}
+
+func safeWebFetchError(err error, fetchURL *url.URL) string {
+	if err == nil {
+		return ""
+	}
+	safe := err.Error()
+	if fetchURL != nil {
+		target := networkPermissionURLTarget(fetchURL)
+		if target == "" {
+			target = "<redacted>"
+		}
+		safe = strings.ReplaceAll(safe, fetchURL.String(), target)
+		withoutQuery := *fetchURL
+		withoutQuery.RawQuery = ""
+		withoutQuery.Fragment = ""
+		if withoutQuery.String() != fetchURL.String() {
+			safe = strings.ReplaceAll(safe, withoutQuery.String(), target)
+		}
+	}
+	return redactCommandOutput(safe)
 }
 
 // ssrfSafeDialContext 拦截对内网 IP 的连接，防止 SSRF 攻击
@@ -107,14 +204,14 @@ func isPrivateIP(ip net.IP) bool {
 	privateRanges := []struct {
 		network *net.IPNet
 	}{
-		{mustParseCIDR("127.0.0.0/8")},     // 回环
-		{mustParseCIDR("10.0.0.0/8")},       // RFC 1918
-		{mustParseCIDR("172.16.0.0/12")},    // RFC 1918
-		{mustParseCIDR("192.168.0.0/16")},   // RFC 1918
-		{mustParseCIDR("169.254.0.0/16")},   // 链路本地（云元数据）
-		{mustParseCIDR("::1/128")},           // IPv6 回环
-		{mustParseCIDR("fc00::/7")},          // IPv6 唯一本地
-		{mustParseCIDR("fe80::/10")},         // IPv6 链路本地
+		{mustParseCIDR("127.0.0.0/8")},    // 回环
+		{mustParseCIDR("10.0.0.0/8")},     // RFC 1918
+		{mustParseCIDR("172.16.0.0/12")},  // RFC 1918
+		{mustParseCIDR("192.168.0.0/16")}, // RFC 1918
+		{mustParseCIDR("169.254.0.0/16")}, // 链路本地（云元数据）
+		{mustParseCIDR("::1/128")},        // IPv6 回环
+		{mustParseCIDR("fc00::/7")},       // IPv6 唯一本地
+		{mustParseCIDR("fe80::/10")},      // IPv6 链路本地
 	}
 	for _, r := range privateRanges {
 		if r.network.Contains(ip) {

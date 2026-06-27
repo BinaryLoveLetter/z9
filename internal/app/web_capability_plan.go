@@ -122,10 +122,7 @@ func (s *webServer) capabilityPlanFor(message string, imageCount int) webCapabil
 func (s *webServer) capabilityPlanContext(message string, imageCount int) webCapabilityPlanContext {
 	cfg := (*config.Config)(nil)
 	if s != nil {
-		cfg = s.cfg
-		if cfg == nil && s.app != nil {
-			cfg = s.app.Config
-		}
+		cfg = s.effectiveConfig()
 	}
 	workingDir := ""
 	permissionMode := ""

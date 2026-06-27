@@ -127,14 +127,7 @@ func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) st
 	if s == nil || s.app == nil || s.app.DB == nil || strings.TrimSpace(sessionID) == "" {
 		return ""
 	}
-	maxToolCalls := 0
-	if s.cfg != nil {
-		maxToolCalls = s.cfg.MaxToolCallsPerTurn
-	}
-	if s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
-		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
-	}
-	policy := agent.DefaultGovernancePolicy(maxToolCalls)
+	policy := agent.DefaultGovernancePolicy(s.maxToolCallsPerTurn())
 	summary := policy.FailureSummary(reason)
 	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
 		SessionID: sessionID,
@@ -255,15 +248,8 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("web_agent: ensureWebSession returned empty session ID")
 	}
 
-	maxTurns := 2
+	maxTurns, permMode := s.agentRunRuntimeDefaults()
 	maxToolCalls := s.maxToolCallsPerTurn()
-	permMode := types.ModeDefault
-	if s.cfg != nil {
-		permMode = s.cfg.PermissionMode
-		if s.cfg.MaxTurns > 0 {
-			maxTurns = s.cfg.MaxTurns
-		}
-	}
 	permChecker := s.app.PermissionEngine
 	// 检查是否包含 coordinator，决定是否走串行编排链路。
 	hasCoordinator := false
@@ -585,4 +571,20 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 	resp["threads"] = ts
 	webJSON(w, http.StatusOK, resp)
+}
+
+func (s *webServer) agentRunRuntimeDefaults() (int, types.PermissionMode) {
+	maxTurns := 2
+	permMode := types.ModeDefault
+	cfg := s.effectiveConfig()
+	if cfg == nil {
+		return maxTurns, permMode
+	}
+	if cfg.MaxTurns > 0 {
+		maxTurns = cfg.MaxTurns
+	}
+	if cfg.PermissionMode != "" {
+		permMode = cfg.PermissionMode
+	}
+	return maxTurns, permMode
 }

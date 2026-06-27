@@ -23,14 +23,13 @@ type webAgentGovernance struct {
 }
 
 func (s *webServer) maxToolCallsPerTurn() int {
-	maxToolCalls := 0
-	if s.cfg != nil {
-		maxToolCalls = s.cfg.MaxToolCallsPerTurn
+	if s == nil {
+		return 0
 	}
-	if s.app != nil && s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
-		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
+	if cfg := s.effectiveConfig(); cfg != nil && cfg.MaxToolCallsPerTurn > 0 {
+		return cfg.MaxToolCallsPerTurn
 	}
-	return maxToolCalls
+	return 0
 }
 
 func (s *webServer) agentGovernanceForSession(sessionID string) webAgentGovernance {
@@ -38,14 +37,7 @@ func (s *webServer) agentGovernanceForSession(sessionID string) webAgentGovernan
 	if s != nil && s.app != nil && s.app.AgentOrchestrator != nil {
 		policy = s.app.AgentOrchestrator.GovernancePolicy()
 	} else {
-		maxToolCalls := 0
-		if s != nil && s.cfg != nil {
-			maxToolCalls = s.cfg.MaxToolCallsPerTurn
-		}
-		if s != nil && s.app != nil && s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
-			maxToolCalls = s.app.Config.MaxToolCallsPerTurn
-		}
-		policy = agent.DefaultGovernancePolicy(maxToolCalls).Normalize()
+		policy = agent.DefaultGovernancePolicy(s.maxToolCallsPerTurn()).Normalize()
 	}
 	out := webAgentGovernance{
 		Mode:                 policy.Mode,

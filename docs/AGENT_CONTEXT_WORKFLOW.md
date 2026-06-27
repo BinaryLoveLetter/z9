@@ -22,7 +22,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context
 - `AGENTS.md`：项目级 Agent 规则。
 - `docs/PERSONAL_WORKING_RULES.md`：个人自用协作、验证、提交和安全约定。
 - `docs/PROJECT_CONTEXT_SUMMARY.md`：项目技术栈、入口和验证方式。
-- `DEV_PROGRESS.md` 顶部摘录：最近完成事项和当前阶段。
+- `docs/PERSONAL_TESTING_TIERS.md`：按变更影响选择 `pre-commit-local.ps1 -PlanOnly`、聚焦测试、阶段性门禁和完整门禁。
+- `DEV_PROGRESS.md` 顶部摘录：最近完成事项和当前阶段；如果达到限行阈值，生成结果会明确标记已截断。
 - `.alaric/repo-map.md`：本地生成的仓库摘要。
 - `docs/MCP_SECURITY_POLICY.md`：MCP server、网络访问和外部写操作边界。
 - `docs/LSP_CONTEXT_POLICY.md`：LSP 诊断、符号信息和上下文使用规则。

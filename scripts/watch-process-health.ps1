@@ -58,7 +58,7 @@ function Assert-SafeOutputPath {
 
     $relativePath = Get-RelativeRepoPath $Path
     if (-not (Test-GitIgnored $relativePath)) {
-        throw "OutputPath inside repository must be ignored by git: $relativePath"
+        throw "OutputPath inside repository must be ignored by git: $(ConvertTo-SafeReportText $relativePath @() "[redacted]")"
     }
 }
 
@@ -84,7 +84,23 @@ function ConvertTo-SafeReportText {
         }
         $safeText = $safeText -replace [System.Text.RegularExpressions.Regex]::Escape($value), $Replacement
     }
+    $safeText = $safeText -replace '(?i)(api[_-]?key|token|bearer|password|secret)\s*[:=]\s*[^,\s;''"]+', '$1=[redacted]'
+    $safeText = $safeText -replace '(?i)bearer\s+[a-z0-9._~+/=-]+', 'Bearer [redacted]'
+    $safeText = $safeText -replace '(?i)sk-[a-z0-9][a-z0-9_-]{7,}', 'sk-[redacted]'
+    $safeText = $safeText -replace '(?i)github_pat_[a-z0-9_]{8,}', 'github_pat_[redacted]'
+    $safeText = $safeText -replace '(?i)gh[pousr]_[a-z0-9_]{8,}', 'gh[redacted]'
+    $safeText = $safeText -replace '(?i)ya29\.[a-z0-9._-]+', 'ya29.[redacted]'
+    $safeText = $safeText -replace '(?i)xox[baprs]-[a-z0-9-]+', 'xox[redacted]'
     return $safeText
+}
+
+function Get-SafeDisplayPath {
+    param([string]$Path)
+
+    if (Test-PathInsideRepo $Path) {
+        return ConvertTo-SafeReportText (Get-RelativeRepoPath $Path) @() "[redacted]"
+    }
+    return ConvertTo-SafeReportText $Path @() "[redacted]"
 }
 
 function Get-Number {
@@ -118,6 +134,11 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
 $outputFullPath = ConvertTo-AbsolutePath $OutputPath
 $reportStatusUrl = Get-ReportStatusUrl $statusUrl
 Assert-SafeOutputPath $outputFullPath
+$outputInsideRepo = Test-PathInsideRepo $outputFullPath
+$outputGitIgnored = $false
+if ($outputInsideRepo) {
+    $outputGitIgnored = Test-GitIgnored (Get-RelativeRepoPath $outputFullPath)
+}
 
 Write-Step "status url: $reportStatusUrl"
 Write-Step "duration: $DurationMinutes minute(s)"
@@ -125,7 +146,7 @@ Write-Step "interval: $IntervalSeconds second(s)"
 if ($MaxSamples -gt 0) {
     Write-Step "max samples: $MaxSamples"
 }
-Write-Step "output: $outputFullPath"
+Write-Step ("output: " + (Get-SafeDisplayPath $outputFullPath))
 
 if ($CheckOnly) {
     Write-Step "check only complete"
@@ -197,8 +218,15 @@ $summary = [ordered]@{
 }
 
 $result = [ordered]@{
+    schema_version = 1
     summary = [pscustomobject]$summary
     samples = @($samples)
+    sensitive_policy = [ordered]@{
+        stores_secret_value = $false
+        stores_full_output  = $false
+        output_inside_repo  = $outputInsideRepo
+        output_git_ignored  = $outputGitIgnored
+    }
 }
 
 $outputDir = Split-Path -Parent $outputFullPath
@@ -207,5 +235,5 @@ if (-not [string]::IsNullOrWhiteSpace($outputDir)) {
 }
 $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $outputFullPath -Encoding UTF8
 
-Write-Step "wrote: $outputFullPath"
+Write-Step ("wrote: " + (Get-SafeDisplayPath $outputFullPath))
 Write-Step ("summary: samples={0}, valid={1}, goroutine_delta={2}, heap_delta={3:n1}MB, error_delta={4}" -f $summary.sample_count, $summary.valid_sample_count, $summary.goroutine_delta, ($summary.heap_alloc_delta / 1MB), $summary.recent_error_count_delta)

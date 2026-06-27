@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -23,7 +24,7 @@ type LintTool struct {
 
 func NewLintTool(workingDir string) *LintTool {
 	return &LintTool{
-		BaseTool: NewBaseTool("lint", GetToolDescription("lint"), true, true, []schema.Field{
+		BaseTool: NewBaseTool("lint", GetToolDescription("lint"), false, false, []schema.Field{
 			{Name: "file_path", Type: schema.TypeString, Description: "文件路径（可选，lint 整个项目）"},
 			{Name: "language", Type: schema.TypeString, Description: "语言：go, typescript, python"},
 			{Name: "linter", Type: schema.TypeString, Description: "Lint 工具：golangci-lint, eslint, pylint"},
@@ -56,44 +57,65 @@ func (t *LintTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		}
 	}
 
-	// 构建命令
-	var cmd *exec.Cmd
-	switch linter {
-	case "golangci-lint":
-		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "golangci-lint", "run", filePath) // #nosec G204 -- linter executable is selected from a whitelist.
-		} else {
-			cmd = exec.CommandContext(ctx, "golangci-lint", "run", "./...") // #nosec G204 -- linter executable is selected from a whitelist.
-		}
-	case "eslint":
-		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "eslint", filePath) // #nosec G204 -- linter executable is selected from a whitelist.
-		} else {
-			cmd = exec.CommandContext(ctx, "eslint", ".") // #nosec G204 -- linter executable is selected from a whitelist.
-		}
-	case "pylint":
-		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "pylint", filePath) // #nosec G204 -- linter executable is selected from a whitelist.
-		} else {
-			cmd = exec.CommandContext(ctx, "pylint", ".") // #nosec G204 -- linter executable is selected from a whitelist.
-		}
-	default:
-		return types.ToolResult{Error: fmt.Sprintf("unsupported linter: %s", linter), IsError: true}, nil
+	cmd, err := newLintCommand(ctx, t.workingDir, linter, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-
-	cmd.Dir = t.workingDir
 	out, err := cmd.CombinedOutput()
+	content := redactCommandOutput(string(out))
 	if err != nil {
 		// lint 返回非零退出码表示发现问题
 		return types.ToolResult{
-			Content: string(out),
+			Content: content,
 			IsError: false, // lint 错误不是工具错误
 		}, nil
 	}
 
 	return types.ToolResult{
-		Content: string(out),
+		Content: content,
 	}, nil
+}
+
+func newLintCommand(ctx context.Context, workingDir, linter, filePath string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+	targetPath := filePath
+	if filePath != "" {
+		targetPath, err = resolveSafePath(workingDir, filePath)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var cmd *exec.Cmd
+	switch linter {
+	case "golangci-lint":
+		if targetPath != "" {
+			cmd = exec.CommandContext(ctx, "golangci-lint", "run", targetPath) // #nosec G204 -- linter executable is selected from a whitelist.
+		} else {
+			cmd = exec.CommandContext(ctx, "golangci-lint", "run", "./...") // #nosec G204 -- linter executable is selected from a whitelist.
+		}
+	case "eslint":
+		if targetPath != "" {
+			cmd = exec.CommandContext(ctx, "eslint", targetPath) // #nosec G204 -- linter executable is selected from a whitelist.
+		} else {
+			cmd = exec.CommandContext(ctx, "eslint", ".") // #nosec G204 -- linter executable is selected from a whitelist.
+		}
+	case "pylint":
+		if targetPath != "" {
+			cmd = exec.CommandContext(ctx, "pylint", targetPath) // #nosec G204 -- linter executable is selected from a whitelist.
+		} else {
+			cmd = exec.CommandContext(ctx, "pylint", ".") // #nosec G204 -- linter executable is selected from a whitelist.
+		}
+	default:
+		return nil, fmt.Errorf("unsupported linter: %s", linter)
+	}
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
 }
 
 // LintResult lint 结果

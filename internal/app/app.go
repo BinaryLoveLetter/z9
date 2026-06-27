@@ -183,9 +183,10 @@ func New(cfg *config.Config) (*App, error) {
 	// 加载 Plugin 插件
 	app.PluginRegistry = alaricplugin.NewRegistry()
 	for _, p := range cfg.PluginLoad {
-		if err := alaricplugin.LoadFile(app.PluginRegistry, p, nil); err != nil {
+		pluginPath := resolveConfiguredPath(cfg.WorkingDir, p)
+		if err := alaricplugin.LoadFile(app.PluginRegistry, pluginPath, nil); err != nil {
 			slog.Error("app.plugin_load_failed",
-				"path", p,
+				"path", pluginPath,
 				"error", err,
 			)
 		}

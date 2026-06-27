@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,8 +27,8 @@ func TestThinkTool_Execute(t *testing.T) {
 	if result.IsError {
 		t.Errorf("expected success, got error: %s", result.Error)
 	}
-	if result.Content != "analyzing the problem" {
-		t.Errorf("expected 'analyzing the problem', got %s", result.Content)
+	if strings.Contains(result.Content, "analyzing the problem") || !strings.Contains(result.Content, "redacted") {
+		t.Errorf("think output should redact thought content, got %s", result.Content)
 	}
 
 	// Test with empty input
@@ -409,6 +410,160 @@ func TestWebFetchTool_Execute(t *testing.T) {
 	if result.IsError {
 		t.Skipf("external service unavailable, skipping: %s", result.Error)
 	}
+	if strings.Contains(result.Content, "Go programming") {
+		t.Fatalf("web_search placeholder output should not echo query text: %q", result.Content)
+	}
+}
+
+func TestWebFetchTool_ExecuteRejectsURLUserInfo(t *testing.T) {
+	tool := NewWebFetchTool()
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"url": "https://user:secret@example.com/path",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "userinfo") {
+		t.Fatalf("expected userinfo rejection, got %#v", result)
+	}
+	if strings.Contains(result.Error, "secret") {
+		t.Fatalf("userinfo rejection leaked secret value: %q", result.Error)
+	}
+}
+
+func TestWebFetchTool_ExecuteRejectsSensitiveQuery(t *testing.T) {
+	tool := NewWebFetchTool()
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"url": "https://example.com/path?client_secret=demo-value",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "sensitive URL query parameter") {
+		t.Fatalf("expected sensitive query rejection, got %#v", result)
+	}
+	if strings.Contains(result.Error, "demo-value") {
+		t.Fatalf("sensitive query rejection leaked value: %q", result.Error)
+	}
+}
+
+func TestWebFetchTool_ExecuteRedactsFetchErrorURL(t *testing.T) {
+	tool := NewWebFetchTool()
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"url": "http://127.0.0.1/private/path?page=demo-value",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "failed to fetch URL") {
+		t.Fatalf("expected fetch failure, got %#v", result)
+	}
+	for _, leaked := range []string{"private/path", "page=", "demo-value"} {
+		if strings.Contains(result.Error, leaked) {
+			t.Fatalf("fetch error leaked URL detail %q: %q", leaked, result.Error)
+		}
+	}
+	if !strings.Contains(result.Error, "http://127.0.0.1") {
+		t.Fatalf("fetch error should keep auditable origin, got %q", result.Error)
+	}
+}
+
+func TestWebFetchTool_CheckPermissions(t *testing.T) {
+	tool := NewWebFetchTool()
+	input := map[string]any{"url": "https://example.com/path?page=private"}
+
+	decision := tool.CheckPermissions(input, types.ToolContext{})
+	if decision.Behavior != "ask" {
+		t.Fatalf("default web_fetch should ask, got %#v", decision)
+	}
+	if decision.Rule != "web_fetch:https://example.com" {
+		t.Fatalf("web_fetch rule should use scheme and host only, got %#v", decision)
+	}
+	if strings.Contains(decision.Rule, "page") || strings.Contains(decision.Rule, "private") {
+		t.Fatalf("web_fetch permission rule leaked query value: %#v", decision)
+	}
+
+	portInput := map[string]any{"url": "https://example.com:8443/path?page=private"}
+	decision = tool.CheckPermissions(portInput, types.ToolContext{})
+	if decision.Rule != "web_fetch:https://example.com:8443" {
+		t.Fatalf("web_fetch rule should preserve host and port only, got %#v", decision)
+	}
+
+	userInfoInput := map[string]any{"url": "https://user:secret@example.com/path?page=private"}
+	decision = tool.CheckPermissions(userInfoInput, types.ToolContext{})
+	if decision.Behavior != "deny" {
+		t.Fatalf("web_fetch should deny URL userinfo before prompting, got %#v", decision)
+	}
+	if strings.Contains(decision.Rule, "secret") || strings.Contains(decision.Reason, "secret") || strings.Contains(decision.Rule, "token") {
+		t.Fatalf("web_fetch userinfo denial leaked sensitive URL parts: %#v", decision)
+	}
+
+	sensitiveQueryInput := map[string]any{"url": "https://example.com/path?api_key=demo-value"}
+	decision = tool.CheckPermissions(sensitiveQueryInput, types.ToolContext{})
+	if decision.Behavior != "deny" {
+		t.Fatalf("web_fetch should deny sensitive query keys before prompting, got %#v", decision)
+	}
+	if strings.Contains(decision.Rule, "demo-value") || strings.Contains(decision.Reason, "demo-value") {
+		t.Fatalf("web_fetch sensitive query denial leaked query value: %#v", decision)
+	}
+
+	decision = tool.CheckPermissions(input, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeAcceptEdits},
+	})
+	if decision.Behavior != "ask" {
+		t.Fatalf("accept_edits should not auto-allow web_fetch, got %#v", decision)
+	}
+
+	decision = tool.CheckPermissions(input, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeDontAsk},
+	})
+	if decision.Behavior != "deny" {
+		t.Fatalf("dont_ask should deny web_fetch without prompting, got %#v", decision)
+	}
+	if decision.Rule != "web_fetch:https://example.com" {
+		t.Fatalf("dont_ask web_fetch decision should keep sanitized rule, got %#v", decision)
+	}
+
+	decision = tool.CheckPermissions(input, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModePlan},
+	})
+	if decision.Behavior != "deny" {
+		t.Fatalf("plan mode should deny web_fetch, got %#v", decision)
+	}
+	if decision.Rule != "web_fetch:https://example.com" {
+		t.Fatalf("plan web_fetch decision should keep sanitized rule, got %#v", decision)
+	}
+
+	decision = tool.CheckPermissions(input, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeBypass},
+	})
+	if decision.Behavior != "allow" {
+		t.Fatalf("bypass_permissions should allow web_fetch, got %#v", decision)
+	}
+	if decision.Rule != "web_fetch:https://example.com" {
+		t.Fatalf("bypass web_fetch decision should keep sanitized rule, got %#v", decision)
+	}
+}
+
+func TestWebFetchTool_UsesPermissionCheckerWithSanitizedTarget(t *testing.T) {
+	checker := &recordingPermissionChecker{
+		decision: types.PermissionDecision{Behavior: "ask", Reason: "checked"},
+	}
+	tool := NewWebFetchTool()
+
+	decision := tool.CheckPermissions(map[string]any{
+		"url": "https://example.com:8443/path?page=private",
+	}, types.ToolContext{PermChecker: checker})
+
+	if decision.Behavior != "ask" || decision.Reason != "checked" {
+		t.Fatalf("unexpected decision: %#v", decision)
+	}
+	if checker.toolName != "web_fetch" || checker.input != "web_fetch:https://example.com:8443" {
+		t.Fatalf("permission checker saw wrong target: %#v", checker)
+	}
+	if strings.Contains(checker.input, "page") || strings.Contains(checker.input, "private") {
+		t.Fatalf("permission checker input leaked URL query: %#v", checker)
+	}
 }
 
 // ============================================================================
@@ -428,6 +583,56 @@ func TestWebSearchTool_Execute(t *testing.T) {
 	}
 	if result.IsError {
 		t.Skipf("external service unavailable, skipping: %s", result.Error)
+	}
+}
+
+func TestWebSearchTool_CheckPermissions(t *testing.T) {
+	tool := NewWebSearchTool()
+	decision := tool.CheckPermissions(map[string]any{"query": "Go programming"}, types.ToolContext{})
+	if decision.Behavior != "ask" {
+		t.Fatalf("default web_search should ask, got %#v", decision)
+	}
+	if decision.Rule != "web_search" {
+		t.Fatalf("web_search should not place query text in permission rule, got %#v", decision)
+	}
+
+	decision = tool.CheckPermissions(map[string]any{"query": "Go programming"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModePlan},
+	})
+	if decision.Behavior != "deny" {
+		t.Fatalf("plan mode should deny web_search, got %#v", decision)
+	}
+	if decision.Rule != "web_search" {
+		t.Fatalf("plan web_search decision should keep query-free rule, got %#v", decision)
+	}
+
+	decision = tool.CheckPermissions(map[string]any{"query": "Go programming"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeBypass},
+	})
+	if decision.Behavior != "allow" {
+		t.Fatalf("bypass_permissions should allow web_search, got %#v", decision)
+	}
+	if decision.Rule != "web_search" {
+		t.Fatalf("bypass web_search decision should keep query-free rule, got %#v", decision)
+	}
+}
+
+func TestWebSearchTool_UsesPermissionCheckerWithoutQueryText(t *testing.T) {
+	checker := &recordingPermissionChecker{
+		decision: types.PermissionDecision{Behavior: "ask", Reason: "checked"},
+	}
+	tool := NewWebSearchTool()
+
+	decision := tool.CheckPermissions(map[string]any{"query": "private project details"}, types.ToolContext{PermChecker: checker})
+
+	if decision.Behavior != "ask" || decision.Reason != "checked" {
+		t.Fatalf("unexpected decision: %#v", decision)
+	}
+	if checker.toolName != "web_search" || checker.input != "web_search" {
+		t.Fatalf("permission checker saw wrong target: %#v", checker)
+	}
+	if strings.Contains(checker.input, "private") || strings.Contains(checker.input, "project") {
+		t.Fatalf("permission checker input leaked web_search query: %#v", checker)
 	}
 }
 

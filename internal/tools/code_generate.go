@@ -46,35 +46,50 @@ func (t *CodeGenerateTool) Execute(ctx context.Context, input map[string]any, to
 	codeType := getString(input, "type")
 	filePath := getString(input, "file_path")
 	contextStr := getString(input, "context")
+	safeDescription := redactCommandOutput(description)
 
 	// 生成代码
-	code := generateCode(description, language, codeType, contextStr)
+	code := generateCode(safeDescription, language, codeType, contextStr)
 
 	// 如果指定了文件路径，写入文件
 	if filePath != "" {
-		fullPath := filepath.Join(t.workingDir, filePath)
+		if result, denied := denySensitiveFileMutationTargets(filePath); denied {
+			return result, nil
+		}
+		fullPath, err := resolveSafePath(t.workingDir, filePath)
+		if err != nil {
+			return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
+		}
 		dir := filepath.Dir(fullPath)
 		if err := os.MkdirAll(dir, 0755); err != nil {
-			return types.ToolResult{Error: fmt.Sprintf("failed to create directory: %v", err), IsError: true}, nil
+			return types.ToolResult{Error: redactedToolMessage("failed to create directory: %v", err), IsError: true}, nil
 		}
 		if err := os.WriteFile(fullPath, []byte(code), 0644); err != nil {
-			return types.ToolResult{Error: fmt.Sprintf("failed to write file: %v", err), IsError: true}, nil
+			return types.ToolResult{Error: redactedToolMessage("failed to write file: %v", err), IsError: true}, nil
 		}
 	}
 
 	// 构建结果
 	result := map[string]any{
-		"description": description,
+		"description": safeDescription,
 		"language":    language,
 		"type":        codeType,
 		"code":        code,
-		"file_path":   filePath,
+		"file_path":   redactCommandOutput(filePath),
 	}
 
 	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
 		Content: string(resultJSON),
 	}, nil
+}
+
+func (t *CodeGenerateTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	filePath := getString(input, "file_path")
+	if filePath == "" {
+		return types.PermissionDecision{Behavior: "allow", Reason: "no file output requested"}
+	}
+	return checkFileMutationPermissions("code_generate", []string{filePath}, ctx)
 }
 
 // generateCode 生成代码

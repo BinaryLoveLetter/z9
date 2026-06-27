@@ -77,6 +77,16 @@ Content-Type: application/json
 GET /api/agent/threads?session_id={session_id}
 ```
 
+#### 查看待处理 Agent Review 摘要
+`GET /api/status?session_id={session_id}` 的响应包含 `agent_reviews`。该字段只汇总 run artifact 元数据，不读取 diff 正文：
+
+- `pending_count`：仍需处理的 review 数量。
+- `ready_count`：可直接打开本地 review 的数量。
+- `manual_review_count`：需要手工合并或丢弃的数量。
+- `stale_count`：artifact 仍显示待处理，但本地 worktree 已不存在的数量。
+- `resolved_count`：最近扫描范围内已采纳、已丢弃或已标记手工合并的数量。
+- `items`：最多返回 10 条待处理项，包含 session、thread、worktree、`worktree_exists`、文件计数和少量文件名预览。
+
 #### 运行 Agent
 ```http
 POST /api/agent/run
@@ -222,6 +232,93 @@ Content-Type: application/json
 GET /api/status
 ```
 
+#### 获取当前运行时模型设置
+```http
+GET /api/model/settings
+```
+
+返回当前 Web 进程看到的 provider、`base_url`、模型名、凭据环境变量名和凭据加载状态。响应不会包含真实 API Key。
+
+示例响应：
+
+```json
+{
+  "ok": true,
+  "provider": "deepseek",
+  "base_url": "https://api.deepseek.com",
+  "model": "deepseek-v4-pro",
+  "env_var": "DEEPSEEK_API_KEY",
+  "credential_loaded": false,
+  "credential_source": "missing",
+  "runtime_only": true,
+  "provider_defaults": {
+    "openai": {
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-4.1",
+      "env_var": "OPENAI_API_KEY"
+    },
+    "azure": {
+      "base_url": "",
+      "model": "",
+      "env_var": "AZURE_OPENAI_API_KEY"
+    }
+  }
+}
+```
+
+`provider_defaults` 由后端模型注册表和 provider 默认地址生成，供前端切换 provider 时重置 `base_url` 和模型名；它只包含公开默认值和环境变量名，不包含真实 API Key。
+
+Web 设置接口里的 `model` 是 Alaric 内部模型 ID。已注册模型会在后端映射成 provider 请求里的 `APIModel`；未知模型 ID 会按输入值原样作为 OpenAI-compatible `model` 字段发送。
+
+#### 拉取 Provider 模型列表
+```http
+POST /api/model/settings/models
+Content-Type: application/json
+
+{
+  "provider": "deepseek",
+  "base_url": "https://your-openai-compatible-endpoint.example/v1",
+  "api_key": "<key>",
+  "timeout_seconds": 30
+}
+```
+
+调用 OpenAI-compatible `/models` 读取当前地址支持的模型 ID，`model` 字段可省略。`api_key` 可留空，留空时使用当前进程环境变量或已加载的运行时凭据。响应只返回排序去重后的 `models`、`status`、`reason`、耗时、HTTP 状态和短错误摘要；不会返回真实 API Key 或 Provider 原始完整响应。
+
+部分中转服务不开放 `/models`，这时模型列表可能失败，但不必然代表 `/chat/completions` 不可用；仍可手动填写模型名并执行“测试模型设置”。
+
+#### 测试模型设置
+```http
+POST /api/model/settings/test
+Content-Type: application/json
+
+{
+  "provider": "deepseek",
+  "base_url": "https://your-openai-compatible-endpoint.example/v1",
+  "model": "deepseek-v4-pro",
+  "api_key": "<key>",
+  "timeout_seconds": 30
+}
+```
+
+只执行一次短连通性测试，不修改默认模型。`api_key` 可留空，留空时使用当前进程环境变量或已加载的运行时凭据。响应包含 `status`、`reason`、耗时、HTTP 状态和短 preview；不包含真实 API Key 或完整响应。
+
+#### 测试并应用模型设置
+```http
+POST /api/model/settings/apply
+Content-Type: application/json
+
+{
+  "provider": "deepseek",
+  "base_url": "https://your-openai-compatible-endpoint.example/v1",
+  "model": "deepseek-v4-pro",
+  "api_key": "<key>",
+  "timeout_seconds": 30
+}
+```
+
+先执行同样的连通性测试；通过后更新当前 Web 进程内存里的默认 provider、模型和 provider 配置，并把本次 API Key 写入当前进程环境变量。不会写入仓库文件或本地报告，重启后是否保留取决于本机环境变量和 ignored 本地配置。
+
 #### 获取能力计划
 ```http
 GET /api/capability/plan
@@ -231,6 +328,7 @@ GET /api/capability/plan
 ```http
 GET /api/audit/export?session_id={session_id}&run_id={run_id}
 ```
+返回当前 session/run 的本地脱敏审计包。`export.security.permission_audit` 在本进程已有权限审计记录时出现，包含最近脱敏决策、replay 检查和 bash、MCP、network、file_write、git 边界覆盖摘要；不包含原始工具输出、完整 diff 或真实密钥值。
 
 ### 自动化
 

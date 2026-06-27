@@ -43,10 +43,14 @@ func (t *ExportToFileTool) Execute(ctx context.Context, input map[string]any, to
 		format = "txt"
 	}
 
+	if result, denied := denySensitiveFileMutationTargets(filePath); denied {
+		return result, nil
+	}
+
 	// 构建导出请求
 	request := map[string]any{
-		"content":   content,
-		"file_path": filePath,
+		"content":   redactedRuntimeValueSummary(content),
+		"file_path": redactCommandOutput(filePath),
 		"format":    format,
 	}
 
@@ -54,6 +58,10 @@ func (t *ExportToFileTool) Execute(ctx context.Context, input map[string]any, to
 	return types.ToolResult{
 		Content: fmt.Sprintf("导出到文件请求: %s", string(requestJSON)),
 	}, nil
+}
+
+func (t *ExportToFileTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return checkFileMutationPermissions("export_to_file", []string{getString(input, "file_path")}, ctx)
 }
 
 // ExportToJSONTool 导出为 JSON 工具

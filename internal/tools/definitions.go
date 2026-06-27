@@ -310,12 +310,12 @@ Use this tool to:
 - Consider different solutions and their trade-offs
 - Reflect on potential issues or edge cases
 
-The thinking content will be recorded and can be referenced later.
+The thinking content is used for local reasoning and visible output is summarized.
 
 Important:
 - This tool does not modify any files
 - Use it when you need to reason through complex problems
-- Your thinking will be visible in the conversation history`,
+- Visible tool output redacts the raw thought text`,
 
 	"todo": `Create and manage a structured task list for your current coding session.
 
@@ -637,7 +637,8 @@ Use this tool to:
 
 Important:
 - Returns task ID
-- Can set active form for progress display`,
+- Can set active form for progress display
+- Visible output redacts raw task text`,
 
 	"task_get": `Get task details.
 
@@ -673,7 +674,8 @@ Use this tool to:
 
 Important:
 - Requires task ID
-- Can update multiple fields`,
+- Can update multiple fields
+- Visible output redacts raw task text`,
 
 	// Lint 工具
 	"lint": `Run linter on code files.
@@ -1073,7 +1075,8 @@ Use this tool to:
 Important:
 - Requires task description
 - Returns tool recommendations
-- Provides usage reasons`,
+- Provides usage reasons
+- Visible output redacts the raw task description`,
 
 	// 批量文件操作
 	"batch_rename": `Batch rename files.
@@ -1304,7 +1307,8 @@ Supported combinations:
 Important:
 - Requires task description
 - Returns tool combination
-- Supports auto-execution`,
+- Supports auto-execution
+- Visible output redacts the raw task description`,
 }
 
 // GetToolDescription 获取工具的详细描述

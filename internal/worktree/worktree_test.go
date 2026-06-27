@@ -1,6 +1,7 @@
 package worktree
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -82,6 +83,87 @@ func TestCreateAndRemoveWorktree(t *testing.T) {
 	}
 }
 
+func TestRemoveRejectsPathOutsideManagedStore(t *testing.T) {
+	dir := t.TempDir()
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside-worktree")
+	if err := os.MkdirAll(outside, 0700); err != nil {
+		t.Fatalf("create outside path: %v", err)
+	}
+
+	err = mgr.Remove(outside)
+
+	if err == nil || !strings.Contains(err.Error(), "outside managed worktree store") {
+		t.Fatalf("expected managed-store boundary error, got %v", err)
+	}
+	if _, statErr := os.Stat(outside); statErr != nil {
+		t.Fatalf("outside path should not be removed, stat err=%v", statErr)
+	}
+}
+
+func TestRemoveRejectsManagedStoreRoot(t *testing.T) {
+	dir := t.TempDir()
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	storeRoot := filepath.Join(dir, ".alaric", "worktrees")
+
+	err = mgr.Remove(storeRoot)
+
+	if err == nil || !strings.Contains(err.Error(), "outside managed worktree store") {
+		t.Fatalf("expected store-root boundary error, got %v", err)
+	}
+	if _, statErr := os.Stat(storeRoot); statErr != nil {
+		t.Fatalf("managed store root should remain, stat err=%v", statErr)
+	}
+}
+
+func TestReviewMethodsRejectPathOutsideManagedStore(t *testing.T) {
+	dir := t.TempDir()
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside-worktree")
+	if err := os.MkdirAll(outside, 0700); err != nil {
+		t.Fatalf("create outside path: %v", err)
+	}
+
+	if _, err := mgr.Diff(outside); err == nil || !strings.Contains(err.Error(), "outside managed worktree store") {
+		t.Fatalf("Diff should reject outside path, got %v", err)
+	}
+	if _, err := mgr.DiffStat(outside); err == nil || !strings.Contains(err.Error(), "outside managed worktree store") {
+		t.Fatalf("DiffStat should reject outside path, got %v", err)
+	}
+	if _, err := mgr.ChangedFiles(outside); err == nil || !strings.Contains(err.Error(), "outside managed worktree store") {
+		t.Fatalf("ChangedFiles should reject outside path, got %v", err)
+	}
+}
+
+func TestReviewMethodsRejectManagedWorktreeSymlink(t *testing.T) {
+	dir := t.TempDir()
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	outside := t.TempDir()
+	linkPath := filepath.Join(dir, ".alaric", "worktrees", "linked-worktree")
+	if err := os.Symlink(outside, linkPath); err != nil {
+		t.Skipf("current environment does not support symlinks: %v", err)
+	}
+
+	if _, err := mgr.Diff(linkPath); err == nil || !strings.Contains(err.Error(), "cannot be a symlink") {
+		t.Fatalf("Diff should reject symlink worktree path, got %v", err)
+	}
+	if _, err := mgr.ChangedFiles(linkPath); err == nil || !strings.Contains(err.Error(), "cannot be a symlink") {
+		t.Fatalf("ChangedFiles should reject symlink worktree path, got %v", err)
+	}
+}
+
 func TestDiffAndDiffStat(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping git worktree integration test in short mode")
@@ -122,6 +204,59 @@ func TestDiffAndDiffStat(t *testing.T) {
 	}
 	if !strings.Contains(diffStat, "README.md") {
 		t.Errorf("diffStat should mention README.md, got: %s", diffStat)
+	}
+}
+
+func TestDiffUntrackedNewFilesPreservesEmptyAndNoTrailingNewline(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@test.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# test\n"), 0644)
+	runGit(t, dir, "add", "README.md")
+	runGit(t, dir, "commit", "-m", "init")
+
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	wtPath, err := mgr.Create("test-agent-new-files")
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	defer mgr.Remove(wtPath)
+
+	if err := os.WriteFile(filepath.Join(wtPath, "empty.txt"), nil, 0644); err != nil {
+		t.Fatalf("write empty new file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(wtPath, "no-newline.txt"), []byte("hello"), 0644); err != nil {
+		t.Fatalf("write no-newline new file: %v", err)
+	}
+	diff, err := mgr.Diff(wtPath)
+	if err != nil {
+		t.Fatalf("Diff: %v", err)
+	}
+	if !strings.Contains(diff, "e69de29") || !strings.Contains(diff, "No newline at end of file") {
+		t.Fatalf("new-file diff missing empty or no-newline markers:\n%s", diff)
+	}
+	runGitWithInput(t, dir, diff, "apply")
+
+	emptyInfo, err := os.Stat(filepath.Join(dir, "empty.txt"))
+	if err != nil {
+		t.Fatalf("stat applied empty file: %v", err)
+	}
+	if emptyInfo.Size() != 0 {
+		t.Fatalf("empty file should remain empty, got %d bytes", emptyInfo.Size())
+	}
+	noNewline, err := os.ReadFile(filepath.Join(dir, "no-newline.txt"))
+	if err != nil {
+		t.Fatalf("read applied no-newline file: %v", err)
+	}
+	if string(noNewline) != "hello" {
+		t.Fatalf("new file without trailing newline was changed to %q", string(noNewline))
 	}
 }
 
@@ -171,6 +306,159 @@ func TestDiffFiles(t *testing.T) {
 	}
 	if !foundA || !foundB {
 		t.Errorf("missing expected files in diff: foundA=%v foundB=%v, files=%v", foundA, foundB, files)
+	}
+}
+
+func TestChangedFilesCleanWorktree(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@test.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# test"), 0644)
+	runGit(t, dir, "add", "README.md")
+	runGit(t, dir, "commit", "-m", "init")
+
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+
+	wtPath, err := mgr.Create("test-agent-clean-files")
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	defer mgr.Remove(wtPath)
+
+	files, err := mgr.ChangedFiles(wtPath)
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+	if len(files) != 0 {
+		t.Fatalf("clean worktree changed files = %v, want none", files)
+	}
+	diffStat, err := mgr.DiffStat(wtPath)
+	if err != nil {
+		t.Fatalf("DiffStat: %v", err)
+	}
+	if diffStat != "" {
+		t.Fatalf("clean worktree diff stat = %q, want empty", diffStat)
+	}
+}
+
+func TestChangedFilesIncludesReviewableUntrackedFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@test.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# test"), 0644)
+	runGit(t, dir, "add", "README.md")
+	runGit(t, dir, "commit", "-m", "init")
+
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+
+	wtPath, err := mgr.Create("test-agent-untracked-files")
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	defer mgr.Remove(wtPath)
+
+	if err := os.WriteFile(filepath.Join(wtPath, "new.txt"), []byte("reviewable"), 0644); err != nil {
+		t.Fatalf("write reviewable untracked file: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(wtPath, "nested"), 0755); err != nil {
+		t.Fatalf("create nested dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(wtPath, "nested", "new.txt"), []byte("nested reviewable"), 0644); err != nil {
+		t.Fatalf("write nested reviewable untracked file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(wtPath, "large.txt"), make([]byte, 600*1024), 0644); err != nil {
+		t.Fatalf("write large untracked file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(wtPath, "image.png"), []byte("fake image"), 0644); err != nil {
+		t.Fatalf("write binary extension file: %v", err)
+	}
+
+	files, err := mgr.ChangedFiles(wtPath)
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+	got := make(map[string]bool, len(files))
+	for _, file := range files {
+		got[file] = true
+	}
+	if len(files) != 2 || !got["new.txt"] || !got["nested/new.txt"] {
+		t.Fatalf("changed files = %v, want only new.txt and nested/new.txt", files)
+	}
+}
+
+func TestDiffAndChangedFilesSkipUntrackedSymlinks(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@test.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# test"), 0644)
+	runGit(t, dir, "add", "README.md")
+	runGit(t, dir, "commit", "-m", "init")
+
+	mgr, err := NewManager(dir)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	wtPath, err := mgr.Create("test-agent-symlink-files")
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	defer mgr.Remove(wtPath)
+
+	outsideFile := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outsideFile, []byte("outside-secret-content"), 0644); err != nil {
+		t.Fatalf("write outside file: %v", err)
+	}
+	linkPath := filepath.Join(wtPath, "linked.txt")
+	if err := os.Symlink(outsideFile, linkPath); err != nil {
+		t.Skipf("current environment does not support symlinks: %v", err)
+	}
+
+	files, err := mgr.ChangedFiles(wtPath)
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+	for _, file := range files {
+		if file == "linked.txt" {
+			t.Fatalf("ChangedFiles should skip untracked symlink, got %v", files)
+		}
+	}
+	diff, err := mgr.Diff(wtPath)
+	if err != nil {
+		t.Fatalf("Diff: %v", err)
+	}
+	if strings.Contains(diff, "outside-secret-content") || strings.Contains(diff, "linked.txt") {
+		t.Fatalf("Diff should not include untracked symlink content, got:\n%s", diff)
+	}
+
+	linkDir := filepath.Join(wtPath, "linked-dir")
+	if err := os.Symlink(filepath.Dir(outsideFile), linkDir); err != nil {
+		t.Logf("current environment does not support directory symlinks: %v", err)
+		return
+	}
+	linkedRel := filepath.ToSlash(filepath.Join("linked-dir", filepath.Base(outsideFile)))
+	if isReviewableUntrackedFile(wtPath, linkedRel) {
+		t.Fatalf("untracked file through symlink directory should not be reviewable: %s", linkedRel)
+	}
+	if content, ok := readReviewableUntrackedFile(wtPath, linkedRel); ok || len(content) > 0 {
+		t.Fatalf("untracked file through symlink directory should not be readable, ok=%v content=%q", ok, string(content))
 	}
 }
 
@@ -257,8 +545,36 @@ func TestSanitizeName(t *testing.T) {
 // helpers
 
 func runGit(t *testing.T, dir string, args ...string) {
-	cmd := exec.Command("git", args...)
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), worktreeGitCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_OPTIONAL_LOCKS=0",
+		"GIT_PAGER=cat",
+	)
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, string(out))
+	}
+}
+
+func runGitWithInput(t *testing.T, dir, stdin string, args ...string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), worktreeGitCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(stdin)
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_OPTIONAL_LOCKS=0",
+		"GIT_PAGER=cat",
+	)
+	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, string(out))

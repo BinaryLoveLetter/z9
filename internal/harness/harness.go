@@ -63,8 +63,9 @@ type State struct {
 	// TDD 自动修复循环
 	TDDLoop TDDLoop
 	// 事务性编辑
-	Transaction Transaction
-	WorkingDir  string
+	Transaction           Transaction
+	WorkingDir            string
+	MutatingToolCallCount int
 
 	// Circuit breaker: stop after N consecutive failures to avoid runaway retry loops
 	ConsecutiveFailures        int

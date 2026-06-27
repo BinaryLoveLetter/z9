@@ -16,10 +16,10 @@
 | 真实 workspace tree handler | 2000 文件约 16ms/op；10000 文件约 52.5ms/op；10000 文件缓存约 70us/op | 已支持懒加载和短 TTL 缓存；10000 文件场景当前不是最高优先级瓶颈 |
 | 真实 workspace search handler | 360 文件冷扫描约 62.7ms/op；10000 文件约 88.9ms/op；10000 文件缓存约 37us/op | 小文件走快速路径，大文件走逐行扫描；同 root+query 的短时间重复查询走 2 秒本地缓存 |
 | 真实 workspace file preview handler | 冷预览约 2.18-2.24ms/op，约 185KB/op；重复预览缓存约 90-97us/op | 同 root+path 且 size/mtime 未变化的短时间重复预览走 2 秒本地缓存；Web 保存后清理缓存 |
-| 真实 status handler | 默认冷聚合约 305ms/op；含 diff 约 659ms/op；重复状态缓存约 23us/op | 默认只返回 quick git summary；diff 行和 last commit 通过 `include_git_diff=1` 按需返回 |
+| 真实 status handler | 最新样本默认冷聚合约 104ms/op；含 diff 约 310ms/op；重复状态缓存约 5us/op | 默认只返回 quick git summary；剩余冷成本主要是 Windows 上单次 `git status` 子进程，diff 行和 last commit 通过 `include_git_diff=1` 按需返回 |
 | 真实 session events handler | 冷读取约 0.50-0.58ms/op，约 249KB/op；重复事件缓存约 23-30us/op | 同 session/after/limit 的短时间重复读取走 1 秒本地缓存；写入 run event 后清理缓存 |
-| 多 Agent 编排 benchmark | SpawnParallel 2/4/8/16 约 1.4ms 级；RunSequential 约 23ms/op；启用 worktree 后 1000 文件 sync 约 10.35s/op | 纯 fan-out 不是瓶颈；worktree enabled Orchestrator 是下一轮池化/复用候选点 |
-| 前端 Run Details 聚合/渲染 | 600 事件 pressure smoke 低于 80ms；专项首屏阈值 2.5s；interaction smoke 桌面 215ms、窄屏 896ms | 无新事件轮询跳过 `setEvents`；卡片派生摘要使用 `useMemo` |
+| 多 Agent 编排 benchmark | SpawnParallel 2/4/8/16 约 1.4ms 级；RunSequential 约 23ms/op；启用 worktree 后 1000 文件 sync 已从约 10.35s/op 降到约 2.68s/op；1000 文件分段 cleanup_clean 已从约 7.22s/op 降到约 3.07s/op | 纯 fan-out 不是瓶颈；无写工具时跳过 diff 扫描已降低 clean path 成本，worktree pooling 后续重点看 create/remove 是否还能摊薄 |
+| 前端 Run Details 聚合/渲染 | 600 事件 pressure smoke 低于 80ms；专项首屏阈值 2.5s；最新 interaction smoke 桌面约 273ms、窄屏约 273ms | 无新事件轮询跳过 `setEvents`；卡片派生摘要使用 `useMemo`；App idle 预取 EventsTab 降低窄屏懒加载尖峰 |
 | 前端 Monaco/文件打开 | interaction smoke 桌面 `open-readme-file=95ms`、窄屏 `open-readme-file=293ms` | 文件打开时先展示轻量文本预览，再等待 Monaco 接管；不可编辑、截断、脱敏或大于 120KB 的文件走轻量编辑器 |
 | 前端 workspace tab 缓存 | 最多保留 12 个已保存 tab，总内容目标 512KB；interaction smoke 桌面 `open-readme-file=87ms`、窄屏 `open-readme-file=251ms` | 自动淘汰最久未访问的已保存非当前 tab；未保存 tab 不自动淘汰 |
 | 前端后台轮询 | settings/events/runtime/message relative-time interval 在 hidden 页面跳过；interaction smoke 桌面 `open-readme-file=99ms`、窄屏 `open-readme-file=300ms` | 页面恢复 visible 时补一次刷新，减少长时间后台空转 |
@@ -77,6 +77,8 @@
 - 2026-06-02 focused benchmark 增加 workspace search 短 TTL 缓存：冷扫描 `BenchmarkHandleWorkspaceSearchLargeWorkspace` 约 31.6-35.3ms/op，重复查询 `BenchmarkHandleWorkspaceSearchLargeWorkspaceCached` 约 9.7-11.9us/op、约 8.8KB/op、26 allocs/op。缓存只按 `root+query` 保留 2 秒，用于吸收前端连续相同搜索请求。
 - 2026-06-02 focused benchmark 增加 workspace file preview 短 TTL 缓存：冷预览 `BenchmarkHandleWorkspaceFilePreview` 约 2.18-2.24ms/op，重复预览 `BenchmarkHandleWorkspaceFilePreviewCached` 约 90-97us/op、约 22KB/op、40 allocs/op。缓存按 `root+path+size+mtime` 命中，并在 Web 保存后清理。
 - 2026-06-02 focused benchmark 增加 status GET 短 TTL 缓存：冷聚合 `BenchmarkHandleStatus` 约 0.52-0.58s/op，重复状态 `BenchmarkHandleStatusCached` 约 9-11us/op、约 25KB/op、20 allocs/op。缓存按 `session_id` 命中 1 秒，POST 记忆动作后清理。
+- 2026-06-27 status 冷聚合复测：`BenchmarkHandleStatusBreakdown` 10x 样本中，`gitSummaryQuick` 约 98ms/op，`gitSummaryQuickServerCached` 约 80ns/op，`gitSummaryWithDiff` 约 332ms/op，`localEnvColdTools` 约 80ms/op，普通 `localEnv` 约 5.5us/op；整体 `BenchmarkHandleStatus` 约 104ms/op，`BenchmarkHandleStatusWithGitDiff` 约 310ms/op，`BenchmarkHandleStatusCached` 约 5us/op。结论：默认冷路径已主要受一次 `git status --porcelain=v1 -b` 子进程固定成本影响；短期不为几十毫秒引入复杂 stale 语义或牺牲默认 git 信息完整度。
+- 2026-06-27 status with-diff 聚焦优化：`include_git_diff=1` 的完整 git summary 现在只对 status 可见 changed files 追加 pathspec 后运行 `git diff -- <paths>` / `git diff --cached -- <paths>`，避免为最终不会展示的文件解析全仓库 diff。3x focused 样本中 `gitSummaryWithDiff` 从改前约 341ms/op 降到约 308ms/op；默认 quick 路径仍保持约 88-111ms/op，主要受单次 git status 子进程固定成本影响。
 - 2026-06-02 focused benchmark 增加 session events 短 TTL 缓存：冷读取 `BenchmarkHandleSessionEvents` 约 0.50-0.58ms/op，重复读取 `BenchmarkHandleSessionEventsCached` 约 23-30us/op、约 51KB/op、32 allocs/op。缓存按 `session_id+after+limit` 命中 1 秒，写入 run event 后清理。
 - 2026-06-02 前端 Run Details 聚合优化：EventsTab 通过 `sessionEventsSignature(session_id, events, latest_position)` 判断事件集是否变化；无新事件时不再 `setEvents`，避免 5 秒轮询重复触发 `buildRunDetails` 和卡片重渲染。
 - 2026-06-02 前端 Run Details 卡片渲染优化：`RunDetailsCard` 对 context groups 和 delivery summary 使用 `useMemo`；`smoke:run-details` 增加首屏 2.5s 阈值；`smoke:interaction-performance` 复跑数据为桌面 open-run-details 215ms、窄屏 896ms。
@@ -163,6 +165,9 @@
   3. Registry Unregister 成本随 Agent 数增长明显，但绝对值仍在微秒级；短期不急于拆锁，先保留数据观察。
   4. Worktree create/remove 单次约 1.05s，是多 Agent 隔离路径里最值得后续池化或复用评估的 I/O 成本。
 - 2026-06-23 worktree pooling 评估数据补齐。`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 均覆盖 10/100/1000 文件仓库维度。`-benchtime=1x` 样本中，端到端 create/remove 在 1000 文件下约 1.84s/op，create 单项约 1.09s/op，remove 单项约 0.64s/op，并发 create 1000 文件约 1.63s/op。结论：worktree 隔离成本主要来自真实 git I/O，1000 文件维度已足够支持后续评估 worktree pooling。
+- 2026-06-27 worktree benchmark 守护复核。`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 的 10/100/1000 文件维度仍可复跑；本机 `-benchtime=1x` 样本中，1000 文件 create/remove 约 1.65s/op，create 约 1.03s/op，remove 约 0.43s/op，并发 create 约 1.53s/op。当前结论不变：pooling 主要应评估 create/remove 真实 Git I/O 是否能被摊薄。
+- 2026-06-27 worktree 复用清理对照补齐。新增 `BenchmarkWorktreeReuseResetClean`，预先创建一个 worktree 后只测 `git reset --hard HEAD` + `git clean -fdx` 的归还清理成本；本机 `-benchtime=1x` 样本中，10/100/1000 文件分别约 0.35s/1.51s/1.64s。同期 create/remove 1000 文件约 1.40s、create 约 1.12s、remove 约 0.50s。结论：如果 pooling 每次归还都要 reset+clean，收益不稳定；只有能命中 clean/no-write 快速路径或避免真实 Git 清理时，pooling 才更值得继续实现。
+- 2026-06-27 结构化 perf baseline 复跑：`scripts/perf-baseline.ps1 -BenchTime 1x -Count 1` 通过并写入 `.alaric/perf/latest.json`；comparison 为 `review`，报告 13 条 regression、25 条 improvement。聚焦复测后，workspace cached 两项回到约 46-56us 与 21-40us，属于 1x 抖动；worktree `cleanup_clean` 1000 文件 5 次约 0.66s-6.50s，median 约 1.62s，说明真实 Git I/O 波动需要用 repeat median 判断，不宜用单次样本直接阻塞。
 - 2026-06-23 status 冷聚合 breakdown fixture 改为真实临时 git repo + 小型 DB 样本。`gitSummary` 是主要热点；合并 branch/status 查询并按需跳过 diff 后，10x breakdown 中 `gitSummary` 约 0.99s/op、436KB/op、3967 allocs/op，其余 DB/process/localEnv 项均低于 0.11ms/op 量级。继续优化应优先考虑状态页是否能接受延迟加载 diff 细节，而不是继续压缩 DB summary。
 - 2026-06-23 性能补强四项收口。`scripts/perf-baseline.ps1 -BenchTime 1x -Count 1` 通过并写入 `.alaric/perf/latest.json`，共 78 条 benchmark 记录。
 
@@ -180,6 +185,8 @@
   2. status 默认冷聚合已降到约 0.3s 级别，剩余主要是单次 `git status --porcelain -b` 子进程成本；短期不建议为了几十到一两百毫秒引入复杂并行化。
   3. workspace 10000 文件 tree/search 在本机仍低于 100ms，缓存命中为微秒级；除非真实 P95 暴露问题，不优先继续优化。
   4. 窄屏 `workspace.wait-readme` 本轮 820ms，需下一轮先复跑确认是否稳定退化；桌面工作区首开已很快。
+- 2026-06-23 follow-up 补强：`BenchmarkOrchestratorWorktreeSegments` 已拆分启用 worktree 的 Orchestrator 固定成本。初始 `-benchtime=1x` 样本中，1000 文件仓库维度：create 约 1.56s/op，remove 约 0.83s/op，tool_factory 约 0.075ms/op，diff_stat_clean 约 1.53s/op，diff_files_clean 约 2.69s/op，cleanup_clean 约 7.22s/op。随后已实现 clean worktree 快速路径：Orchestrator 先取 changed files，clean 时跳过 `DiffStat`。本轮 `cleanup_clean` 约 3.07s/op，`BenchmarkOrchestratorSpawnSyncWithWorktree/files=1000` 约 4.77s/op，较上一轮约 10.35s/op 明显下降。进一步补充 no-write 快速路径：Harness 记录非只读工具调用，agent 未调用潜在写工具时 Orchestrator 直接清理 worktree，不再跑 `DiffFiles`；1000 文件 sync 样本约 2.68s/op。单项 `diff_files_clean` 在 Windows 上仍有较大波动，本轮曾到约 10.14s/op，后续应使用多轮 median。
+- 2026-06-23 窄屏 workspace 尖峰复查与修复：复跑确认 `workspace.wait-readme` 会在 300ms 与 800ms 级之间波动。App idle 阶段动态预取 `WorkspaceTab` root tree 和 `EventsTab`，并在 `LeftTree` 打开“工作区/工具”分组时补充预加载。修复后两轮 repeat=3 detail median：窄屏 `workspace.wait-readme` 323ms/321ms，`open-workspace-panel` 517ms/513ms，`open-run-details` 271ms/273ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -189,7 +196,9 @@
 .\scripts\perf-baseline.ps1
 ```
 
-脚本会继续打印 `go test -bench` 原始输出，并把解析后的 benchmark 条目写入本地忽略文件 `.alaric/perf/latest.json`。该文件用于后续自动对比退化，不提交到仓库。
+脚本会继续打印 `go test -bench` 原始输出，并把解析后的 benchmark 条目写入本地忽略文件 `.alaric/perf/latest.json`。默认会在覆盖前读取上一份 `.alaric/perf/latest.json`，按同名 benchmark 对比 `ns/op`；超过 `-RegressionThresholdPercent`（默认 30%）会在 JSON 的 `comparison.status` 标记为 `review`，但不直接让脚本失败，避免单次 benchmark 抖动造成误阻塞。该本地结果不提交到仓库。
+
+如果使用 `-Count 2` 或更高轮数，脚本会把同一 `package+benchmark` 的多条样本聚合为一条 benchmark 记录，`ns_per_op` 使用 median，并写入 `sample_count`、`min_ns_per_op`、`max_ns_per_op`、`benchmark_sample_count` 和 `benchmark_aggregation=median_by_package_and_name`。comparison 使用聚合后的 median 数据，而不是最后一条样本。
 
 前端交互性能需要更稳定数据时使用三轮 median：
 
@@ -219,4 +228,4 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 
 ## 下一步
 
-下一轮优先级：先做 worktree pooling / 复用 spike，并把 Orchestrator worktree 成本拆成 create/remove、tool factory、diff stat/files、cleanup 四段；其次复跑窄屏 `workspace.wait-readme`，确认 820ms 是否稳定退化。status 默认冷聚合已降到约 0.3s，workspace 10000 文件 tree/search 仍低于 100ms，短期不作为最高优先级优化点。
+下一轮优先级：worktree clean cleanup 和 no-write 快速跳过均已落地，后续再做 worktree pooling / 复用 spike 时，重点评估 create/remove 是否还能被池化摊薄，以及有写工具路径下 `DiffFiles` 在 Windows 上的波动是否需要多轮 median 或替代探测策略。窄屏 workspace 尖峰已通过 idle 预加载压住，后续只需继续观察 repeat=3 median。status 默认冷聚合已降到约 0.3s，workspace 10000 文件 tree/search 仍低于 100ms，短期不作为最高优先级优化点。

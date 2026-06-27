@@ -75,7 +75,7 @@ func (t *SecurityFixTool) Execute(ctx context.Context, input map[string]any, too
 
 	// 构建修复请求
 	request := map[string]any{
-		"vulnerability": vulnerability,
+		"vulnerability": redactedRuntimeValueSummary(vulnerability),
 		"language":      language,
 	}
 
@@ -87,11 +87,11 @@ func (t *SecurityFixTool) Execute(ctx context.Context, input map[string]any, too
 
 // SecurityReport 安全报告
 type SecurityReport struct {
-	ID          string              `json:"id"`
-	Timestamp   time.Time           `json:"timestamp"`
-	Summary     SecuritySummary     `json:"summary"`
-	Vulns       []SecurityVuln      `json:"vulnerabilities"`
-	Fixes       []SecurityFix       `json:"fixes"`
+	ID              string          `json:"id"`
+	Timestamp       time.Time       `json:"timestamp"`
+	Summary         SecuritySummary `json:"summary"`
+	Vulns           []SecurityVuln  `json:"vulnerabilities"`
+	Fixes           []SecurityFix   `json:"fixes"`
 	Recommendations []string        `json:"recommendations"`
 }
 
@@ -143,10 +143,10 @@ func NewSecurityReportGenerator(workingDir string) *SecurityReportGenerator {
 // GenerateReport 生成安全报告
 func (g *SecurityReportGenerator) GenerateReport(vulns []SecurityVuln) *SecurityReport {
 	report := &SecurityReport{
-		ID:        fmt.Sprintf("security-%d", time.Now().UnixMilli()),
-		Timestamp: time.Now(),
-		Vulns:     vulns,
-		Fixes:     make([]SecurityFix, 0),
+		ID:              fmt.Sprintf("security-%d", time.Now().UnixMilli()),
+		Timestamp:       time.Now(),
+		Vulns:           vulns,
+		Fixes:           make([]SecurityFix, 0),
 		Recommendations: make([]string, 0),
 	}
 

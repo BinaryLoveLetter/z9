@@ -62,10 +62,10 @@ func (t *CodeCompleteTool) Execute(ctx context.Context, input map[string]any, to
 
 	// 构建补全请求
 	request := map[string]any{
-		"file_path": filePath,
+		"file_path": redactCommandOutput(filePath),
 		"line":      line,
 		"column":    column,
-		"context":   contextStr,
+		"context":   redactedRuntimeValueSummary(contextStr),
 		"language":  language,
 	}
 
@@ -82,9 +82,9 @@ type CodeCompleteResult struct {
 
 // CompleteItem 补全项
 type CompleteItem struct {
-	Text        string `json:"text"`
-	Kind        string `json:"kind"` // function, variable, class, keyword, snippet
-	Description string `json:"description"`
+	Text        string  `json:"text"`
+	Kind        string  `json:"kind"` // function, variable, class, keyword, snippet
+	Description string  `json:"description"`
 	Score       float64 `json:"score"`
 }
 

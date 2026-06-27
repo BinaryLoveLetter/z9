@@ -1,6 +1,8 @@
 package db
 
 import (
+	"context"
+	"database/sql"
 	"os"
 	"testing"
 )
@@ -69,18 +71,41 @@ func TestDBClose(t *testing.T) {
 	}
 }
 
-func TestConnectConfiguresSQLiteBusyTimeout(t *testing.T) {
+func TestConnectConfiguresSQLiteConnectionPragmas(t *testing.T) {
 	database, err := Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
 
-	var timeoutMs int
-	if err := database.Conn().QueryRow("PRAGMA busy_timeout").Scan(&timeoutMs); err != nil {
-		t.Fatalf("read busy_timeout: %v", err)
+	database.Conn().SetMaxOpenConns(2)
+	ctx := context.Background()
+	conn1, err := database.Conn().Conn(ctx)
+	if err != nil {
+		t.Fatalf("open first pooled connection: %v", err)
 	}
-	if timeoutMs < 5000 {
-		t.Fatalf("busy_timeout = %d, want at least 5000", timeoutMs)
+	defer conn1.Close()
+	conn2, err := database.Conn().Conn(ctx)
+	if err != nil {
+		t.Fatalf("open second pooled connection: %v", err)
+	}
+	defer conn2.Close()
+
+	for i, conn := range []*sql.Conn{conn1, conn2} {
+		var timeoutMs int
+		if err := conn.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&timeoutMs); err != nil {
+			t.Fatalf("read busy_timeout on pooled connection %d: %v", i+1, err)
+		}
+		if timeoutMs < 5000 {
+			t.Fatalf("busy_timeout on pooled connection %d = %d, want at least 5000", i+1, timeoutMs)
+		}
+
+		var foreignKeys int
+		if err := conn.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&foreignKeys); err != nil {
+			t.Fatalf("read foreign_keys on pooled connection %d: %v", i+1, err)
+		}
+		if foreignKeys != 1 {
+			t.Fatalf("foreign_keys on pooled connection %d = %d, want 1", i+1, foreignKeys)
+		}
 	}
 }

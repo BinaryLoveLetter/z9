@@ -22,7 +22,7 @@ func NewTestHandler(ctx context.Context, a *App, cfg *config.Config) http.Handle
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {
-	return &webServer{
+	srv := &webServer{
 		app:                a,
 		cfg:                cfg,
 		frontendFS:         frontendFSDefault,
@@ -31,6 +31,17 @@ func newWebServer(a *App, cfg *config.Config) *webServer {
 		settings:           loadSettings(cfg.WorkingDir),
 		startedAt:          time.Now(),
 	}
+	safego.Go("web.status_warm_caches", srv.warmStatusCaches)
+	return srv
+}
+
+func (s *webServer) warmStatusCaches() {
+	_ = detectLocalTools()
+	workingDir := strings.TrimSpace(s.webWorkingDir())
+	if workingDir == "" || !webGitMetadataExists(workingDir) {
+		return
+	}
+	_ = s.gitSummaryQuickFor(workingDir)
 }
 
 func (s *webServer) routes() http.Handler {
@@ -65,6 +76,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/review/diff", s.handleReviewDiff)
 	mux.HandleFunc("/api/review/apply", s.handleReviewApply)
 	mux.HandleFunc("/api/review/discard", s.handleReviewDiscard)
+	mux.HandleFunc("/api/review/resolve", s.handleReviewResolve)
 	mux.HandleFunc("/api/git/status", s.handleGitStatus)
 	mux.HandleFunc("/api/git/branches", s.handleGitBranches)
 	mux.HandleFunc("/api/git/log", s.handleGitLog)
@@ -113,6 +125,10 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/search", s.handleSearch)
 	mux.HandleFunc("/api/session/title", s.handleSessionTitle)
 	mux.HandleFunc("/api/session/model", s.handleSessionModel)
+	mux.HandleFunc("/api/model/settings", s.handleModelSettings)
+	mux.HandleFunc("/api/model/settings/models", s.handleModelSettingsModels)
+	mux.HandleFunc("/api/model/settings/test", s.handleModelSettingsTest)
+	mux.HandleFunc("/api/model/settings/apply", s.handleModelSettingsApply)
 	mux.HandleFunc("/api/mcp/", s.handleMCPManage)
 	mux.HandleFunc("/api/settings", s.handleSettings)
 	mux.HandleFunc("/api/chronicle", s.handleChronicle)

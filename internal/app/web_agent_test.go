@@ -109,6 +109,24 @@ func TestHandleAgentThreadsIncludesGovernance(t *testing.T) {
 	}
 }
 
+func TestMaxToolCallsPerTurnUsesEffectiveConfig(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{MaxToolCallsPerTurn: 7}}}
+
+	if got := srv.maxToolCallsPerTurn(); got != 7 {
+		t.Fatalf("max tool calls = %d, want app config value", got)
+	}
+}
+
+func TestAgentGovernanceForSessionUsesEffectiveConfigToolLimit(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{MaxToolCallsPerTurn: 6}}}
+
+	got := srv.agentGovernanceForSession("")
+
+	if got.MaxToolCallsPerAgent != 6 {
+		t.Fatalf("max tool calls per agent = %d, want app config value", got.MaxToolCallsPerAgent)
+	}
+}
+
 func TestHandleAgentAbortWritesGovernanceEvent(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
@@ -591,6 +609,29 @@ func TestHandleAgentRunNoApp(t *testing.T) {
 	json.NewDecoder(rr.Body).Decode(&resp)
 	if resp["ok"] != false || resp["error"] != "agent runtime is not available" {
 		t.Fatalf("expected agent runtime unavailable, got %#v", resp)
+	}
+}
+
+func TestAgentRunRuntimeDefaultsUseEffectiveConfig(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{
+		MaxTurns:       7,
+		PermissionMode: types.ModeAcceptEdits,
+	}}}
+
+	maxTurns, permMode := srv.agentRunRuntimeDefaults()
+
+	if maxTurns != 7 || permMode != types.ModeAcceptEdits {
+		t.Fatalf("defaults = %d/%q, want app config values", maxTurns, permMode)
+	}
+}
+
+func TestAgentRunRuntimeDefaultsFallback(t *testing.T) {
+	srv := &webServer{}
+
+	maxTurns, permMode := srv.agentRunRuntimeDefaults()
+
+	if maxTurns != 2 || permMode != types.ModeDefault {
+		t.Fatalf("defaults = %d/%q, want fallback values", maxTurns, permMode)
 	}
 }
 

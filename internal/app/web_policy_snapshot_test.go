@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/safety"
 	"github.com/alaric-ai/alaric/internal/sandbox"
@@ -47,6 +48,19 @@ func TestPolicySnapshotForRunCapturesLocalPolicy(t *testing.T) {
 	}
 	if !snapshot.SensitiveRules.SecretScanning || !containsPolicyString(snapshot.SensitiveRules.DenyPaths, ".env") {
 		t.Fatalf("sensitive rules missing: %#v", snapshot.SensitiveRules)
+	}
+}
+
+func TestPolicySnapshotForRunUsesCommandServicesPermissionMode(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{PermissionMode: types.ModeDefault},
+		CommandServices: &commands.ServiceContext{PermissionMode: types.ModePlan},
+	}}
+
+	snapshot := srv.policySnapshotForRun()
+
+	if snapshot.PermissionMode != string(types.ModePlan) {
+		t.Fatalf("permission mode = %q, want command services value", snapshot.PermissionMode)
 	}
 }
 

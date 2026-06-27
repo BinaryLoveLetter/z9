@@ -62,6 +62,36 @@ func TestHandleVisionAnalyzeUsesFallbackVision(t *testing.T) {
 	}
 }
 
+func TestHandleVisionAnalyzeUsesEffectiveConfigForCapabilities(t *testing.T) {
+	srv := &webServer{
+		app: &App{Config: &config.Config{
+			DefaultModel:    types.ModelID("gpt-4.1"),
+			DefaultProvider: types.ProviderOpenAI,
+			WorkingDir:      t.TempDir(),
+		}},
+		newBrowser: func() webVisionBrowser {
+			return &fakeVisionBrowser{}
+		},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/vision/analyze", strings.NewReader(`{"url":"http://127.0.0.1/","prompt":"check layout"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleVisionAnalyze(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Capabilities types.VisionCapabilities `json:"capabilities"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.Capabilities.NativeVision || got.Capabilities.Provider != string(types.ProviderOpenAI) || got.Capabilities.Model != "gpt-4.1" {
+		t.Fatalf("vision analyze capabilities should use app config when server config is nil: %#v", got.Capabilities)
+	}
+}
+
 type fakeVisionBrowser struct{}
 
 func (fakeVisionBrowser) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {

@@ -3,11 +3,16 @@ package tools
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"strings"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/types"
 )
+
+const toolGitCommandTimeout = 120 * time.Second
 
 // ============================================================================
 // GitStatusTool — Git 状态工具
@@ -35,15 +40,13 @@ func (t *GitStatusTool) Execute(ctx context.Context, input map[string]any, toolC
 		args = append(args, "--short")
 	}
 
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
+	out, err := runToolGitCommand(ctx, t.workingDir, args...)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("git status failed: %v\n%s", err, out), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("git status failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content:    string(out),
+		Content:    redactCommandOutput(string(out)),
 		ToolCallID: toolCtx.CallID,
 	}, nil
 }
@@ -79,14 +82,12 @@ func (t *GitDiffTool) Execute(ctx context.Context, input map[string]any, toolCtx
 		args = append(args, "--", file)
 	}
 
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
+	out, err := runToolGitCommand(ctx, t.workingDir, args...)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("git diff failed: %v\n%s", err, out), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("git diff failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 	}
 
-	content := string(out)
+	content := redactCommandOutput(string(out))
 	if content == "" {
 		content = "No changes"
 	}
@@ -126,25 +127,29 @@ func (t *GitCommitTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// Stage all if requested
 	if addAll {
-		cmd := exec.CommandContext(ctx, "git", "add", "-A")
-		cmd.Dir = t.workingDir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return types.ToolResult{Error: fmt.Sprintf("git add failed: %v\n%s", err, out), IsError: true}, nil
+		if out, err := runToolGitCommand(ctx, t.workingDir, "add", "-A"); err != nil {
+			return types.ToolResult{Error: fmt.Sprintf("git add failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 		}
 	}
 
 	// Commit
-	cmd := exec.CommandContext(ctx, "git", "commit", "-m", message) // #nosec G204 -- fixed git executable; commit message is passed as an argument, not through a shell.
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
+	out, err := runToolGitCommand(ctx, t.workingDir, "commit", "-m", message)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("git commit failed: %v\n%s", err, out), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("git commit failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content:    string(out),
+		Content:    redactCommandOutput(string(out)),
 		ToolCallID: toolCtx.CallID,
 	}, nil
+}
+
+func (t *GitCommitTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	operation := "commit"
+	if getBool(input, "add_all") {
+		operation += " --add-all"
+	}
+	return checkGitSideEffectPermission("git_commit", operation, ctx)
 }
 
 // ============================================================================
@@ -181,14 +186,12 @@ func (t *GitLogTool) Execute(ctx context.Context, input map[string]any, toolCtx 
 		args = append(args, "--format=%h %s (%an, %ar)")
 	}
 
-	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git executable; log args are built from whitelisted options.
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
+	out, err := runToolGitCommand(ctx, t.workingDir, args...)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("git log failed: %v\n%s", err, out), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("git log failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 	}
 
-	content := string(out)
+	content := redactCommandOutput(string(out))
 	if content == "" {
 		content = "No commits yet"
 	}
@@ -210,7 +213,7 @@ type GitBranchTool struct {
 
 func NewGitBranchTool(workingDir string) *GitBranchTool {
 	return &GitBranchTool{
-		BaseTool: NewBaseTool("git_branch", GetToolDescription("git_branch"), true, true, []schema.Field{
+		BaseTool: NewBaseTool("git_branch", GetToolDescription("git_branch"), false, false, []schema.Field{
 			{Name: "action", Type: schema.TypeString, Description: "Action: list, create, switch, delete"},
 			{Name: "name", Type: schema.TypeString, Description: "Branch name (for create/switch/delete)"},
 		}),
@@ -219,8 +222,8 @@ func NewGitBranchTool(workingDir string) *GitBranchTool {
 }
 
 func (t *GitBranchTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	action := getString(input, "action")
-	name := getString(input, "name")
+	action := strings.ToLower(strings.TrimSpace(getString(input, "action")))
+	name := strings.TrimSpace(getString(input, "name"))
 
 	if action == "" {
 		action = "list"
@@ -231,32 +234,30 @@ func (t *GitBranchTool) Execute(ctx context.Context, input map[string]any, toolC
 	case "list":
 		args = []string{"branch", "-a"}
 	case "create":
-		if name == "" {
-			return types.ToolResult{Error: "branch name is required for create", IsError: true}, nil
+		if result, blocked := validateGitBranchNameForAction(ctx, t.workingDir, action, name); blocked {
+			return result, nil
 		}
-		args = []string{"checkout", "-b", "--", name}
+		args = []string{"checkout", "-b", name}
 	case "switch":
-		if name == "" {
-			return types.ToolResult{Error: "branch name is required for switch", IsError: true}, nil
+		if result, blocked := validateGitBranchNameForAction(ctx, t.workingDir, action, name); blocked {
+			return result, nil
 		}
-		args = []string{"checkout", "--", name}
+		args = []string{"checkout", name}
 	case "delete":
-		if name == "" {
-			return types.ToolResult{Error: "branch name is required for delete", IsError: true}, nil
+		if result, blocked := validateGitBranchNameForAction(ctx, t.workingDir, action, name); blocked {
+			return result, nil
 		}
-		args = []string{"branch", "-d", "--", name}
+		args = []string{"branch", "-d", name}
 	default:
-		return types.ToolResult{Error: fmt.Sprintf("unknown action: %s", action), IsError: true}, nil
+		return types.ToolResult{Error: redactedToolMessage("unknown action: %s", action), IsError: true}, nil
 	}
 
-	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git executable; branch args are built from whitelisted actions.
-	cmd.Dir = t.workingDir
-	out, err := cmd.CombinedOutput()
+	out, err := runToolGitCommand(ctx, t.workingDir, args...)
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("git branch failed: %v\n%s", err, out), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("git branch failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 	}
 
-	content := string(out)
+	content := redactCommandOutput(string(out))
 	if content == "" {
 		content = fmt.Sprintf("Action '%s' completed successfully", action)
 	}
@@ -265,4 +266,72 @@ func (t *GitBranchTool) Execute(ctx context.Context, input map[string]any, toolC
 		Content:    content,
 		ToolCallID: toolCtx.CallID,
 	}, nil
+}
+
+func (t *GitBranchTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	action := strings.ToLower(strings.TrimSpace(getString(input, "action")))
+	if action == "" || action == "list" {
+		return types.PermissionDecision{Behavior: "allow", Reason: "git branch list is read-only"}
+	}
+	switch action {
+	case "create", "switch", "delete":
+	default:
+		return types.PermissionDecision{Behavior: "deny", Reason: "unknown git branch action", Rule: "git_branch"}
+	}
+	name := strings.TrimSpace(getString(input, "name"))
+	operation := action
+	if name != "" {
+		operation += " " + name
+	}
+	return checkGitSideEffectPermission("git_branch", operation, ctx)
+}
+
+func validateGitBranchNameForAction(ctx context.Context, workingDir, action, name string) (types.ToolResult, bool) {
+	if name == "" {
+		return types.ToolResult{Error: fmt.Sprintf("branch name is required for %s", action), IsError: true}, true
+	}
+	if err := validateGitBranchName(ctx, workingDir, name); err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("invalid branch name for %s", action), IsError: true}, true
+	}
+	return types.ToolResult{}, false
+}
+
+func validateGitBranchName(ctx context.Context, workingDir, name string) error {
+	if strings.HasPrefix(name, "-") {
+		return fmt.Errorf("invalid branch name")
+	}
+	if _, err := runToolGitCommand(ctx, workingDir, "check-ref-format", "--branch", name); err != nil {
+		return fmt.Errorf("invalid branch name")
+	}
+	return nil
+}
+
+func newToolGitCommand(ctx context.Context, workingDir string, args ...string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git executable; args are built from tool-controlled options.
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
+}
+
+func runToolGitCommand(ctx context.Context, workingDir string, args ...string) ([]byte, error) {
+	cmdCtx, cancel := toolGitCommandContext(ctx)
+	defer cancel()
+
+	cmd, err := newToolGitCommand(cmdCtx, workingDir, args...)
+	if err != nil {
+		return nil, err
+	}
+	return cmd.CombinedOutput()
+}
+
+func toolGitCommandContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if _, ok := ctx.Deadline(); ok {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, toolGitCommandTimeout)
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/permission"
 	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/worktree"
@@ -116,6 +118,30 @@ func TestHandleSettingsReportsSaveFailure(t *testing.T) {
 	}
 	if !bytes.Contains(rr.Body.Bytes(), []byte(`"ok":false`)) {
 		t.Fatalf("expected application error body, got %q", rr.Body.String())
+	}
+}
+
+func TestSyncApprovalModeUsesAppConfigWhenServerConfigMissing(t *testing.T) {
+	cfg := &config.Config{PermissionMode: types.ModeDefault}
+	engine := permission.NewEngine(types.ModeDefault)
+	srv := &webServer{app: &App{Config: cfg, PermissionEngine: engine}}
+
+	syncApprovalMode(srv, "auto")
+
+	if cfg.PermissionMode != types.ModeAcceptEdits {
+		t.Fatalf("permission mode = %q, want %q", cfg.PermissionMode, types.ModeAcceptEdits)
+	}
+	if got := engine.Check("write", "notes.md", types.ToolContext{}); got.Behavior != "allow" {
+		t.Fatalf("accept_edits should allow edit tools, got %#v", got)
+	}
+
+	syncApprovalMode(srv, "manual")
+
+	if cfg.PermissionMode != types.ModeDefault {
+		t.Fatalf("permission mode = %q, want %q", cfg.PermissionMode, types.ModeDefault)
+	}
+	if got := engine.Check("write", "notes.md", types.ToolContext{}); got.Behavior != "ask" {
+		t.Fatalf("default mode should ask for edit tools, got %#v", got)
 	}
 }
 
@@ -710,6 +736,7 @@ func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
 
 	repoRoot := t.TempDir()
 	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "core.autocrlf", "false")
 	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
 	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
 	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
@@ -767,6 +794,7 @@ func TestHandleReviewDiffBlocksBinaryFiles(t *testing.T) {
 
 	repoRoot := t.TempDir()
 	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "core.autocrlf", "false")
 	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
 	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
 	if err := os.WriteFile(filepath.Join(repoRoot, "asset.bin"), []byte{0, 1, 2, 3}, 0600); err != nil {
@@ -854,6 +882,117 @@ func TestHandleReviewDiffBlocksLargeFiles(t *testing.T) {
 	}
 }
 
+func TestHandleReviewDiffBlocksSensitivePaths(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-diff-sensitive-path", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	worktreePath := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repoRoot, ".env"), []byte("LOCAL_ONLY=1\n"), 0600); err != nil {
+		t.Fatalf("write repo sensitive file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreePath, ".env"), []byte("LOCAL_ONLY=2\n"), 0600); err != nil {
+		t.Fatalf("write worktree sensitive file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{".env"})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id="+session.ID+"&thread_id=thread-1&file=.env", nil)
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiff(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK            bool   `json:"ok"`
+		Previewable   bool   `json:"previewable"`
+		CanApply      bool   `json:"can_apply"`
+		Original      string `json:"original"`
+		Modified      string `json:"modified"`
+		BlockedReason string `json:"blocked_reason"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Previewable || got.CanApply || got.Original != "" || got.Modified != "" || !strings.Contains(got.BlockedReason, "敏感") {
+		t.Fatalf("expected sensitive path block response, got %#v", got)
+	}
+	if strings.Contains(rr.Body.String(), "LOCAL_ONLY") {
+		t.Fatalf("sensitive path response should not include file content: %s", rr.Body.String())
+	}
+}
+
+func TestHandleReviewApplyRejectsSensitivePathsBeforeApplying(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-sensitive-path", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write text file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, ".env"), []byte("LOCAL_ONLY=1\n"), 0600); err != nil {
+		t.Fatalf("write sensitive file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt", ".env")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runWebGitTestCommand(t, repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello world\n"), 0600); err != nil {
+		t.Fatalf("write worktree text file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreePath, ".env"), []byte("LOCAL_ONLY=2\n"), 0600); err != nil {
+		t.Fatalf("write worktree sensitive file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"a.txt", ".env"})
+
+	manager, err := worktree.NewManager(repoRoot)
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "敏感文件") {
+		t.Fatalf("expected sensitive file rejection, got %s", rr.Body.String())
+	}
+	rootText, err := os.ReadFile(filepath.Join(repoRoot, "a.txt"))
+	if err != nil {
+		t.Fatalf("read root text: %v", err)
+	}
+	if normalizeTestNewlines(string(rootText)) != "hello\n" {
+		t.Fatalf("safe file should not be applied when sensitive files are present, got %q", string(rootText))
+	}
+	if _, err := os.Stat(worktreePath); err != nil {
+		t.Fatalf("worktree should remain for manual handling: %v", err)
+	}
+}
+
 func TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying(t *testing.T) {
 	skipRealGitIntegrationInShort(t)
 
@@ -922,6 +1061,394 @@ func TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying(t *testing.T) {
 	if _, err := os.Stat(worktreePath); err != nil {
 		t.Fatalf("worktree should remain for manual handling: %v", err)
 	}
+}
+
+func TestHandleReviewApplyAppendsResolvedArtifactAndLatestWins(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-resolved", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	manager, err := worktree.NewManager(repoRoot)
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	worktreePath, err := manager.Create("thread-apply-resolved")
+	if err != nil {
+		t.Fatalf("create worktree: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello applied\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"a.txt"})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	rootText, err := os.ReadFile(filepath.Join(repoRoot, "a.txt"))
+	if err != nil {
+		t.Fatalf("read root text: %v", err)
+	}
+	if normalizeTestNewlines(string(rootText)) != "hello applied\n" {
+		t.Fatalf("root file was not applied, got %q", string(rootText))
+	}
+	cachedCmd := exec.Command("git", "diff", "--cached", "--name-only") // #nosec G204 -- fixed git executable and test-controlled args.
+	cachedCmd.Dir = repoRoot
+	cachedOut, err := cachedCmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git diff --cached failed: %v\n%s", err, string(cachedOut))
+	}
+	if strings.TrimSpace(string(cachedOut)) != "" {
+		t.Fatalf("review apply should not stage accepted files, got cached diff %q", string(cachedOut))
+	}
+	if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
+		t.Fatalf("worktree should be removed, stat err=%v", err)
+	}
+
+	got := fetchReviewArtifactForTest(t, srv, session.ID, "thread-1")
+	if got.ReviewStatus != "applied" || got.ReviewAction != "none" {
+		t.Fatalf("expected applied artifact, got status=%q action=%q", got.ReviewStatus, got.ReviewAction)
+	}
+	if got.Worktree != "" || got.WorktreeRetained {
+		t.Fatalf("resolved artifact should not expose retained worktree, got worktree=%q retained=%v", got.Worktree, got.WorktreeRetained)
+	}
+	if got.ReviewRemovedWorktree != worktreePath || got.ReviewResolvedAt == nil {
+		t.Fatalf("resolved artifact missing removal audit fields: removed=%q resolved_at=%v", got.ReviewRemovedWorktree, got.ReviewResolvedAt)
+	}
+	if got.ReviewResolution == nil || got.ReviewResolution.Action != "apply" || got.ReviewResolution.Status != "applied" || got.ReviewResolution.FileCount != 1 || got.ReviewResolution.RemovedWorktree != worktreePath {
+		t.Fatalf("resolved artifact missing structured resolution summary: %#v", got.ReviewResolution)
+	}
+
+	retryReq := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	retryRR := httptest.NewRecorder()
+	srv.handleReviewApply(retryRR, retryReq)
+
+	if retryRR.Code != http.StatusConflict {
+		t.Fatalf("expected already-applied conflict, got %d body=%s", retryRR.Code, retryRR.Body.String())
+	}
+	if !strings.Contains(retryRR.Body.String(), "already applied") {
+		t.Fatalf("expected explicit already-applied error, got %s", retryRR.Body.String())
+	}
+}
+
+func TestHandleReviewDiscardAppendsResolvedArtifactAndLatestWins(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-discard-resolved", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	manager, err := worktree.NewManager(repoRoot)
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	worktreePath, err := manager.Create("thread-discard-resolved")
+	if err != nil {
+		t.Fatalf("create worktree: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("discard me\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"a.txt"})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/discard", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiscard(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	rootText, err := os.ReadFile(filepath.Join(repoRoot, "a.txt"))
+	if err != nil {
+		t.Fatalf("read root text: %v", err)
+	}
+	if normalizeTestNewlines(string(rootText)) != "hello\n" {
+		t.Fatalf("discard should not modify root file, got %q", string(rootText))
+	}
+	if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
+		t.Fatalf("worktree should be removed, stat err=%v", err)
+	}
+
+	got := fetchReviewArtifactForTest(t, srv, session.ID, "thread-1")
+	if got.ReviewStatus != "discarded" || got.ReviewAction != "none" {
+		t.Fatalf("expected discarded artifact, got status=%q action=%q", got.ReviewStatus, got.ReviewAction)
+	}
+	if got.Worktree != "" || got.WorktreeRetained {
+		t.Fatalf("resolved artifact should not expose retained worktree, got worktree=%q retained=%v", got.Worktree, got.WorktreeRetained)
+	}
+	if got.ReviewRemovedWorktree != worktreePath || got.ReviewResolvedAt == nil {
+		t.Fatalf("resolved artifact missing removal audit fields: removed=%q resolved_at=%v", got.ReviewRemovedWorktree, got.ReviewResolvedAt)
+	}
+	if got.ReviewResolution == nil || got.ReviewResolution.Action != "discard" || got.ReviewResolution.Status != "discarded" || got.ReviewResolution.FileCount != 1 || got.ReviewResolution.RemovedWorktree != worktreePath {
+		t.Fatalf("resolved artifact missing structured resolution summary: %#v", got.ReviewResolution)
+	}
+
+	retryReq := httptest.NewRequest(http.MethodPost, "/api/review/discard", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	retryRR := httptest.NewRecorder()
+	srv.handleReviewDiscard(retryRR, retryReq)
+
+	if retryRR.Code != http.StatusConflict {
+		t.Fatalf("expected already-discarded conflict, got %d body=%s", retryRR.Code, retryRR.Body.String())
+	}
+	if !strings.Contains(retryRR.Body.String(), "already discarded") {
+		t.Fatalf("expected explicit already-discarded error, got %s", retryRR.Body.String())
+	}
+}
+
+func TestHandleReviewDiscardRejectsExternalWorktreePath(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-discard-external-worktree", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	manager, err := worktree.NewManager(repoRoot)
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	externalWorktree := filepath.Join(t.TempDir(), "external-worktree")
+	if err := os.MkdirAll(externalWorktree, 0700); err != nil {
+		t.Fatalf("create external worktree: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(externalWorktree, "a.txt"), []byte("do not delete\n"), 0600); err != nil {
+		t.Fatalf("write external marker: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", externalWorktree, []string{"a.txt"})
+
+	srv := &webServer{app: &App{DB: database, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/discard", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiscard(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected boundary failure, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "outside managed worktree store") {
+		t.Fatalf("expected managed-store boundary error, got %s", rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(externalWorktree, "a.txt")); err != nil {
+		t.Fatalf("external worktree should not be removed, stat err=%v", err)
+	}
+}
+
+func TestHandleReviewResolveManualMergedAppendsResolvedArtifactAndLatestWins(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-resolve-manual-merged", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	manager, err := worktree.NewManager(repoRoot)
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	worktreePath, err := manager.Create("thread-resolve-merged")
+	if err != nil {
+		t.Fatalf("create worktree: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("manual merge candidate\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"a.txt"})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/resolve", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1","status":"manual_merged"}`))
+	rr := httptest.NewRecorder()
+	srv.handleReviewResolve(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	rootText, err := os.ReadFile(filepath.Join(repoRoot, "a.txt"))
+	if err != nil {
+		t.Fatalf("read root text: %v", err)
+	}
+	if normalizeTestNewlines(string(rootText)) != "hello\n" {
+		t.Fatalf("manual resolve should not apply worktree changes, got %q", string(rootText))
+	}
+	if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
+		t.Fatalf("worktree should be removed, stat err=%v", err)
+	}
+
+	got := fetchReviewArtifactForTest(t, srv, session.ID, "thread-1")
+	if got.ReviewStatus != "manual_merged" || got.ReviewAction != "none" {
+		t.Fatalf("expected manual_merged artifact, got status=%q action=%q", got.ReviewStatus, got.ReviewAction)
+	}
+	if got.Worktree != "" || got.WorktreeRetained {
+		t.Fatalf("resolved artifact should not expose retained worktree, got worktree=%q retained=%v", got.Worktree, got.WorktreeRetained)
+	}
+	if got.ReviewRemovedWorktree != worktreePath || got.ReviewResolvedAt == nil {
+		t.Fatalf("resolved artifact missing removal audit fields: removed=%q resolved_at=%v", got.ReviewRemovedWorktree, got.ReviewResolvedAt)
+	}
+	if got.ReviewResolution == nil || got.ReviewResolution.Action != "manual_merge" || got.ReviewResolution.Status != "manual_merged" || got.ReviewResolution.FileCount != 1 || got.ReviewResolution.RemovedWorktree != worktreePath {
+		t.Fatalf("resolved artifact missing structured resolution summary: %#v", got.ReviewResolution)
+	}
+
+	retryReq := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	retryRR := httptest.NewRecorder()
+	srv.handleReviewApply(retryRR, retryReq)
+
+	if retryRR.Code != http.StatusConflict {
+		t.Fatalf("expected already-manual-merged conflict, got %d body=%s", retryRR.Code, retryRR.Body.String())
+	}
+	if !strings.Contains(retryRR.Body.String(), "already manual_merged") {
+		t.Fatalf("expected explicit already-manual-merged error, got %s", retryRR.Body.String())
+	}
+}
+
+func TestHandleAgentArtifactFiltersSensitiveFileNames(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "artifact-sensitive-filter", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	art := &agent.RunArtifact{
+		ThreadID:      "thread-1",
+		DiffFiles:     []string{"safe.go", ".env", "secret-token.txt", "../outside.txt", `C:\temp\private.key`},
+		DiffCount:     5,
+		FilesModified: []string{"safe.go", ".env", "secret-token.txt"},
+		FilesCreated:  []string{"docs/note.md", ".env.local"},
+		FilesDeleted:  []string{"old.go", "../outside.txt"},
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/artifact?session_id="+session.ID+"&thread_id=thread-1", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentArtifact(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("artifact request failed: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK        bool                `json:"ok"`
+		Artifacts []agent.RunArtifact `json:"artifacts"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode artifact response: %v", err)
+	}
+	if !got.OK || len(got.Artifacts) != 1 {
+		t.Fatalf("expected one artifact, got %#v", got)
+	}
+	filtered := got.Artifacts[0]
+	if filtered.DiffCount != 5 {
+		t.Fatalf("diff count should preserve original count, got %d", filtered.DiffCount)
+	}
+	if !reflect.DeepEqual(filtered.DiffFiles, []string{"safe.go"}) {
+		t.Fatalf("unexpected filtered diff files: %#v", filtered.DiffFiles)
+	}
+	if !reflect.DeepEqual(filtered.FilesModified, []string{"safe.go"}) {
+		t.Fatalf("unexpected filtered modified files: %#v", filtered.FilesModified)
+	}
+	if !reflect.DeepEqual(filtered.FilesCreated, []string{"docs/note.md"}) {
+		t.Fatalf("unexpected filtered created files: %#v", filtered.FilesCreated)
+	}
+	if !reflect.DeepEqual(filtered.FilesDeleted, []string{"old.go"}) {
+		t.Fatalf("unexpected filtered deleted files: %#v", filtered.FilesDeleted)
+	}
+	body := rr.Body.String()
+	for _, blocked := range []string{".env", "secret-token.txt", "outside.txt", "private.key"} {
+		if strings.Contains(body, blocked) {
+			t.Fatalf("artifact response should not expose %q: %s", blocked, body)
+		}
+	}
+}
+
+func fetchReviewArtifactForTest(t *testing.T, srv *webServer, sessionID, threadID string) agent.RunArtifact {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/artifact?session_id="+sessionID+"&thread_id="+threadID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentArtifact(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("artifact request failed: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK        bool                `json:"ok"`
+		Artifacts []agent.RunArtifact `json:"artifacts"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode artifact response: %v", err)
+	}
+	if !got.OK || len(got.Artifacts) != 1 {
+		t.Fatalf("expected one artifact, got %#v", got)
+	}
+	return got.Artifacts[0]
+}
+
+func normalizeTestNewlines(text string) string {
+	return strings.ReplaceAll(text, "\r\n", "\n")
 }
 
 func appendReviewArtifactForTest(t *testing.T, database *db.DB, sessionID, threadID, worktreePath string, diffFiles []string) {

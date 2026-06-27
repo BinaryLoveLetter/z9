@@ -386,19 +386,21 @@ func (o *Orchestrator) SpawnContext(
 		// ── Build RunArtifact ──
 		var diffStat string
 		var diffFiles []string
-		if wtPath != "" && o.worktreeMgr != nil {
-			if ds, err := o.worktreeMgr.DiffStat(wtPath); err == nil {
-				diffStat = ds
-				if ds != "" {
-					summary = summary + "\n\n### 变更摘要\n```\n" + ds + "\n```"
-				}
-			}
+		var artifactWorktree string
+		if wtPath != "" && o.worktreeMgr != nil && h.HasMutatingToolCalls() {
 			if df, err := o.worktreeMgr.DiffFiles(wtPath); err == nil {
 				diffFiles = df
 				if len(df) > 0 {
 					needsCleanup = false // keep worktree for review
+					artifactWorktree = wtPath
 					if summary == "" {
 						summary = fmt.Sprintf("修改 %d 个文件", len(df))
+					}
+					if ds, err := o.worktreeMgr.DiffStat(wtPath); err == nil {
+						diffStat = ds
+						if ds != "" {
+							summary = summary + "\n\n### 变更摘要\n```\n" + ds + "\n```"
+						}
 					}
 				}
 			}
@@ -410,7 +412,7 @@ func (o *Orchestrator) SpawnContext(
 			Status:        threadStatus,
 			DiffStat:      diffStat,
 			DiffFiles:     diffFiles,
-			Worktree:      wtPath,
+			Worktree:      artifactWorktree,
 			Summary:       summary,
 			Error:         errMsg,
 			FinalMessages: finalMsgs,
@@ -858,15 +860,17 @@ func (o *Orchestrator) SpawnSyncContext(
 	// ── Build RunArtifact ──
 	var syncDiffStat string
 	var syncDiffFiles []string
-	if wtPath != "" && o.worktreeMgr != nil {
-		if ds, dErr := o.worktreeMgr.DiffStat(wtPath); dErr == nil && ds != "" {
-			syncDiffStat = ds
-			summary = summary + "\n\n### 变更摘要\n```\n" + ds + "\n```"
-		}
+	var syncArtifactWorktree string
+	if wtPath != "" && o.worktreeMgr != nil && h.HasMutatingToolCalls() {
 		if df, dErr := o.worktreeMgr.DiffFiles(wtPath); dErr == nil {
 			syncDiffFiles = df
 			if len(df) > 0 {
 				syncNeedsCleanup = false // keep worktree for review
+				syncArtifactWorktree = wtPath
+				if ds, dErr := o.worktreeMgr.DiffStat(wtPath); dErr == nil && ds != "" {
+					syncDiffStat = ds
+					summary = summary + "\n\n### 变更摘要\n```\n" + ds + "\n```"
+				}
 			}
 		}
 	}
@@ -877,7 +881,7 @@ func (o *Orchestrator) SpawnSyncContext(
 		Status:        threadStatus,
 		DiffStat:      syncDiffStat,
 		DiffFiles:     syncDiffFiles,
-		Worktree:      wtPath,
+		Worktree:      syncArtifactWorktree,
 		Summary:       summary,
 		Error:         errMsg,
 		FinalMessages: finalMsgs,

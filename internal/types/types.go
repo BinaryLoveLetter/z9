@@ -394,6 +394,7 @@ const (
 	SessionEventAgentMessage     SessionEventType = "agent.message"
 	SessionEventAgentToolUse     SessionEventType = "agent.tool_use"
 	SessionEventAgentToolResult  SessionEventType = "agent.tool_result"
+	SessionEventAgentToolBatch   SessionEventType = "agent.tool_batch"
 	SessionEventSessionStatus    SessionEventType = "session.status"
 	SessionEventContextTransform SessionEventType = "context.transform"
 	SessionEventUsage            SessionEventType = "usage"

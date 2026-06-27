@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -75,5 +77,91 @@ func TestHandleExtensionsSummaryRedactsMCPEnvValues(t *testing.T) {
 	}
 	if !strings.Contains(dryRec.Body.String(), "env:SAFE_ENV_NAME") {
 		t.Fatalf("dry-run should mention env variable name: %s", dryRec.Body.String())
+	}
+}
+
+func TestExtensionsUseEffectiveConfigWhenAppConfigMissing(t *testing.T) {
+	enabled := true
+	cfg := &config.Config{
+		MCPServers: map[string]config.MCPServerConfig{
+			"filesystem": {
+				Command: "mcp-filesystem",
+				Env:     map[string]string{"SAFE_ENV_NAME": "secret-value"},
+				Enabled: &enabled,
+			},
+		},
+		PluginLoad: []string{"local-plugin.so"},
+	}
+	srv := &webServer{
+		cfg: cfg,
+		app: &App{
+			CommandRegistry: commands.NewRegistry(),
+			PluginRegistry:  alaricplugin.NewRegistry(),
+		},
+	}
+
+	items := srv.extensionItems()
+
+	counts := map[string]int{}
+	for _, item := range items {
+		counts[item.Type]++
+	}
+	if counts["mcp"] != 1 || counts["plugin"] != 1 {
+		t.Fatalf("extension counts = %#v, want mcp=1 plugin=1", counts)
+	}
+	dryRun := srv.mcpExtensionDryRun("filesystem", "mcp:filesystem")
+	if dryRun.Status != "passed" {
+		t.Fatalf("mcp dry-run status = %q checks=%#v", dryRun.Status, dryRun.Checks)
+	}
+	for _, check := range dryRun.Checks {
+		if check.Message == "secret-value" {
+			t.Fatalf("dry-run leaked env value: %#v", dryRun.Checks)
+		}
+	}
+}
+
+func TestPluginExtensionDryRunUsesConfiguredWorkingDir(t *testing.T) {
+	configDir := t.TempDir()
+	servicesDir := t.TempDir()
+	pluginName := "local-plugin.so"
+	if err := os.WriteFile(filepath.Join(servicesDir, pluginName), []byte("demo"), 0600); err != nil {
+		t.Fatalf("write plugin fixture: %v", err)
+	}
+	srv := &webServer{
+		cfg: &config.Config{
+			WorkingDir: configDir,
+			PluginLoad: []string{pluginName},
+		},
+		app: &App{
+			CommandServices: &commands.ServiceContext{WorkingDir: servicesDir},
+		},
+	}
+
+	got := srv.pluginExtensionDryRun(pluginName, "plugin:"+pluginName)
+
+	for _, check := range got.Checks {
+		if check.Name == "file" {
+			if check.Status != "passed" {
+				t.Fatalf("file check = %#v, want passed from command services working dir", check)
+			}
+			return
+		}
+	}
+	t.Fatalf("missing file check: %#v", got.Checks)
+}
+
+func TestResolveConfiguredPathUsesRootForRelativePath(t *testing.T) {
+	root := t.TempDir()
+	relative := filepath.Join("plugins", "local-plugin.so")
+	if got, want := resolveConfiguredPath(root, relative), filepath.Join(root, relative); got != want {
+		t.Fatalf("resolveConfiguredPath(relative) = %q, want %q", got, want)
+	}
+
+	absolute := filepath.Join(root, "absolute-plugin.so")
+	if got := resolveConfiguredPath(root, absolute); got != absolute {
+		t.Fatalf("resolveConfiguredPath(absolute) = %q, want unchanged %q", got, absolute)
+	}
+	if got := resolveConfiguredPath("", relative); got != relative {
+		t.Fatalf("resolveConfiguredPath(empty root) = %q, want unchanged %q", got, relative)
 	}
 }

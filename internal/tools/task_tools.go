@@ -38,11 +38,11 @@ func (t *TaskCreateTool) Execute(ctx context.Context, input map[string]any, tool
 	activeForm := getString(input, "active_form")
 
 	task := map[string]any{
-		"id":           fmt.Sprintf("task-%d", len(subject)),
-		"subject":      subject,
-		"description":  description,
-		"active_form":  activeForm,
-		"status":       "pending",
+		"id":          fmt.Sprintf("task-%d", len(subject)),
+		"subject":     redactedRuntimeValueSummary(subject),
+		"description": redactedRuntimeValueSummary(description),
+		"active_form": redactedRuntimeValueSummary(activeForm),
+		"status":      "pending",
 	}
 
 	taskJSON, _ := json.Marshal(task)
@@ -132,9 +132,9 @@ func (t *TaskUpdateTool) Execute(ctx context.Context, input map[string]any, tool
 	updates := map[string]any{
 		"id":          taskID,
 		"status":      status,
-		"subject":     subject,
-		"description": description,
-		"owner":       owner,
+		"subject":     redactedRuntimeValueSummary(subject),
+		"description": redactedRuntimeValueSummary(description),
+		"owner":       redactedRuntimeValueSummary(owner),
 	}
 
 	updatesJSON, _ := json.Marshal(updates)

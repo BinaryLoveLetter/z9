@@ -19,10 +19,6 @@ export function useAgentsTab() {
     artifacts: threads.artifacts,
     cacheKey: threads.cacheKey,
     review: review.review,
-    prMode: review.prMode,
-    prTitle: review.prTitle,
-    prBody: review.prBody,
-    prUrl: review.prUrl,
     runAgent: threads.runAgent,
     abortAgent: threads.abortAgent,
     toggle: threads.toggle,
@@ -30,9 +26,7 @@ export function useAgentsTab() {
     selectFile: review.selectFile,
     applyAll: review.applyAll,
     discardAll: review.discardAll,
-    createPR: review.createPR,
+    markMerged: review.markMerged,
     closeReview: review.closeReview,
-    setPrTitle: review.setPrTitle,
-    setPrBody: review.setPrBody,
   }
 }

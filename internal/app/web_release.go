@@ -111,11 +111,8 @@ func (s *webServer) releaseCloudRunnerConfig() config.CloudRunnerConfig {
 	if s == nil {
 		return config.CloudRunnerConfig{}
 	}
-	if s.cfg != nil {
-		return s.cfg.CloudRunner
-	}
-	if s.app != nil && s.app.Config != nil {
-		return s.app.Config.CloudRunner
+	if cfg := s.effectiveConfig(); cfg != nil {
+		return cfg.CloudRunner
 	}
 	return config.CloudRunnerConfig{}
 }
@@ -154,10 +151,11 @@ func webCloudRunnerShouldProbeHandshake(cfg config.CloudRunnerConfig, plan webCl
 }
 
 func (s *webServer) releaseWorkingDir() (string, error) {
-	if s == nil || s.app == nil || s.app.Config == nil || strings.TrimSpace(s.app.Config.WorkingDir) == "" {
+	workingDir, ok := s.configuredWorkingDir()
+	if !ok {
 		return "", fmt.Errorf("release checklist working directory is not configured")
 	}
-	return s.app.Config.WorkingDir, nil
+	return workingDir, nil
 }
 
 func (s *webServer) startReleaseJob(runner webReleaseRunner, defs []release.Definition, ids []string) webReleaseJob {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -84,11 +85,57 @@ func (t *MCPCallToolTool) Execute(ctx context.Context, input map[string]any, too
 	}
 
 	arguments, _ := input["arguments"].(map[string]any)
-	argsJSON, _ := json.Marshal(arguments)
+	argumentCount := 0
+	if arguments != nil {
+		argumentCount = len(arguments)
+	}
 
+	safeServerName := redactCommandOutput(serverName)
+	safeToolName := redactCommandOutput(toolName)
 	return types.ToolResult{
-		Content: fmt.Sprintf("MCP 工具调用: %s/%s\n参数: %s", serverName, toolName, string(argsJSON)),
+		Content: fmt.Sprintf("MCP 工具调用: %s/%s\n参数: <redacted, keys=%d>", safeServerName, safeToolName, argumentCount),
 	}, nil
+}
+
+func (t *MCPCallToolTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	serverName := getString(input, "server_name")
+	toolName := getString(input, "tool_name")
+	return mcpCallToolPermission(serverName, toolName, ctx)
+}
+
+func mcpCallToolPermission(serverName, toolName string, ctx types.ToolContext) types.PermissionDecision {
+	rule := mcpCallToolRule(serverName, toolName)
+	if ctx.PermChecker != nil {
+		return ctx.PermChecker.Check("mcp_call_tool", rule, ctx)
+	}
+	if ctx.Permissions != nil {
+		switch ctx.Permissions.Mode {
+		case types.ModeBypass:
+			return types.PermissionDecision{Behavior: "allow", Reason: "bypass_permissions mode", Rule: rule}
+		case types.ModeDontAsk:
+			return types.PermissionDecision{Behavior: "deny", Reason: "MCP tool requires confirmation", Rule: rule}
+		case types.ModePlan:
+			return types.PermissionDecision{Behavior: "deny", Reason: "write operations not allowed in plan mode", Rule: rule}
+		}
+	}
+	return types.PermissionDecision{Behavior: "ask", Reason: "MCP tool requires confirmation", Rule: rule}
+}
+
+func mcpCallToolRule(serverName, toolName string) string {
+	serverName = strings.TrimSpace(serverName)
+	toolName = strings.TrimSpace(toolName)
+	if serverName == "" && toolName == "" {
+		return "mcp_call_tool"
+	}
+	serverName = redactCommandOutput(serverName)
+	toolName = redactCommandOutput(toolName)
+	if toolName == "" {
+		return serverName
+	}
+	if serverName == "" {
+		return toolName
+	}
+	return serverName + "/" + toolName
 }
 
 // MCPListResourcesTool 列出 MCP 资源
@@ -140,7 +187,39 @@ func (t *MCPReadResourceTool) Execute(ctx context.Context, input map[string]any,
 		return types.ToolResult{Error: "server_name and resource_uri are required", IsError: true}, nil
 	}
 
+	safeServerName := redactCommandOutput(serverName)
 	return types.ToolResult{
-		Content: fmt.Sprintf("MCP 资源: %s/%s", serverName, resourceURI),
+		Content: fmt.Sprintf("MCP 资源: %s/%s", safeServerName, redactedRuntimeValueSummary(resourceURI)),
 	}, nil
+}
+
+func (t *MCPReadResourceTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	serverName := getString(input, "server_name")
+	return mcpReadResourcePermission(serverName, ctx)
+}
+
+func mcpReadResourcePermission(serverName string, ctx types.ToolContext) types.PermissionDecision {
+	rule := mcpReadResourceRule(serverName)
+	if ctx.PermChecker != nil {
+		return ctx.PermChecker.Check("mcp_read_resource", rule, ctx)
+	}
+	if ctx.Permissions != nil {
+		switch ctx.Permissions.Mode {
+		case types.ModeBypass:
+			return types.PermissionDecision{Behavior: "allow", Reason: "bypass_permissions mode", Rule: rule}
+		case types.ModeDontAsk:
+			return types.PermissionDecision{Behavior: "deny", Reason: "MCP resource read requires confirmation", Rule: rule}
+		case types.ModePlan:
+			return types.PermissionDecision{Behavior: "deny", Reason: "MCP resource read not allowed in plan mode", Rule: rule}
+		}
+	}
+	return types.PermissionDecision{Behavior: "ask", Reason: "MCP resource read requires confirmation", Rule: rule}
+}
+
+func mcpReadResourceRule(serverName string) string {
+	serverName = strings.TrimSpace(serverName)
+	if serverName == "" {
+		return "mcp_read_resource"
+	}
+	return redactCommandOutput(serverName)
 }

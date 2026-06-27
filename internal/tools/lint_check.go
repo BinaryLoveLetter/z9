@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -17,7 +18,7 @@ type LintCheckTool struct {
 
 func NewLintCheckTool(workingDir string) *LintCheckTool {
 	return &LintCheckTool{
-		BaseTool: NewBaseTool("lint_check", GetToolDescription("lint_check"), true, true, []schema.Field{
+		BaseTool: NewBaseTool("lint_check", GetToolDescription("lint_check"), false, false, []schema.Field{
 			{Name: "file_path", Type: schema.TypeString, Description: "File to lint (optional, lints all if empty)"},
 			{Name: "language", Type: schema.TypeString, Description: "Language: go, typescript, python, etc."},
 		}),
@@ -34,37 +35,61 @@ func (t *LintCheckTool) Execute(ctx context.Context, input map[string]any, toolC
 		language = detectLanguage(filePath)
 	}
 
-	// Run linter based on language
-	var cmd *exec.Cmd
-	switch language {
-	case "go":
-		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "go", "vet", filePath) // #nosec G204 -- linter executable is fixed by whitelisted language.
-		} else {
-			cmd = exec.CommandContext(ctx, "go", "vet", "./...") // #nosec G204 -- linter executable is fixed by whitelisted language.
-		}
-	case "typescript", "javascript":
-		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "npm", "run", "lint", "--", filePath) // #nosec G204 -- linter executable is fixed by whitelisted language.
-		} else {
-			cmd = exec.CommandContext(ctx, "npm", "run", "lint") // #nosec G204 -- linter executable is fixed by whitelisted language.
-		}
-	case "python":
-		cmd = exec.CommandContext(ctx, "pylint", filePath) // #nosec G204 -- linter executable is fixed by whitelisted language.
-	default:
-		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
+	cmd, err := newLintCheckCommand(ctx, t.workingDir, language, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-
-	cmd.Dir = t.workingDir
 	out, err := cmd.CombinedOutput()
+	content := redactCommandOutput(string(out))
 	if err != nil {
 		return types.ToolResult{
-			Content: string(out),
+			Content: content,
 			IsError: true,
 		}, nil
 	}
 
 	return types.ToolResult{
-		Content: string(out),
+		Content: content,
 	}, nil
+}
+
+func newLintCheckCommand(ctx context.Context, workingDir, language, filePath string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+	targetPath := filePath
+	if filePath != "" {
+		targetPath, err = resolveSafePath(workingDir, filePath)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var cmd *exec.Cmd
+	switch language {
+	case "go":
+		if targetPath != "" {
+			cmd = exec.CommandContext(ctx, "go", "vet", targetPath) // #nosec G204 -- linter executable is fixed by whitelisted language.
+		} else {
+			cmd = exec.CommandContext(ctx, "go", "vet", "./...") // #nosec G204 -- linter executable is fixed by whitelisted language.
+		}
+	case "typescript", "javascript":
+		if targetPath != "" {
+			cmd = exec.CommandContext(ctx, "npm", "run", "lint", "--", targetPath) // #nosec G204 -- linter executable is fixed by whitelisted language.
+		} else {
+			cmd = exec.CommandContext(ctx, "npm", "run", "lint") // #nosec G204 -- linter executable is fixed by whitelisted language.
+		}
+	case "python":
+		if targetPath == "" {
+			targetPath = "."
+		}
+		cmd = exec.CommandContext(ctx, "pylint", targetPath) // #nosec G204 -- linter executable is fixed by whitelisted language.
+	default:
+		return nil, fmt.Errorf("unsupported language: %s", language)
+	}
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
 }

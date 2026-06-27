@@ -50,6 +50,48 @@ function Test-GitIgnored {
     }
 }
 
+function Test-DirectoryWritable {
+    param([string]$Path)
+
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return $false
+    }
+
+    try {
+        if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+            New-Item -ItemType Directory -Path $Path -Force | Out-Null
+        }
+        $probePath = Join-Path $Path ("alaric-write-probe-{0}.tmp" -f ([guid]::NewGuid().ToString("N")))
+        Set-Content -LiteralPath $probePath -Value "probe" -Encoding ASCII
+        Remove-Item -LiteralPath $probePath -Force
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Resolve-GoBuildTempDir {
+    if (Test-DirectoryWritable $env:GOTMPDIR) {
+        return $env:GOTMPDIR
+    }
+
+    foreach ($candidate in @($env:TMP, $env:TEMP, [System.IO.Path]::GetTempPath())) {
+        if (Test-DirectoryWritable $candidate) {
+            return ""
+        }
+    }
+
+    $fallbackRelative = ".alaric/tmp/go-build"
+    $fallback = Join-Path $repoRoot $fallbackRelative
+    if (-not (Test-GitIgnored $fallbackRelative)) {
+        throw "fallback Go temp directory must be ignored by git: $fallbackRelative"
+    }
+    if (-not (Test-DirectoryWritable $fallback)) {
+        throw "no writable Go build temp directory found"
+    }
+    return $fallback
+}
+
 if ($Addr -notmatch "^(.+):(\d+)$") {
     throw "Addr must be in host:port format, got: $Addr"
 }
@@ -76,9 +118,16 @@ if ($Build -or -not (Test-Path $binary)) {
     }
     Write-Step "building alaric.exe"
     Push-Location $repoRoot
+    $previousGoTmpDir = $env:GOTMPDIR
     try {
+        $goTmpDir = Resolve-GoBuildTempDir
+        if (-not [string]::IsNullOrWhiteSpace($goTmpDir)) {
+            $env:GOTMPDIR = $goTmpDir
+            Write-Step "go temp: $goTmpDir"
+        }
         go build -o alaric.exe ./cmd/alaric
     } finally {
+        $env:GOTMPDIR = $previousGoTmpDir
         Pop-Location
     }
     $builtBinaryThisRun = $true

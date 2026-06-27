@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -59,10 +60,39 @@ func (t *BrowserTool) Close() {
 	t.started = false
 }
 
-func (t *BrowserTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
-	action := strings.ToLower(getString(input, "action"))
+func (t *BrowserTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	action := strings.ToLower(strings.TrimSpace(getString(input, "action")))
 	if action == "" {
 		action = "screenshot"
+	}
+
+	if action == "navigate" {
+		rawURL := strings.TrimSpace(getString(input, "url"))
+		switch strings.ToLower(rawURL) {
+		case "":
+			return types.PermissionDecision{Behavior: "deny", Reason: "url required", Rule: "browser:navigate"}
+		case "back", "forward":
+			return browserActionPermission("navigate:"+strings.ToLower(rawURL), ctx)
+		default:
+			navigateURL, err := parseBrowserNavigateURL(rawURL)
+			if err != nil {
+				return types.PermissionDecision{Behavior: "deny", Reason: err.Error(), Rule: "browser:navigate"}
+			}
+			return networkToolPermission("browser", networkPermissionURLTarget(navigateURL), ctx)
+		}
+	}
+
+	return browserActionPermission(action, ctx)
+}
+
+func (t *BrowserTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
+	action := strings.ToLower(strings.TrimSpace(getString(input, "action")))
+	if action == "" {
+		action = "screenshot"
+	}
+
+	if result, blocked := validateBrowserActionBeforeStart(action, input); blocked {
+		return result, nil
 	}
 
 	t.mu.Lock()
@@ -108,6 +138,28 @@ func (t *BrowserTool) Execute(ctx context.Context, input map[string]any, tc type
 	}
 }
 
+func validateBrowserActionBeforeStart(action string, input map[string]any) (types.ToolResult, bool) {
+	switch action {
+	case "navigate":
+		rawURL := strings.TrimSpace(getString(input, "url"))
+		switch strings.ToLower(rawURL) {
+		case "":
+			return types.ToolResult{Error: "url required", IsError: true}, true
+		case "back", "forward":
+			return types.ToolResult{}, false
+		default:
+			if _, err := parseBrowserNavigateURL(rawURL); err != nil {
+				return types.ToolResult{Error: err.Error(), IsError: true}, true
+			}
+			return types.ToolResult{}, false
+		}
+	case "screenshot", "screenshot_analyze", "click", "type", "input", "scroll", "read_page", "find", "key", "hover", "back", "forward":
+		return types.ToolResult{}, false
+	default:
+		return types.ToolResult{Error: "unknown action: " + redactedRuntimeValueSummary(action), IsError: true}, true
+	}
+}
+
 func (t *BrowserTool) startChrome() error {
 	opts := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.Flag("headless", true),
@@ -141,15 +193,17 @@ func (t *BrowserTool) doNavigate(ctx context.Context, input map[string]any) (typ
 	case "forward":
 		act = chromedp.NavigateForward()
 	default:
-		if !strings.HasPrefix(url, "http") {
-			url = "https://" + url
+		navigateURL, err := parseBrowserNavigateURL(url)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true}, nil
 		}
+		url = navigateURL.String()
 		act = chromedp.Navigate(url)
 	}
 	if err := chromedp.Run(ctx, act); err != nil {
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	return types.ToolResult{Content: "Navigated to " + url}, nil
+	return types.ToolResult{Content: browserNavigateContent(url)}, nil
 }
 
 func (t *BrowserTool) doScreenshot(ctx context.Context) (types.ToolResult, error) {
@@ -235,7 +289,7 @@ func (t *BrowserTool) doType(ctx context.Context, input map[string]any) (types.T
 	if err := chromedp.Run(ctx, actions...); err != nil {
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	return types.ToolResult{Content: "Typed: " + text}, nil
+	return types.ToolResult{Content: browserTypeContent(text)}, nil
 }
 
 func (t *BrowserTool) doScroll(ctx context.Context, input map[string]any) (types.ToolResult, error) {
@@ -306,10 +360,7 @@ func (t *BrowserTool) doFind(ctx context.Context, input map[string]any) (types.T
 	if err := chromedp.Run(ctx, chromedp.Evaluate(js, &result)); err != nil {
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	if result == "" || result == "[]" {
-		return types.ToolResult{Content: fmt.Sprintf("No elements found for %q", query)}, nil
-	}
-	return types.ToolResult{Content: fmt.Sprintf("Found elements for %q:\n%s", query, result)}, nil
+	return types.ToolResult{Content: browserFindContent(query, result)}, nil
 }
 
 func (t *BrowserTool) doKey(ctx context.Context, input map[string]any) (types.ToolResult, error) {
@@ -330,7 +381,61 @@ func (t *BrowserTool) doKey(ctx context.Context, input map[string]any) (types.To
 	if err := chromedp.Run(ctx, chromedp.Evaluate(js, nil)); err != nil {
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	return types.ToolResult{Content: "Pressed: " + keys}, nil
+	return types.ToolResult{Content: browserKeyContent(keys)}, nil
+}
+
+func browserNavigateContent(rawURL string) string {
+	return "Navigated to " + safeBrowserRuntimeURL(rawURL)
+}
+
+func browserTypeContent(text string) string {
+	return "Typed text " + redactedRuntimeValueSummary(text)
+}
+
+func browserFindContent(query, result string) string {
+	summary := redactedRuntimeValueSummary(query)
+	if result == "" || result == "[]" {
+		return fmt.Sprintf("No elements found for query %s", summary)
+	}
+	return fmt.Sprintf("Found elements for query %s:\n%s", summary, result)
+}
+
+func browserKeyContent(keys string) string {
+	return "Pressed key sequence " + redactedRuntimeValueSummary(keys)
+}
+
+func parseBrowserNavigateURL(rawURL string) (*url.URL, error) {
+	value := strings.TrimSpace(rawURL)
+	if value == "" {
+		return nil, fmt.Errorf("url required")
+	}
+	lower := strings.ToLower(value)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		value = "https://" + value
+	}
+	return parseWebFetchURL(value)
+}
+
+func browserActionPermission(action string, ctx types.ToolContext) types.PermissionDecision {
+	action = strings.TrimSpace(action)
+	rule := "browser"
+	if action != "" {
+		rule = "browser:" + action
+	}
+	if ctx.PermChecker != nil {
+		return ctx.PermChecker.Check("browser", rule, ctx)
+	}
+	if ctx.Permissions != nil {
+		switch ctx.Permissions.Mode {
+		case types.ModeBypass:
+			return types.PermissionDecision{Behavior: "allow", Reason: "bypass_permissions mode", Rule: rule}
+		case types.ModeDontAsk:
+			return types.PermissionDecision{Behavior: "deny", Reason: "browser action requires confirmation", Rule: rule}
+		case types.ModePlan:
+			return types.PermissionDecision{Behavior: "deny", Reason: "browser action not allowed in plan mode", Rule: rule}
+		}
+	}
+	return types.PermissionDecision{Behavior: "ask", Reason: "browser action requires confirmation", Rule: rule}
 }
 
 func (t *BrowserTool) doHover(ctx context.Context, input map[string]any) (types.ToolResult, error) {

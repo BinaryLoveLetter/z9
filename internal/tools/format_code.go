@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -33,33 +34,59 @@ func (t *FormatCodeTool) Execute(ctx context.Context, input map[string]any, tool
 		return types.ToolResult{Error: "file_path is required", IsError: true}, nil
 	}
 
+	if result, denied := denySensitiveFileMutationTargets(filePath); denied {
+		return result, nil
+	}
+
+	fullPath, err := resolveSafePath(t.workingDir, filePath)
+	if err != nil {
+		return types.ToolResult{Error: redactCommandOutput(err.Error()), IsError: true}, nil
+	}
+
 	// Detect language if not specified
 	if language == "" {
 		language = detectLanguage(filePath)
 	}
 
-	// Format based on language
-	var cmd *exec.Cmd
-	switch language {
-	case "go":
-		cmd = exec.CommandContext(ctx, "gofmt", "-w", filePath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
-	case "typescript", "javascript":
-		cmd = exec.CommandContext(ctx, "prettier", "--write", filePath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
-	case "python":
-		cmd = exec.CommandContext(ctx, "black", filePath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
-	default:
-		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
+	cmd, err := newFormatCodeCommand(ctx, t.workingDir, language, fullPath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-
-	cmd.Dir = t.workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return types.ToolResult{Error: fmt.Sprintf("format failed: %v\n%s", err, out), IsError: true}, nil
+		return types.ToolResult{Error: fmt.Sprintf("format failed: %v\n%s", err, redactCommandOutput(string(out))), IsError: true}, nil
 	}
 
 	return types.ToolResult{
-		Content: fmt.Sprintf("Formatted %s (%s)", filePath, language),
+		Content: redactedToolMessage("Formatted %s (%s)", filePath, language),
 	}, nil
+}
+
+func (t *FormatCodeTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return checkFileMutationPermissions("format_code", []string{getString(input, "file_path")}, ctx)
+}
+
+func newFormatCodeCommand(ctx context.Context, workingDir, language, fullPath string) (*exec.Cmd, error) {
+	dir, err := resolveCommandWorkingDir(workingDir)
+	if err != nil {
+		return nil, err
+	}
+
+	var cmd *exec.Cmd
+	switch language {
+	case "go":
+		cmd = exec.CommandContext(ctx, "gofmt", "-w", fullPath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
+	case "typescript", "javascript":
+		cmd = exec.CommandContext(ctx, "prettier", "--write", fullPath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
+	case "python":
+		cmd = exec.CommandContext(ctx, "black", fullPath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
+	default:
+		return nil, fmt.Errorf("unsupported language: %s", language)
+	}
+	cmd.Dir = dir
+	cmd.Env = nonInteractiveCommandEnv(os.Environ())
+	cmd.WaitDelay = bashCommandWaitDelay
+	return cmd, nil
 }
 
 func detectLanguage(filePath string) string {

@@ -176,6 +176,7 @@ func lowValueSessionEventTypes() []string {
 		string(types.SessionEventAgentToolResult),
 		string(types.SessionEventUsage),
 		string(types.SessionEventContextTransform),
+		// 不清理 agent.tool_batch：它是长期任务回放和失败归因的压缩索引。
 	}
 }
 

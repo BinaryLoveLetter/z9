@@ -23,11 +23,8 @@ func (s *webServer) handleEnvInferred(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *webServer) environmentProfileWorkingDir() string {
-	if s != nil && s.cfg != nil && strings.TrimSpace(s.cfg.WorkingDir) != "" {
-		return s.cfg.WorkingDir
-	}
-	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
-		return s.app.Config.WorkingDir
+	if cfg := s.effectiveConfig(); cfg != nil && strings.TrimSpace(cfg.WorkingDir) != "" {
+		return cfg.WorkingDir
 	}
 	return "."
 }

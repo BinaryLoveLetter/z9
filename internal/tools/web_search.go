@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -30,8 +29,12 @@ func (t *WebSearchTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// Note: This is a placeholder implementation
 	// In a real implementation, this would call a search API (Google, Bing, etc.)
-	// For now, return a message indicating the limitation
+	// For now, return a message indicating the limitation without echoing the query.
 	return types.ToolResult{
-		Content: fmt.Sprintf("Web search is not yet implemented. Query: %s\n\nPlease use web_fetch to access specific URLs directly.", query),
+		Content: "Web search is not yet implemented.\n\nPlease use web_fetch to access specific URLs directly.",
 	}, nil
+}
+
+func (t *WebSearchTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return networkToolPermission("web_search", "", ctx)
 }

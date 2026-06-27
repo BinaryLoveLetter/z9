@@ -30,6 +30,34 @@ Doctor 会把问题分成三类：
 
 如果 Doctor 对 `artifacts.local_cleanup` 给出 `review`，先运行 `scripts\clean-local-artifacts.ps1` 查看候选，再确认是否使用 `-Apply` 清理。Doctor 本身只预览，不会删除文件。
 
+配置健康检查：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-local-config.ps1
+```
+
+适合场景：
+
+- 改了 `.z9.example.toml`、`.gitignore` 或本地配置说明后，确认示例配置仍要求凭据走环境变量。
+- 想确认 `.env`、`.z9.toml`、`.z9.local.toml` 和 `.alaric.toml` 仍被 Git 忽略且没有被跟踪。
+- 想确认当前会话能看到至少一个 provider 环境变量名称，但不打印真实密钥值。
+
+脚本会写入可选的 `.alaric/config/latest.json`，Doctor 会自动刷新这份报告。脚本不会读取 `.env`、`.z9.toml` 或 `.alaric.toml` 内容，只检查存在性、Git ignore 状态和环境变量是否已设置。
+
+升级健康检查：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-local-upgrade.ps1
+```
+
+适合场景：
+
+- 改了 `go.mod`、`go.sum`、`frontend/package.json` 或 `frontend/package-lock.json` 后，确认本机工具链和 lockfile 状态没有漂移。
+- 升级 Go、Node、npm 或前端依赖前后，确认版本仍满足仓库声明的边界。
+- 想生成 ignored 的 `.alaric/upgrade/latest.json` 给 Doctor 和 wake summary 使用。
+
+脚本只读 manifest 和本机版本，不执行 `go get`、`go mod tidy`、`npm install` 或任何依赖升级操作。
+
 最轻自检：
 
 ```powershell
@@ -100,7 +128,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.p
 .\scripts\perf-baseline.ps1
 ```
 
-后端 benchmark 会继续打印原始 `go test -bench` 输出，同时写入本地忽略文件 `.alaric/perf/latest.json`，用于后续脚本自动对比退化。`.alaric/` 属于本地运行数据，不提交。
+后端 benchmark 会继续打印原始 `go test -bench` 输出，同时写入本地忽略文件 `.alaric/perf/latest.json`。脚本默认会在覆盖前读取上一份 `.alaric/perf/latest.json`，按同名 benchmark 对比 `ns/op`；超过 `-RegressionThresholdPercent`（默认 30%）会在 JSON 的 `comparison.status` 标记为 `review`，但不直接让脚本失败。`.alaric/` 属于本地运行数据，不提交。
 
 前端交互性能复测：
 
@@ -129,7 +157,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps
 Remove-Item Env:\CGO_ENABLED -ErrorAction SilentlyContinue
 ```
 
-如果本机缺少 cgo 或 gcc，脚本会输出 `race-env:skipped ...` 并以 0 退出，避免把本地工具链缺口误判为代码失败。
+如果本机缺少 cgo 或 gcc，脚本会输出 `race-env:skipped ...` 并以 0 退出，避免把本地工具链缺口误判为代码失败。脚本同时会输出 `race-env:hint ...`，给出当前 PowerShell 会话可直接尝试的 `CGO_ENABLED`、`PATH` 或 MSYS2 `gcc` 配置方向；常见 Windows 路径是 `C:\msys64\mingw64\bin`、`C:\msys64\ucrt64\bin`、`D:\msys64\mingw64\bin` 或 `D:\msys64\ucrt64\bin`。如果这些路径已有 `gcc.exe` 但没有进入全局 `PATH`，脚本会在本次检查进程里临时补 PATH，不需要重新安装。
+
+缺少 gcc 且需要安装时，脚本会额外输出 `race-env:disk ...` 并在 JSON 中写入 `disk_space` 与 `install_footprint`。MSYS2 mingw-w64 gcc 经验占用约 `1.5-3GB`，再加 package cache 和临时文件，建议安装盘和 `TEMP` 所在盘都至少保留 `6GB` 空间；低于这个余量时先清理磁盘或调整 `TEMP`，不要直接自动安装。
+
+需要写入本地结构化环境状态时：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1 -Json -OutputPath .alaric/race/latest.json
+```
+
+`.alaric/race/latest.json` 是 Git ignored 本地产物，只记录 `status`、`reason`、Go 环境摘要、默认 race 包集合、盘符级剩余空间、安装占用估算、建议修复方向和敏感策略，不保存完整测试输出、完整用户路径或真实密钥值。`scripts/personal-doctor.ps1` 会刷新并读取这份报告；环境 ready 时 `race.env` 为 pass，缺少 cgo 或 gcc 时为 review，用于提示本机环境缺口。
 
 长会话观察：
 

@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
@@ -76,6 +79,36 @@ func TestInferValidationStrategyDocsOnlyStaysLightweight(t *testing.T) {
 		default:
 			t.Fatalf("docs-only strategy should not include heavy check: %#v", strategy)
 		}
+	}
+}
+
+func TestValidationStrategyForIntentUsesConfiguredWorkingDir(t *testing.T) {
+	workingDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(workingDir, "internal", "app"), 0o755); err != nil {
+		t.Fatalf("mkdir app package: %v", err)
+	}
+	sourcePath := filepath.Join(workingDir, "internal", "app", "handler.go")
+	if err := os.WriteFile(sourcePath, []byte("package app\n\nfunc handler() string { return \"old\" }\n"), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	runWebGitTestCommand(t, workingDir, "init")
+	runWebGitTestCommand(t, workingDir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, workingDir, "config", "user.name", "Test User")
+	runWebGitTestCommand(t, workingDir, "add", "internal/app/handler.go")
+	runWebGitTestCommand(t, workingDir, "commit", "-m", "base")
+	if err := os.WriteFile(sourcePath, []byte("package app\n\nfunc handler() string { return \"new\" }\n"), 0o644); err != nil {
+		t.Fatalf("modify source: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: workingDir}}}
+
+	strategy := srv.validationStrategyForIntent(taskIntent{Kind: taskIntentCode})
+
+	checks := map[string]validationRecommendation{}
+	for _, check := range strategy.Checks {
+		checks[check.ID] = check
+	}
+	if got := checks["go-test-short"].Command; got != "go test -count=1 ./internal/app" {
+		t.Fatalf("go validation command = %q, want diff-scoped app package", got)
 	}
 }
 

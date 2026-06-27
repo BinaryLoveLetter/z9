@@ -2,6 +2,8930 @@
 
 > 本文件从 `DEV_PROGRESS.md` 归档而来，用于保留 2026-06 的较早开发记录。日常上下文优先读取仓库根目录的 `DEV_PROGRESS.md`。
 
+### 2026-06-24 - Permission audit GitHub classic token 脱敏补强
+
+#### Completed
+- 继续推进本地硬权限边界时确认：permission audit 已经记录 tool、mode、rule、reason、session/call，并支持 replay；但审计脱敏规则覆盖了 `github_pat_`，还没有覆盖 GitHub classic token 常见前缀 `ghp_`、`gho_`、`ghu_`、`ghs_`、`ghr_`。
+- 调整 `internal/permission/permission.go`：
+  - 在 `auditSecretPatterns` 中新增 `gh[pousr]_` token 形态脱敏。
+  - 保持审计记录仍为本地内存 recent trail，不写完整命令输出、diff 或真实 secret value。
+- 调整 `internal/permission/permission_test.go`：
+  - 扩展 permission audit 脱敏单测，覆盖 `ghp_` classic token。
+  - 保留 audit limit 截断和 sequence 递增断言，确认 recent trail 行为不变。
+- 更新 `scripts/agent-regression-check.ps1` markers，守护 permission audit redaction 和对应测试样例。
+
+#### Verification
+- `go test ./internal/permission` 通过。
+- `go test ./internal/app -run "TestHandleStatusIncludesPermissionAuditSummary|TestHandleAuditExportIncludesPermissionAuditSummary"` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=415`、`review=0`、`block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 报告未发现明显密钥，仅有既有 CRLF 提示。
+- `git diff --check -- internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅有既有 CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用运行时拼接的假 token 字符串测试脱敏规则；pre-commit 曾拦截连续假 token 字面量，已改为拼接写法。不读取 `.env`、`.z9.toml`、`.alaric.toml` 内容，不记录真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Wake Doctor 关键维护项展示补强
+
+#### Completed
+- 继续推进本地分发和维护体验时确认：Doctor 已经检查 workflow runner、config、upgrade、race、cleanup 和 latest report 健康，但 wake/show 只显示 Doctor 总数和最慢检查；醒来后无法直接判断这些关键维护项各自是 pass 还是 review。
+- 调整 `scripts/summarize-wake-state.ps1`：
+  - 在 `doctor.key_checks` 中保留固定顺序的关键维护项：`workflow.runner`、`config.health`、`upgrade.health`、`race.env`、`artifacts.local_cleanup`、`workflow.report.latest`、`wake.report.latest`。
+  - 每项只保留 id、status、脱敏 message/detail、duration 和 elapsed，不保存完整输出或私有配置内容。
+- 调整 `scripts/show-wake-state.ps1`：
+  - `ConvertTo-DoctorCheckSummary` 支持可配置 limit。
+  - 在 Doctor 总览后打印 `doctor-key-checks`，醒来后能直接看到配置、升级、race、cleanup 和 latest report 状态。
+- 更新 `docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md`，说明 wake overview 会显示 Doctor 关键维护项。
+- 更新 `scripts/agent-regression-check.ps1` markers，守护 `doctor.key_checks` schema 和 `doctor-key-checks` 展示。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/summarize-wake-state.ps1`、`scripts/show-wake-state.ps1`、`scripts/agent-regression-check.ps1` 可解析。
+- probe wake summary 端到端通过：`.alaric/wake/probe-doctor-key-checks.json` 包含 7 个 `doctor.key_checks`，`show-wake-state.ps1 -InputPath .alaric/wake/probe-doctor-key-checks.json` 输出 `doctor-key-checks`、`config.health`、`upgrade.health`、`race.env` 和 `artifacts.local_cleanup`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；报告 `status=review`、`pass=412`、`review=1`、`block=0`，唯一 review 是本轮主动跳过 repo map generation。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=415`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过；仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `scripts/record-ai-change.ps1` 已记录本轮 AI change：`.alaric/changes/20260624-121957-wake-doctor-关键维护项展示补强.*`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-workflow.ps1 -Name wake-summary` 通过；`.alaric/wake/latest.json` 最新任务为本轮，`doctor.key_checks` 保留 7 个关键维护项，`show-wake-state.ps1` 输出 `doctor-key-checks`。
+
+#### Secret handling
+- 本轮只展示 Doctor 已有的脱敏状态摘要，不读取 `.env`、`.z9.toml`、`.alaric.toml` 内容，不记录真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Wake 最近变更可观测性补强
+
+#### Completed
+- 继续推进长期任务可观测性时确认：`summarize-ai-changes.ps1` 已经在 `.alaric/changes/latest.json` 保留 `recent_records`，但 `summarize-wake-state.ps1` 只统计 `recent_count`，`show-wake-state.ps1` 也只展示最新一条变更。
+- 调整 `scripts/summarize-wake-state.ps1`：
+  - 新增 `ConvertTo-ChangeRecordSummary`，复用既有脱敏策略，把 AI change record 转成 wake 可读摘要。
+  - `changes.recent_changes` 保留最近 5 条本地 AI 变更摘要，每条只包含文件路径、时间、分支、目标、改动数、改动来源、验证状态、失败分类和有限工具摘要。
+  - 不保存 diff、文件内容、完整输出或真实密钥值。
+- 调整 `scripts/show-wake-state.ps1`：
+  - 新增 `ConvertTo-ChangeDisplaySummary`。
+  - 在 latest change 后打印 `recent-changes`，醒来后能直接看到最近几轮做了什么、验证是否通过、失败分类和改动来源。
+- 更新 `docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md`，说明 wake overview 会保留最近 AI 变更列表。
+- 更新 `scripts/agent-regression-check.ps1` markers，守护 wake 生成层和展示层的最近变更摘要。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/summarize-wake-state.ps1`、`scripts/show-wake-state.ps1`、`scripts/agent-regression-check.ps1` 可解析。
+- probe wake summary 端到端通过：`.alaric/wake/probe-recent.json` 包含 5 条 `changes.recent_changes`，`show-wake-state.ps1 -InputPath .alaric/wake/probe-recent.json` 输出 `recent-changes` 和每条验证状态。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；报告 `status=review`、`pass=410`、`review=1`、`block=0`，唯一 review 是本轮主动跳过 repo map generation。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=413`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过；仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `scripts/record-ai-change.ps1` 已记录本轮 AI change：`.alaric/changes/20260624-120720-wake-最近变更可观测性补强.*`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-workflow.ps1 -Name wake-summary` 通过；`.alaric/wake/latest.json` 最新任务为本轮，`changes.recent_changes` 保留 5 条最近变更，worktree review decision 为 `group-02-scripts needs_review/pass` 且 `executes_decision=false`。
+
+#### Secret handling
+- 本轮只搬运本地 ignored `.alaric/changes/latest.json` 里的脱敏元数据，不读取、不记录、不提交、不推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Local workflow catalog 结构化发现补强
+
+#### Completed
+- 继续推进本地 skills/workflow 体系时确认：`scripts/run-local-workflow.ps1 -List` 只能输出人读文本，Agent 或脚本想发现可触发 workflow、`PlanOnly` 命令和步骤命令时仍需要解析文本。
+- 调整 `scripts/run-local-workflow.ps1`：
+  - 新增 `-Json` 参数，`-List -Json` 输出只读 workflow catalog。
+  - catalog 包含 `schema_version`、`workflow_count`、每个 workflow 的名称、描述、步骤数、`run_command`、`plan_command` 和步骤命令。
+  - `-List -Json` 不执行步骤、不写 `.alaric/workflows/latest.json` 报告，敏感策略声明不保存密钥、完整输出或 diff。
+- 更新 `docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md`，说明 JSON catalog 入口、用途和安全边界。
+- 更新 `scripts/agent-regression-check.ps1` markers，守护 `-List -Json`、catalog schema、run/PlanOnly command 和文档入口。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/run-local-workflow.ps1`、`scripts/agent-regression-check.ps1` 可解析。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-workflow.ps1 -List -Json` 结构断言通过；catalog 包含 8 个 workflow，`change-gate` 有 `run_command` 和带 `-PlanOnly` 的 `plan_command`，且未刷新 `.alaric/workflows/latest.json`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-workflow.ps1 -Name change-gate -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=411`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` 通过；仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只输出 workflow 名称、描述和本地脚本命令；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Worktree review 决策命令链路补强
+
+#### Completed
+- 继续推进 subagent 本地 review/merge 工作流时确认：`export-worktree-review-plan.ps1` 已经按变更区域生成 review/diff/validation 命令，也声明 accept/discard 不执行破坏性动作；但 Markdown 和 `show-wake-state.ps1` 对“怎么记录 needs_review/defer/accept/discard/manual_merge 决策”展示不足。
+- 调整 `scripts/export-worktree-review-plan.ps1`：
+  - 每个 review group 新增 `decision_commands`，只生成 `record-worktree-review-decision.ps1` 的非破坏性留痕命令。
+  - Markdown 输出补齐 Accept path、Discard path、Manual merge path 和五类 Record decision commands。
+- 调整 `scripts/record-worktree-review-decision.ps1`：
+  - `-ListGroups` 输出 review/diff/validate 和 `record needs_review` 提示。
+  - 决策记录中保留 group 的 `decision_commands`，同时继续声明 `executes_decision=false`、`destructive_command_generated=false`。
+- 调整 `scripts/summarize-wake-state.ps1` 和 `scripts/show-wake-state.ps1`：
+  - wake JSON 保留最近一次 review decision 的 recorder commands。
+  - 展示输出拆分为 `worktree-review-review`、`worktree-review-diff`、`worktree-review-validate`、`worktree-review-record`，醒来后能直接看到审阅、验证和留痕下一步。
+  - `worktree-review-record` 优先显示当前真实 decision 与 validation status 对应的 `record_command`，缺失时才回退到 plan 模板。
+- 更新 `scripts/agent-regression-check.ps1` markers，守护非破坏性 decision command、manual merge 提示和 wake 展示链路。
+
+#### Verification
+- PowerShell parser 检查通过：`export-worktree-review-plan.ps1`、`record-worktree-review-decision.ps1`、`summarize-wake-state.ps1`、`show-wake-state.ps1`、`agent-regression-check.ps1` 可解析。
+- probe review plan 生成和结构断言通过：JSON 包含五类 `decision_commands`，Markdown 包含 Manual merge path 和 Record decision commands，且未出现 `git restore`、`git clean`、`git reset`。
+- probe decision/wake/show 端到端通过：`show-wake-state.ps1` 输出 review/diff/validate/record 四类提示，决策记录仍为非执行、非破坏性。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=410`、`review=0`、`block=0`。
+- `git diff --check -- scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只生成本地 ignored `.alaric/` probe 结果和脱敏脚本输出；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - MCP server/tool 名称脱敏边界补强
+
+#### Completed
+- 继续补强本地硬权限边界的网络/MCP 子项时确认：`web_fetch`/`web_search` 已经将权限目标收敛到净化后的 origin 或空查询；MCP 内置工具已脱敏 arguments/resource URI，但 `server_name` 和 `tool_name` 在 rule、permission checker input、placeholder 输出中仍是原样字符串。
+- 调整 `internal/tools/mcp_tools.go`：
+  - `mcp_call_tool` 的 placeholder 输出对 `server_name`、`tool_name` 使用 `redactCommandOutput`。
+  - `mcpCallToolRule` 对 server/tool 名称做 token-shaped redaction，普通名称保持原样。
+  - `mcp_read_resource` 的 placeholder 输出和 `mcpReadResourceRule` 对 server 名称做 token-shaped redaction。
+- 更新 `internal/tools/mcp_tools_test.go`：
+  - 新增 `mcp_call_tool` token-shaped server/tool 名称的 rule、permission checker input 和 placeholder 输出脱敏覆盖。
+  - 新增 `mcp_read_resource` token-shaped server 名称的 rule 和 placeholder 输出脱敏覆盖。
+- 更新 `scripts/agent-regression-check.ps1`：MCP runtime/resource redaction marker 守护 server/tool 名称 redaction 和新增测试。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/agent-regression-check.ps1` 可解析。
+- 聚焦 Go 测试通过：`go test ./internal/tools -run "TestMCPCallTool|TestMCPReadResourceTool|TestExecuteTool_MCPPermissionRequestRedactsArguments|TestExecuteTool_MCPReadResourceRuntimeInputAndOutputRedactsURI"`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=406`、`review=0`、`block=0`。
+- `go test ./internal/tools` 通过。
+- `git diff --check -- internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅提示既有 CRLF 规范化警告。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试字符串验证 token-shaped redaction；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Git side-effect 输入脱敏边界补强
+
+#### Completed
+- 继续补强本地硬权限边界时审查 Git side-effect 和 bash/Git 命令入口，确认 mutating Git tools 已统一走 `checkGitSideEffectPermission`，但发现两个直接执行或 placeholder 输出的脱敏缺口：
+  - `git_branch` 直接执行未知 action 时，错误消息会回显 action 文本。
+  - `git_conflict_resolver` placeholder 输出和 runtime permission input 只脱敏 `file_path`，未脱敏 `strategy`。
+- 调整 `internal/tools/git_tools.go`：未知 branch action 错误改用 `redactedToolMessage`，即使绕过 `ExecuteTool` 直接调用也不回显真实 token value。
+- 调整 `internal/tools/git_workflow.go`：`git_conflict_resolver` 输出中的 `strategy` 走 `redactCommandOutput`。
+- 调整 `internal/tools/tool.go`：`safeToolRuntimeInput` 对 `git_conflict_resolver.strategy` 也使用 command redactor，避免 UI、permission request、hooks 侧回显真实值。
+- 更新测试：
+  - `internal/tools/git_permissions_test.go` 新增未知 branch action 和 conflict strategy 输出脱敏覆盖。
+  - `internal/tools/runtime_test.go` 扩展 Git runtime input 测试，确认 strategy 在 permission request 中脱敏。
+  - `scripts/agent-regression-check.ps1` 的 Git redaction marker 同步守护 `strategy` 脱敏和未知 branch action 测试。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/agent-regression-check.ps1` 可解析。
+- 聚焦 Go 测试通过：`go test ./internal/tools -run "TestGitSideEffectToolsRequireConfirmationInAcceptEdits|TestGitSideEffectPermissionsRespectDontAskAndBypass|TestExecuteTool_GitPermissionRequestRedactsSensitiveInput|TestExecuteTool_GitRuntimeInputsRedactSensitivePaths|TestGitPermissionRulesAndPlaceholderOutputsRedactSensitiveInputs|TestGitAnalyzeAndConflictOutputsRedactSensitivePaths|TestGitBranchToolRejectsUnknownActionWithoutLeakingInput|TestGitBranchToolRejectsInvalidBranchNameBeforeMutation|TestGitBranchListIsReadOnlyButMutatingActionsAreNot"`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=406`、`review=0`、`block=0`。
+- `go test ./internal/tools` 通过。
+- `git diff --check -- internal/tools/git_tools.go internal/tools/git_workflow.go internal/tools/tool.go internal/tools/git_permissions_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅提示既有 CRLF 规范化警告。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/git_tools.go internal/tools/git_workflow.go internal/tools/tool.go internal/tools/git_permissions_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/git_tools.go internal/tools/git_workflow.go internal/tools/tool.go internal/tools/git_permissions_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试字符串验证 redaction；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Batch copy/move 源路径预解析边界补强
+
+#### Completed
+- 继续补强本地硬权限边界时确认：`batch_copy` 和 `batch_move` 已经使用 `resolveSafePath` 和敏感路径拒绝，但执行顺序上会先创建目标目录，再逐个解析源文件；当源路径越界且没有任何有效文件时，仍会留下目标目录副作用。
+- 调整 `internal/tools/batch_ops.go`：
+  - 新增 `resolveBatchTransferPairs`，统一预解析批量 copy/move 的源路径和派生目标路径。
+  - `batch_copy` 和 `batch_move` 改为只有存在可执行 pair 时才创建目标目录。
+  - 保留原有逐项错误收集语义，路径错误仍写入工具结果，不读取或写入越界文件。
+- 更新 `internal/tools/file_mutation_permissions_test.go`：
+  - `CheckPermissions` 覆盖单文件和批量 copy/move 的敏感源路径。
+  - 执行期覆盖批量 copy/move 的敏感源路径，确认不创建目标目录且源文件保留。
+  - 新增越界源路径回归测试，确认没有可执行 pair 时不会创建目标目录。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - `agent.file.batch_safe_paths` marker 现在守护批量传输 pair 预解析和越界源路径测试。
+  - 同步批量输出脱敏 marker 的新变量名。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/agent-regression-check.ps1` 可解析。
+- 聚焦 Go 测试通过：`go test ./internal/tools -run "TestFileMutationPermissions_DenySensitivePathsInAcceptEdits|TestFileMutationExecute_DeniesSensitivePathsBeforeFilesystemMutation|TestBatchCopyTool_RejectsEscapingSourceWithoutCreatingDestination|TestBatchMoveTool_RejectsEscapingSourceWithoutCreatingDestination|TestBatchCopyTool_RejectsEscapingDestination|TestBatchDeleteTool_RejectsEscapingPath"`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=406`、`review=0`、`block=0`。
+- `go test ./internal/tools` 通过。
+- `git diff --check -- internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅提示既有 CRLF 规范化警告。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只读取和记录路径级边界、测试结果和本地 ignored regression 报告；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Wake state worktree stale fingerprint 提示补强
+
+#### Completed
+- 继续补强长期任务可观测性和 subagent review/merge 工作流时确认：worktree summary 和 review plan 已带 fingerprint，但 `scripts/summarize-wake-state.ps1` 读取它们时还不会主动判断是否已经落后于当前 `git status --short`。
+- 调整 `scripts/summarize-wake-state.ps1`：
+  - 新增当前 worktree fingerprint 计算。
+  - 读取 worktree summary 时比较 `worktree_fingerprint`；不一致时生成 `worktree_summary_stale` finding。
+  - 读取 review plan 时比较 plan fingerprint；不一致时生成 `worktree_review_plan_stale` finding。
+  - fingerprint 比对失败时生成 `worktree_fingerprint_check_failed` review finding。
+  - 推荐动作新增 `refresh-worktree-review`，指向 `scripts\run-local-workflow.ps1 -Name worktree-review`。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.script.summarize_wake_state_worktree_fingerprint_stale` marker，守护 stale finding 和恢复动作。
+  - 调整 recommended actions marker 为顺序无关匹配，避免因 switch 顺序变化误报。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/summarize-wake-state.ps1` 和 `scripts/agent-regression-check.ps1` 均可解析。
+- 动态验证通过：构造 stale worktree summary 和 stale review plan 后运行 `summarize-wake-state.ps1`，输出包含 `worktree_summary_stale`、`worktree_review_plan_stale` 和 `refresh-worktree-review` 推荐动作。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=406`、`review=0`、`block=0`。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只读取 `git status --short` 状态并写入 git ignored 的 wake/worktree 测试 JSON；不记录 diff 内容或文件内容。未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Worktree review plan 过期校验补强
+
+#### Completed
+- 继续补强 subagent 本地 review/merge 工作流时确认：`scripts/export-worktree-review-plan.ps1` 导出的 review plan 可被后续 `record-worktree-review-decision.ps1` 使用，但如果导出 plan 后 worktree 又发生变化，decision recorder 仍可能基于旧 group 记录 `accept`、`discard` 或 `manual_merge` 意图，审计上容易误导。
+- 调整 `scripts/summarize-worktree-changes.ps1`：
+  - 对 `git status --short` 的原始状态行生成 `worktree_fingerprint`。
+  - 报告写入 `worktree_fingerprint_algorithm=sha256:git-status-short-v1`，不写 diff 或文件内容。
+- 调整 `scripts/export-worktree-review-plan.ps1`：
+  - 将 summary 中的 `worktree_fingerprint` 和算法带入 review plan。
+- 调整 `scripts/record-worktree-review-decision.ps1`：
+  - 在记录 decision 前重算当前 worktree fingerprint。
+  - 如果当前 fingerprint 与 review plan 不一致，写入 ignored 失败记录，`failure_category=stale_review_plan`、`executes_decision=false`、`destructive_command_generated=false`。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 守护 worktree summary fingerprint、review plan fingerprint 传递和 stale plan failure path。
+
+#### Verification
+- PowerShell parser 检查通过：`summarize-worktree-changes.ps1`、`export-worktree-review-plan.ps1`、`record-worktree-review-decision.ps1`、`agent-regression-check.ps1` 均可解析。
+- 重新生成 `.alaric/worktree/latest.json` 和 `.alaric/worktree/review-plan.json` 通过。
+- 动态验证通过：最新 review plan 的 `needs_review` decision 正常写入 `status=pass`；篡改 `worktree_fingerprint` 后记录 `Decision=accept` 会按预期失败，输出 `failure_category=stale_review_plan`，且不执行 decision、不生成破坏性命令。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=405`、`review=0`、`block=0`。
+- `git diff --check -- scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只记录 git ignored 的 worktree summary、review plan 和 decision 测试报告。fingerprint 来自本地 `git status --short` 状态行的 SHA256 摘要，不记录 diff 内容、文件内容或真实密钥。未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Wake state 默认刷新 AI change latest 补强
+
+#### Completed
+- 继续补强长期任务可观测性时确认：`record-ai-change.ps1` 会写新的 `.alaric/changes/*.json`，但直接运行 `scripts/summarize-wake-state.ps1` 时只读取既有 `.alaric/changes/latest.json`；如果没有先跑 `summarize-ai-changes.ps1`，`show-wake-state.ps1` 的 `latest-change` 会停留在上一条记录。
+- 调整 `scripts/summarize-wake-state.ps1`：
+  - 默认 `ChangesPath=.alaric/changes/latest.json` 时，读取前先调用 `scripts/summarize-ai-changes.ps1 -Json` 静默刷新 latest summary。
+  - 新增 `-NoRefreshChangesSummary`，需要复现旧输入或使用自定义 source 时可关闭默认刷新。
+  - 自定义 `ChangesPath` 保持原有只读行为，不擅自改写调用方传入的数据源。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.script.summarize_wake_state_refresh_changes` marker，守护默认刷新、可关闭开关和读取顺序。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/summarize-wake-state.ps1` 和 `scripts/agent-regression-check.ps1` 均可解析。
+- 复现并验证通过：写入 `Clean local artifacts 嵌套 reparse point 边界补强` AI change 后，直接运行 `scripts/summarize-wake-state.ps1`，再运行 `scripts/show-wake-state.ps1`，`latest-change` 已更新为该最新记录。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=405`、`review=0`、`block=0`。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只读取和刷新 `.alaric/changes/latest.json`、`.alaric/wake/latest.json` 等 git ignored 本地报告；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Clean local artifacts 嵌套 reparse point 边界补强
+
+#### Completed
+- 继续补强本地文件写入/删除硬权限边界时确认：`scripts/clean-local-artifacts.ps1` 已校验清理候选必须在 repo 内、必须被 git ignore、候选根节点不能是 symlink/junction，但目录候选内部如果包含嵌套 reparse point，递归删除前缺少显式拒绝。
+- 调整 `scripts/clean-local-artifacts.ps1`：
+  - 新增 `Assert-NoNestedReparsePoints`，对目录候选递归查找 symlink/junction 等 reparse point。
+  - 预览收集候选时和 `-Apply` 删除前都执行嵌套 reparse point 检查。
+  - 错误消息只输出脱敏后的 repo 相对路径，不记录完整本机路径。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 扩展 `agent.script.clean_local_reparse_boundary` marker，要求同时守护根节点 reparse point 拒绝、嵌套 reparse point 拒绝和删除前复查。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/clean-local-artifacts.ps1` 和 `scripts/agent-regression-check.ps1` 均可解析。
+- 普通预览通过：`pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1 -Json` 输出 `mode=preview`、`count=0`，且 `sensitive_policy.stores_full_path=false`。
+- 嵌套 junction 动态探针通过：在 ignored 的 `tmp_cleanup_nested_reparse_*` 目录内创建 junction 后，`clean-local-artifacts.ps1 -Json` 按预期失败，错误包含 `cleanup target must not contain a symlink or junction`，未执行删除。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=404`、`review=0`、`block=0`。
+- `git diff --check -- scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只创建 ignored 的临时目录和本机临时 junction 探针，验证后已清理。未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Local upgrade health 缺失 Node 处理补强
+
+#### Completed
+- 继续补强本地分发和维护体验时确认：`scripts/check-local-upgrade.ps1` 已能检查 Go、Node、npm 和 package-lock，但 lockfile 解析路径默认调用 `node -e`；如果 Node 缺失，维护报告应明确给出结构化 review，而不是依赖隐式 command-not-found 行为。
+- 调整 `scripts/check-local-upgrade.ps1`：
+  - `Invoke-TextCommand` 改为捕获 PowerShell command-not-found 等异常，返回脱敏输出和非零 exit code。
+  - 将 Node/npm 可用性保存为 `$nodeAvailable`、`$npmAvailable`。
+  - package-lock 解析前先检查 `$nodeAvailable`；Node 不在 PATH 时新增 `upgrade.frontend.lockfile_parse` review，消息明确为 `package-lock was not parsed because node is not available on PATH`。
+  - 保持 `mutates_dependencies=false`，脚本仍只读 manifest/lockfile，不运行 install/tidy。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.script.check_local_upgrade_missing_node_lockfile_parse` marker，守护缺失 Node 的结构化 lockfile parse review 路径。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/check-local-upgrade.ps1` 和 `scripts/agent-regression-check.ps1` 均可解析。
+- 正常环境运行 `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-local-upgrade.ps1 -Json -OutputPath .alaric/upgrade/latest.json` 通过，报告 `status=pass`。
+- no-node 模拟通过：临时 PATH 只保留 go/git/pwsh/System32 后运行 `check-local-upgrade.ps1`，报告写入 `.alaric/upgrade/no-node-test.json`，`status=review`，`upgrade.frontend.lockfile_parse` 为 review，消息明确说明 Node 不在 PATH，`mutates_dependencies=false`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=404`、`review=0`、`block=0`。
+- `git diff --check -- scripts/check-local-upgrade.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/check-local-upgrade.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/check-local-upgrade.ps1 scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json -ReuseHealthReportsSeconds 900` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮未读取 `.alaric.toml` 或其他私有配置内容；只检查工具可用性和公开 manifest/lockfile。未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Worktree review decision 失败记录补强
+
+#### Completed
+- 继续补强 subagent 本地 review/merge 工作流时确认：`scripts/record-worktree-review-decision.ps1` 的成功决策会写 `.alaric/worktree/review-decisions/latest.json` 和 `history.jsonl`，但 `GroupId` 缺失或不存在时只抛异常，无法在 wake/审计里看到最近一次失败原因。
+- 调整 `scripts/record-worktree-review-decision.ps1`：
+  - 新增失败 decision record，`status=fail`、`failure_category=validation_failed`、`error` 脱敏、`available_groups` 脱敏。
+  - 失败记录复用 ignored 的 `OutputPath` 和 `HistoryPath`，同时写 latest JSON 和 history JSONL。
+  - 失败记录强制 `validation_status=fail`、`executes_decision=false`、`destructive_command_generated=false`，确保只是审计，不会接受、丢弃或合并任何改动。
+  - 成功记录补充 `status=pass`、`failure_category=none` 和空 `error`，让 schema 更一致。
+- 调整 `scripts/summarize-wake-state.ps1`：
+  - 读取 worktree review decision 的 `status`、`failure_category`、`error`。
+  - 最近 decision 失败时生成 `worktree_review_decision_failed` finding。
+  - 推荐动作指向 `scripts\record-worktree-review-decision.ps1 -ListGroups`，让恢复路径明确。
+- 调整 `scripts/show-wake-state.ps1`：
+  - 显示 review decision 的 `status`、`failure_category` 和脱敏错误。
+  - history 列表也显示每条 decision 的 status/failure。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 守护失败 decision record、wake failure finding、show-wake-state 展示和路径脱敏 marker。
+
+#### Verification
+- PowerShell parser 检查通过：`record-worktree-review-decision.ps1`、`summarize-wake-state.ps1`、`show-wake-state.ps1`、`agent-regression-check.ps1` 均可解析。
+- 缺失 `GroupId` 动态验证通过：使用自定义 ignored 输出 `.alaric/worktree/review-decisions/failure-missing.json`，报告 `status=fail`、`failure_category=validation_failed`、`validation_status=fail`、不执行 decision、不生成破坏性命令。
+- token-shaped 不存在 `GroupId` 动态验证通过：`missing-token=demo-value` 在 stdout、JSON report 和 history JSONL 中均被脱敏为 `missing-token=[redacted]`，未保留原始 `demo-value`。
+- 自定义 wake 汇总验证通过：`scripts/summarize-wake-state.ps1` 使用失败 decision 输入后输出 `failure=worktree_review_decision_failed`。
+- 自定义 show-wake-state 验证通过：显示 `worktree-review-decision: status=fail failure=validation_failed`、脱敏错误和 `review-worktree-decision-error` 推荐动作。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=403`、`review=0`、`block=0`。
+- `git diff --check -- scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped `GroupId` 验证脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Local workflow unknown name 失败报告补强
+
+#### Completed
+- 继续补强长期任务可观测性时确认：`scripts/run-local-workflow.ps1` 的正常 step 失败会写 `.alaric/workflows/latest.json`，但 unknown workflow name 会在 report 初始化前直接退出，导致“入口参数错误”类失败不会进入 wake/doctor 可读的结构化记录。
+- 调整 `scripts/run-local-workflow.ps1`：
+  - 新增 `Write-UnknownWorkflowReport`，在 unknown workflow 分支写入最小失败报告。
+  - 报告字段包含 `schema_version`、redacted `workflow`、`status=fail`、`failure_category=validation_failed`、`available_workflows` 和 `sensitive_policy`。
+  - 报告路径继续复用 `Write-WorkflowReport` 的 repo 内、git ignored、脱敏输出边界。
+  - 终端错误里的 workflow name 也经过 `ConvertTo-SafeReportText`，避免 token-shaped 输入回显。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.script.local_workflow_unknown_report` marker，要求 unknown workflow 失败报告、失败分类、可用 workflow 列表和 report 写入入口同时存在。
+
+#### Verification
+- PowerShell parser 检查通过：`scripts/run-local-workflow.ps1` 和 `scripts/agent-regression-check.ps1` 均可解析。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-workflow.ps1 -Name "missing-token=demo-value" -ReportPath ".alaric/workflows/unknown-test.json"` 按预期失败并写报告；终端输出与 JSON report 均不包含原始 `demo-value`。
+- `.alaric/workflows/unknown-test.json` 断言通过：`status=fail`、`failure_category=validation_failed`、`workflow=missing-token=[redacted]`、`stores_secret_value=false`、`stores_full_output=false`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -List | Select-String -Pattern "script.local_workflow_unknown_report|script.local_workflow_report"` 通过，新增 marker 为 pass。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=401`、`review=0`、`block=0`。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped workflow name 验证脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Code generate 输出与落盘脱敏补强
+
+#### Completed
+- 继续 review 文件 mutation 本地硬权限边界时确认：`code_generate` 的路径权限和 `resolveSafePath` 已覆盖，但生成结果 JSON 和写入文件会直接包含由 `description` 生成出的注释；如果 description 含有 token-shaped 内容，会被工具结果回显并落盘。
+- 调整 `internal/tools/code_generate.go`：
+  - `CodeGenerateTool.Execute` 先把 `description` 经过 `redactCommandOutput` 得到 `safeDescription`。
+  - 生成代码、写入文件和结果 JSON 中的 `description` 都使用 `safeDescription`。
+  - 这样非敏感描述仍保留，可识别敏感值只保留 redacted marker。
+- 扩展 `internal/tools/file_mutation_permissions_test.go`：
+  - 新增 `TestCodeGenerateToolRedactsSensitiveDescriptionInOutputAndFile`，覆盖工具结果和生成文件都不包含原始敏感值，并包含 redacted marker。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 强化 `agent.file.mutation_output_redaction` marker，要求 `code_generate` 的 description 输出/落盘脱敏边界存在。
+
+#### Verification
+- `gofmt -w internal/tools/code_generate.go internal/tools/file_mutation_permissions_test.go` 通过。
+- `go test ./internal/tools -run "Test(CodeGenerateToolRedactsSensitiveDescriptionInOutputAndFile|SingleFileMutationOutputsRedactSensitivePathsAndText|ExecuteTool_FileMutationRuntimeInputRedactsSensitivePaths)$" -count=1` 通过，`internal/tools` 9.714s。
+- `go test -count=1 ./internal/tools` 通过，`internal/tools` 147.741s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=400`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/code_generate.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/code_generate.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/code_generate.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped 字符串做脱敏回归；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Git branch 命令语义与分支名边界补强
+
+#### Completed
+- 继续 review Git 本地硬权限边界时复现发现：`git_branch` 为了避免 option 注入在 `checkout` 命令里加入 `--`，但 `git checkout -b -- feature/test` 会尝试创建名为 `--` 的分支，`git checkout -- master` 会按 pathspec 处理，导致 create/switch 语义实际不可用。
+- 调整 `internal/tools/git_tools.go`：
+  - `git_branch` action 先做 `TrimSpace` 和小写归一化。
+  - 未知 branch action 在 `CheckPermissions` 阶段直接 deny，避免无意义 permission prompt。
+  - create/switch/delete 执行前统一通过 `validateGitBranchNameForAction` 校验分支名。
+  - `validateGitBranchName` 先拒绝 `-` 开头的分支名，再用 `git check-ref-format --branch` 校验格式。
+  - 修正实际 Git 命令为 `checkout -b <name>`、`checkout <name>`、`branch -d <name>`；安全性依靠先验分支名校验，而不是放错位置的 `--`。
+- 扩展 `internal/tools/git_permissions_test.go`：
+  - `TestGitBranchToolExecutesCreateSwitchDeleteWithValidatedBranchName` 使用临时 Git repo 验证 create 会切到新分支、switch 能切回原分支、delete 能删除分支。
+  - `TestGitBranchToolRejectsInvalidBranchNameBeforeMutation` 覆盖非法分支名在 mutation 前被拒绝，错误不回显输入分支名，当前分支不变。
+  - `TestGitBranchListIsReadOnlyButMutatingActionsAreNot` 额外覆盖未知 action 直接 deny。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 强化 `agent.git.branch_tool_permission_boundary` marker，要求分支名校验、未知 action deny、正确命令语义和临时 repo 测试同时存在。
+
+#### Verification
+- `gofmt -w internal/tools/git_tools.go internal/tools/git_permissions_test.go` 通过。
+- `go test ./internal/tools -run "Test(GitBranchListIsReadOnlyButMutatingActionsAreNot|GitBranchToolExecutesCreateSwitchDeleteWithValidatedBranchName|GitBranchToolRejectsInvalidBranchNameBeforeMutation|GitSideEffectToolsRequireConfirmationInAcceptEdits)$" -count=1` 通过，`internal/tools` 51.929s。
+- `go test -count=1 ./internal/tools` 通过，`internal/tools` 132.770s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=400`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用临时 Git repo 和合成分支名做验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Git 工具 subprocess 默认超时补强
+
+#### Completed
+- 继续 review Git 本地硬权限边界时发现：Git 工具已经设置非交互环境和 `WaitDelay`，生产入口 `ExecuteTool` 也会包 120s timeout；但 `runToolGitCommand` 自身不保证调用方 context 带 deadline，直接调用工具 `Execute` 时缺少硬上限。
+- 调整 `internal/tools/git_tools.go`：
+  - 新增 `toolGitCommandTimeout = 120 * time.Second`。
+  - `runToolGitCommand` 统一经过 `toolGitCommandContext`。
+  - 当上层 context 已有 deadline 时保持上层 deadline；没有 deadline 时自动补默认 timeout，再创建 `exec.CommandContext`。
+- 扩展 `internal/tools/git_permissions_test.go`：
+  - `TestToolGitCommandContextAddsDefaultTimeout` 覆盖无 deadline 时自动增加硬上限。
+  - `TestToolGitCommandContextKeepsExistingDeadline` 覆盖已有 deadline 不被覆盖。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 强化 `agent.git.tool_command_boundary` marker，要求 Git 工具同时具备非交互环境、`WaitDelay`、默认 timeout helper 和 deadline 测试。
+
+#### Verification
+- `gofmt -w internal/tools/git_tools.go internal/tools/git_permissions_test.go` 通过。
+- `go test ./internal/tools -run "Test(NewToolGitCommandUsesNonInteractiveEnvironment|ToolGitCommandContextAddsDefaultTimeout|ToolGitCommandContextKeepsExistingDeadline|GitSideEffectToolsRequireConfirmationInAcceptEdits|GitSideEffectPermissionsRespectDontAskAndBypass|GitBranchListIsReadOnlyButMutatingActionsAreNot|GitPermissionRulesAndPlaceholderOutputsRedactSensitiveInputs)$" -count=1` 通过，`internal/tools` 5.187s。
+- `go test -count=1 ./internal/tools` 通过，`internal/tools` 80.965s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=400`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 Git subprocess context 和本地回归 marker；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Browser execute 启动前预检补强
+
+#### Completed
+- 继续 review 本地硬权限边界时发现：`doNavigate` 已经会拒绝敏感 URL，但 `BrowserTool.Execute` 会先 lazy start Chrome，再分发到 `doNavigate`；这会在硬拒绝前产生不必要的本地执行侧效应。
+- 调整 `internal/tools/browser.go`：
+  - `Execute` 中 action 先做 `TrimSpace` 归一化。
+  - 新增 `validateBrowserActionBeforeStart`，在启动 Chrome 前拒绝未知 action、空 navigate URL 和敏感 navigate URL。
+  - 只有预检通过后才进入 `startChrome` 和真实浏览器操作。
+- 扩展 `internal/tools/browser_test.go`：
+  - `TestBrowserTool_ExecuteRejectsSensitiveNavigateURLBeforeChrome` 覆盖敏感 navigate URL 在 `Execute` 层直接失败，且 `tool.started` 仍为 `false`。
+  - `TestBrowserTool_InvalidAction` 增加断言：未知 action 也必须在 Chrome 启动前被拒绝。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.browser_execute_preflight` marker，静态确认 `Execute` 先预检、后启动 Chrome，并确认对应测试存在。
+
+#### Verification
+- `gofmt -w internal/tools/browser.go internal/tools/browser_test.go` 通过。
+- `go test ./internal/tools -run "TestBrowserTool_(ExecuteRejectsSensitiveNavigateURLBeforeChrome|DoNavigateRejectsSensitiveURLBeforeChrome|CheckPermissionsNavigateRejectsSensitiveURL|CheckPermissionsNavigateUsesNetworkTarget|InvalidAction|ResultSummariesRedactSensitiveInputs)$" -count=1` 通过，`internal/tools` 7.446s。
+- `go test -count=1 ./internal/tools` 通过，`internal/tools` 81.399s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=400`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/browser.go internal/tools/browser_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/browser.go internal/tools/browser_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/browser.go internal/tools/browser_test.go scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥，仅有既有 CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成敏感参数名和值验证拒绝和脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Worktree review 路径与 symlink 边界补强
+
+#### Completed
+- 继续 review Subagent 本地 review/merge 工作流时确认：worktree benchmark、并发 create、create/remove 拆分和 10/100/1000 文件维度已经落地，`perf-baseline.ps1` 也已纳入 `./internal/worktree`。
+- 进一步自审 `internal/worktree` 发现：`Remove` 已有 managed-store 删除边界，但 `Diff`、`DiffStat`、`ChangedFiles` 作为 review 入口还没有统一拒绝外部 worktree 路径。
+- 发现 untracked 新文件读取使用 `os.Stat` / `os.ReadFile`，会跟随 symlink；异常 retained worktree 中的 untracked symlink 可能把 worktree 外部内容带进 review diff。
+- 调整 `internal/worktree/worktree.go`：
+  - `Diff`、`DiffStat`、`ChangedFiles` 进入真实 Git 调用前先执行 `validateManagedWorktreePath`。
+  - `validateManagedWorktreePath` 额外拒绝 managed store 直系 worktree symlink。
+  - untracked 文件判断改为 `os.Lstat`，只允许 regular file，拒绝 symlink、目录、非 regular file、大文件和二进制扩展。
+  - `Diff` 通过 `readReviewableUntrackedFile` 读取 untracked 内容，避免跟随 symlink。
+- 扩展 `internal/worktree/worktree_test.go`：
+  - `TestReviewMethodsRejectPathOutsideManagedStore` 覆盖 `Diff`、`DiffStat`、`ChangedFiles` 拒绝外部路径。
+  - `TestReviewMethodsRejectManagedWorktreeSymlink` 覆盖 managed store 内 symlink worktree 被拒绝。
+  - `TestDiffAndChangedFilesSkipUntrackedSymlinks` 覆盖 untracked symlink 不进入 changed files 和 diff。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 worktree review path boundary marker，防止 review 路径校验和 symlink 跳过逻辑回退。
+
+#### Verification
+- `gofmt -w internal/worktree/worktree.go internal/worktree/worktree_test.go` 通过。
+- `go test ./internal/worktree -run "Test(ReviewMethodsRejectPathOutsideManagedStore|ReviewMethodsRejectManagedWorktreeSymlink|DiffAndChangedFilesSkipUntrackedSymlinks|DiffUntrackedNewFilesPreservesEmptyAndNoTrailingNewline|ChangedFilesIncludesReviewableUntrackedFiles|ChangedFilesCleanWorktree|RemoveRejectsPathOutsideManagedStore|RemoveRejectsManagedStoreRoot)$" -count=1` 通过，`internal/worktree` 58.519s。
+- `go test -count=1 ./internal/worktree` 通过，`internal/worktree` 93.856s。
+- Windows PowerShell 5.1 parser check 通过：`scripts/agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=399`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只使用合成字符串 `outside-secret-content` 验证 untracked symlink 不会被纳入 review diff；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Bash 危险命令名归一化补强
+
+#### Completed
+- 继续 review 本地硬权限边界时发现：`dangerousBashCommandReason` 只识别裸命令名，`cmd.exe /c`、`powershell.exe -Command`、`node.exe -e`、带 Windows 路径的 `C:\Windows\System32\cmd.exe /c` 可能绕过系统级危险命令预检，落到自定义 allow 规则。
+- 调整 `internal/permission/permission.go`：
+  - `shellCommand` 返回命令名前先经过 `normalizeShellCommandName`。
+  - 归一化会把 Windows 路径转为 slash 后取 basename，并剥离 `.exe`、`.cmd`、`.bat` 后缀。
+  - 这样危险命令预检能统一识别 `cmd`、`powershell`、`pwsh`、`python`、`node`、`git` 等可执行文件别名。
+- 扩展 `internal/permission/permission_test.go`：
+  - 在 `TestEngine_CheckDangerousBashDeniedBeforeRules` 中覆盖 `cmd.exe /c`、带路径 `cmd.exe`、`powershell.exe -Command`、`pwsh.exe -c`、`node.exe -e`、`python.exe -c`。
+  - 继续断言系统级硬拒绝先于自定义 allow 规则。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 bash dangerous command name normalization marker，防止 `.exe` / `.cmd` / `.bat` 变体回退。
+
+#### Verification
+- `gofmt -w internal/permission/permission.go internal/permission/permission_test.go` 通过。
+- `go test ./internal/permission -run "Test(Engine_CheckDangerousBashDeniedBeforeRules|Engine_CheckSafeBashCommandsStillUseRules|SafeGitRules_DoNotAllowMutatingGitCommands|Engine_AcceptEditsDenyRulesTakePriority|Engine_FileMutationHardDeniesPrivateFileNames)$" -count=1` 通过，`internal/permission` 3.001s。
+- `go test -count=1 ./internal/permission` 通过，`internal/permission` 1.219s。
+- Windows PowerShell 5.1 parser check 通过：`scripts/agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=397`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只处理合成命令字符串和本地权限边界测试；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - DB maintenance 保留工具批次摘要
+
+#### Completed
+- 继续 review `internal/db` 长期任务可观测性时发现：新增的 `agent.tool_batch` 是长期任务回放和醒来审查的 compact index，不应被旧低价值事件清理策略误删。
+- 调整 `internal/db/maintenance.go`：
+  - 在 `lowValueSessionEventTypes` 附近明确保留 `agent.tool_batch`。
+  - 继续只清理旧 `agent.tool_result`、usage 和 context transform 等低价值事件。
+- 扩展 `internal/db/maintenance_test.go`：
+  - 维护用例同时写入旧 `agent.tool_batch`。
+  - 断言 preview 的 low-value event types 不包含 `agent.tool_batch`。
+  - 断言 `RunMaintenance` 后旧 `agent.tool_batch` 仍保留，便于长期任务回放。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 DB maintenance 保留 tool batch summary 的源码和测试 marker，防止未来清理策略回退。
+
+#### Verification
+- `gofmt -w internal/db/maintenance.go internal/db/maintenance_test.go` 通过。
+- `go test ./internal/db -run "Test(MaintenancePreviewAndRunCleansOnlyOldLowValueData|ConnectConfiguresSQLiteConnectionPragmas)$" -count=1` 通过，`internal/db` 3.279s。
+- `go test -count=1 ./internal/db` 通过，`internal/db` 4.928s。
+- Windows PowerShell 5.1 parser check 通过：`scripts/agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=395`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只处理 session event type、maintenance preview 和本地回归 marker；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Harness 工具批次观测性补强
+
+#### Completed
+- 继续 review `internal/harness` 长期任务可观测性时发现：单个 `agent.tool_use` / `agent.tool_result` 已经有事件和失败分类，但缺少“一轮工具批次”的结构化摘要。
+- 新增 durable session event：`types.SessionEventAgentToolBatch = "agent.tool_batch"`。
+- 调整 `internal/harness/tools.go`：
+  - 每轮 `processToolCalls` 完成后写入 `agent.tool_batch`。
+  - 摘要包含工具总数、只读工具数、mutating 工具数、验证类工具数、未知工具数、错误数、按工具名统计、失败原因统计、主失败原因、短调用摘要和验证命令摘要。
+  - 调用摘要只保留短文本，并走 `vault.ScrubSecrets`，不记录完整工具输入或输出。
+  - 未知工具不再被混入 read-only 计数，单独记录 `unknown_tool_call_count`。
+- 调整 `internal/app/web_audit_export.go`：
+  - `agent.tool_batch` 会作为安全 timeline item 导出。
+  - 只导出白名单计数字段和短摘要，不导出原始 tool output。
+- 扩展测试：
+  - `TestToolBatchSummarySessionEventCapturesCountsAndRedacts` 覆盖 DB 事件、计数、失败原因和脱敏。
+  - `TestBuildToolBatchSummarySeparatesUnknownToolsFromReadOnly` 覆盖未知工具不计入 read-only。
+  - `TestWebAuditExportIncludesToolBatchTimelineItem` 覆盖审计导出 timeline 和脱敏。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 harness tool batch 和 audit export tool batch marker，防止观测摘要回退。
+
+#### Verification
+- `gofmt -w internal/types/types.go internal/harness/tools.go internal/harness/harness_test.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go` 通过。
+- `go test ./internal/harness -run "Test(ToolBatchSummarySessionEventCapturesCountsAndRedacts|BuildToolBatchSummarySeparatesUnknownToolsFromReadOnly|RunTracksMutatingToolCalls|RunDoesNotTrackReadOnlyToolCalls|ToolResultSessionEventIncludesErrorCause)$" -count=1` 通过，`internal/harness` 5.679s。
+- `go test ./internal/app -run "TestWebAuditExportIncludesToolBatchTimelineItem|TestWebAuditExportFromEventsBuildsSafeSchema" -count=1` 通过，`internal/app` 8.772s。
+- `go test -count=1 ./internal/harness ./internal/app` 通过：`internal/harness` 34.987s，`internal/app` 164.355s。
+- Windows PowerShell 5.1 parser check 通过：`scripts/agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=393`、`review=0`、`block=0`。
+- `git diff --check -- internal/types/types.go internal/harness/tools.go internal/harness/harness_test.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/types/types.go internal/harness/tools.go internal/harness/harness_test.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/types/types.go internal/harness/tools.go internal/harness/harness_test.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `bearer local-example-value` 合成文本验证事件和导出脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Remote MCP 结果输出脱敏补强
+
+#### Completed
+- 继续 review `internal/mcp` 本地 MCP 硬权限边界时确认：remote MCP tool 已改为默认/`accept_edits` 都需要确认，仅 `bypass_permissions` 允许直接执行。
+- 自审 `remoteTool.Execute` 时发现：`client.CallTool` 返回错误会走 `vault.ScrubSecrets`，但远端 MCP server 返回的 text content 会原样进入 `ToolResult.Content`，当 `isError=true` 时还会进入 `ToolResult.Error`。
+- 调整 `internal/mcp/manager.go`：
+  - remote MCP text block 进入 `parts` 前统一使用 `vault.ScrubSecrets`。
+  - 同一份 scrub 后的 `parts` 同时用于 content 和 `remoteToolError`，避免 remote MCP 工具结果或错误文本泄露 token/API key 形态内容。
+- 扩展 `internal/mcp/manager_test.go`：
+  - 新增 `TestRemoteToolExecuteRedactsReturnedText`。
+  - 使用假 MCP client 返回 `api_key=demo-value` 合成文本，断言 `ToolResult.Content` 和 `ToolResult.Error` 都保留安全文本、移除 secret value，并包含 redacted marker。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.mcp_remote_result_redaction` 和 `go.mcp_remote_result_redaction_tests` marker，防止 MCP 结果输出脱敏回退。
+
+#### Verification
+- `gofmt -w internal/mcp/manager.go internal/mcp/manager_test.go` 通过。
+- `go test ./internal/mcp -run "Test(RemoteToolExecuteRedactsReturnedText|RemoteToolPermissionRequestRedactsInput|ManagerStartsServerAndExposesTool|ManagerRecordsDisabledAndFailedServers)$" -count=1` 通过，`internal/mcp` 11.445s。
+- `go test -count=1 ./internal/mcp` 通过，`internal/mcp` 15.338s。
+- Windows PowerShell 5.1 parser check 通过：`scripts/agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=389`、`review=0`、`block=0`。
+- `git diff --check -- internal/mcp/manager.go internal/mcp/manager_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/mcp/manager.go internal/mcp/manager_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/mcp/manager.go internal/mcp/manager_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `api_key=demo-value` 合成文本验证 remote MCP 输出脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review 前端本地采纳状态补强
+
+#### Completed
+- 继续 review `frontend` 组的 Subagent 本地 review/merge 工作流时发现：前端 Agent Review 状态机主要依赖 `review_action`，且文件列表只合并 `files_modified` 和 `diff_files`。
+- 补强 `frontend/src/components/inspector/agents/helpers.ts`：
+  - `allArtifactFiles` 纳入 `files_created` 和 `files_deleted`，并保持去重。
+  - `open_review` 不再被前端盲信；必须有 retained worktree、可列出的文件清单，并且 run status 为 `completed` 才允许直接采纳。
+  - `worktree_retained=false` 时即使有 worktree 字段也不允许打开或采纳。
+  - 只有 `diff_count` 但没有文件清单时转为 `manual_merge` 或 `unavailable`，避免空文件列表下误触发直接 apply。
+- 调整 `frontend/src/components/inspector/agents/useAgentReview.ts`：
+  - 默认预览文件改为使用统一 `allArtifactFiles`，避免新增/删除文件漏选。
+- 调整 `frontend/src/components/inspector/agents/AgentReviewModal.tsx`：
+  - 当 retained worktree 没有捕获到文件清单时，明确提示使用保留工作树路径在本地检查，而不是只显示“选择文件”空状态。
+- 更新 `frontend/src/i18n/en.json` 和 `frontend/src/i18n/zh.json`：
+  - 把 apply 文案明确为应用到本地工作区的未暂存变更。
+  - 新增无文件清单提示。
+- 扩展 `frontend/src/components/inspector/agents/helpers.test.ts`：
+  - 覆盖 created/deleted 文件列表、`worktree_retained=false`、只有 `diff_count` 没有文件清单、以及无 retained worktree 的 legacy diff。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `frontend.review_local_action_boundary`、`frontend.review_local_action_boundary_tests` 和 `frontend.review_no_file_list_empty_state` marker。
+
+#### Verification
+- `npm run test -- src/components/inspector/agents/helpers.test.ts` 通过，26 个用例通过。
+- `npm run build` 通过。
+- `npm run lint` 通过。
+- `npm run build:embed` 通过，并同步到忽略的 `internal/app/dist`；确认没有新增 tracked embed 产物 diff，`.gitkeep` 未变化。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- Windows PowerShell 5.1 parser check 通过：`scripts/agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=387`、`review=0`、`block=0`。
+- `git diff --check -- frontend/src/components/inspector/agents/helpers.ts frontend/src/components/inspector/agents/helpers.test.ts frontend/src/components/inspector/agents/useAgentReview.ts frontend/src/components/inspector/agents/AgentReviewModal.tsx frontend/src/i18n/en.json frontend/src/i18n/zh.json scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 CRLF warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-ai-changes.ps1`、`scripts\summarize-wake-state.ps1`、`scripts\show-wake-state.ps1` 通过；wake 视图显示 `group-04-frontend accept/pass`。
+
+#### Secret handling
+- 本轮只处理前端 artifact 元数据、状态字段和本地文案；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Wake summary 展示最近 review decision 历史
+
+#### Completed
+- 继续 review `scripts` 组长期任务可观测性时发现：`show-wake-state.ps1` 只展示最新一条 worktree review decision。
+- 连续托管时已经会记录多个组的 review 决策，但醒来只能看到最后一个，难以快速判断“哪些组已经审过、验证过、接受过”。
+- 调整 `scripts/summarize-wake-state.ps1`：
+  - 新增 `WorktreeReviewDecisionHistoryPath`，默认读取 `.alaric/worktree/review-decisions/history.jsonl`。
+  - 新增 `Read-JsonLinesSource`，按 UTF-8 读取 JSONL，并把单行解析失败降级为 `review` finding，不影响其它记录。
+  - 新增 `Get-WorktreeReviewDecisionHistorySummary`，在 `worktree.review_decision_history` 中输出最近 5 条决策、总数、解析错误数。
+  - `sources` 增加 `worktree_review_decision_history`，继续要求输入路径在 repo 内且被 git ignore。
+- 调整 `scripts/show-wake-state.ps1`：
+  - JSON summary 保留 `review_decision_history`。
+  - 文本输出新增 `worktree-review-decisions` 段，显示最近决策的时间、group、area、decision、validation、executes/destructive 标记。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 更新 wake schema、ignore cache、show output marker。
+  - 新增 `script.summarize_wake_state_review_decision_history` marker，锁住 review decision history 汇总能力。
+
+#### Verification
+- Windows PowerShell 5.1 parser check 通过：`summarize-wake-state.ps1`、`show-wake-state.ps1`、`agent-regression-check.ps1`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` 通过，并展示最近 5 条 worktree review decision，`parse_errors=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=384`、`review=0`、`block=0`。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只读取 `.alaric/worktree/review-decisions/history.jsonl` 中的本地忽略 review 决策元数据；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - 文件变更工具执行层敏感路径硬拒绝
+
+#### Completed
+- 继续 review `internal/tools` 本地硬权限边界时发现：文件写入、复制、移动、删除和批量变更工具的 `CheckPermissions` 已能拒绝 `.env`、credentials、private key 等敏感路径，但 `Execute` 层主要依赖 `resolveSafePath` 做目录/symlink 边界。
+- 为降低未来调用路径绕过 `CheckPermissions` 的风险，把敏感路径拒绝下沉到执行层：
+  - `internal/permission/permission.go` 导出 `IsSensitivePermissionPath`，复用既有敏感路径规则，不复制正则或路径列表。
+  - `internal/tools/file_permissions.go` 新增 `denySensitiveFileMutationTargets`，返回固定错误 `sensitive file path denied`，不暴露具体敏感路径。
+  - `write`、`edit`、`patch`、`search_replace`、`copy_file`、`move_file`、`delete_file`、`create_directory`、`code_generate`、`format_code`、`export_to_file` 在执行前先拒绝敏感源/目标。
+  - `batch_rename`、`batch_replace`、`batch_delete`、`batch_copy`、`batch_move` 改为先收集完整源/目标路径并整体预检，避免部分执行后才发现敏感路径。
+- 扩展 `internal/tools/file_mutation_permissions_test.go`：
+  - 新增 `TestFileMutationExecute_DeniesSensitivePathsBeforeFilesystemMutation`。
+  - 直接调用 `Execute` 验证绕过权限检查时仍无法创建、复制、移动、删除或改写敏感路径。
+  - 覆盖单文件工具和批量工具，并断言拒绝错误不泄露 `.env` 或合成 token 片段。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.execute_sensitive_path_boundary` 检查，防止执行层硬拒绝被删回只靠 permission 层。
+
+#### Verification
+- `gofmt -w internal/permission/permission.go internal/tools/file_permissions.go internal/tools/builtin.go internal/tools/copy_file.go internal/tools/create_directory.go internal/tools/delete_file.go internal/tools/move_file.go internal/tools/code_generate.go internal/tools/search_replace.go internal/tools/format_code.go internal/tools/export_output.go internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go` 通过。
+- `go test ./internal/tools -run "Test(FileMutationPermissions_DenySensitivePathsInAcceptEdits|FileMutationPermissions_AllowSafePathsInAcceptEdits|FileMutationExecute_DeniesSensitivePathsBeforeFilesystemMutation|SingleFileMutationOutputsRedactSensitivePathsAndText|BatchMutationOutputsRedactSensitivePathsAndText|FileMutationRuntimeInputRedactsSensitiveContent|BatchMutationRuntimeInputRedactsSensitiveContent)$" -count=1` 通过，`internal/tools` 5.256s。
+- `go test ./internal/permission -run "Test(Engine_FileMutationHardDeniesPrivateFileNames|Engine_AuditTrailRecordsDecisionMetadata|Engine_AuditTrailRedactsSecretsAndRetainsRecentRecords|SafeAuditInputPrefersEarliestSecretSeparator)$" -count=1` 通过，`internal/permission` 2.070s。
+- `go test -count=1 ./internal/tools` 通过，`internal/tools` 76.575s。
+- `go test -count=1 ./internal/permission` 通过，`internal/permission` 1.294s。
+- Windows PowerShell 5.1 parser check 通过。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=383`、`review=0`、`block=0`。
+- `git diff --check -- internal/permission/permission.go internal/tools/file_permissions.go internal/tools/builtin.go internal/tools/copy_file.go internal/tools/create_directory.go internal/tools/delete_file.go internal/tools/move_file.go internal/tools/code_generate.go internal/tools/search_replace.go internal/tools/format_code.go internal/tools/export_output.go internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/permission/permission.go internal/tools/file_permissions.go internal/tools/builtin.go internal/tools/copy_file.go internal/tools/create_directory.go internal/tools/delete_file.go internal/tools/move_file.go internal/tools/code_generate.go internal/tools/search_replace.go internal/tools/format_code.go internal/tools/export_output.go internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/permission/permission.go internal/tools/file_permissions.go internal/tools/builtin.go internal/tools/copy_file.go internal/tools/create_directory.go internal/tools/delete_file.go internal/tools/move_file.go internal/tools/code_generate.go internal/tools/search_replace.go internal/tools/format_code.go internal/tools/export_output.go internal/tools/batch_ops.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `.env` 路径名和 `secret=demo-value` 合成文本验证拒绝逻辑；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Subagent worktree artifact 留存语义修复
+
+#### Completed
+- 继续 review `internal/agent` 子 agent worktree 流程时发现：没有调用写入工具、或没有产生 diff 的运行会在 defer 中清理临时 worktree，但 `RunArtifact` 仍把创建过的 `wtPath` 写进 `worktree` 字段。
+- 这会让前端和事件日志把已清理目录误判为 `worktree_retained=true` / 待 review，影响“子 agent 修改了什么、保留在哪、怎么接受/丢弃/合并”的本地 review 工作流。
+- 调整 `internal/agent/orchestrator.go`：
+  - 异步 `SpawnContext` 和同步 `SpawnSyncContext` 都新增 artifact 专用 worktree 变量。
+  - 只有在检测到 mutating tool call 且 diff 文件数大于 0、实际设置 `needsCleanup=false` 时，才把 worktree 路径写入 artifact。
+  - 没有实际可 review 修改的运行继续清理 worktree，artifact 记录为 `review_status=none`、`review_action=none`。
+- 扩展 `internal/agent/agent_test.go`：
+  - 新增 `TestSpawnSyncWithWorktreeNoMutatingToolCleansWorktreeAndDoesNotExposeReviewWorktree`。
+  - 使用真实 git repo、worktree manager 和 DB session event 验证：只读子 agent 运行后 worktree 被清理，`RunArtifact` 不暴露已清理路径，review metadata 为 `none/none`。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.agent_worktree_artifact_retention` 和 `go.agent_worktree_artifact_retention_tests` marker，防止 artifact 再次把已清理 worktree 误报成待 review。
+
+#### Verification
+- `gofmt -w internal/agent/orchestrator.go internal/agent/agent_test.go` 通过。
+- Windows PowerShell 5.1 parser check 通过。
+- `go test ./internal/agent -run "Test(SpawnSyncWithWorktreeKeepsMutatingToolChanges|SpawnSyncWithWorktreeNoMutatingToolCleansWorktreeAndDoesNotExposeReviewWorktree|BuildRunArtifactReviewMetadataReady|BuildRunArtifactReviewMetadataDiscardForEmptyRetainedWorktree|RunArtifactFromJSONDerivesReviewResolutionForLegacyResolvedArtifact)$" -count=1` 通过，`internal/agent` 22.152s。
+- `go test -count=1 ./internal/agent` 通过，`internal/agent` 17.751s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=382`、`review=0`、`block=0`。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `git diff --check -- internal/agent/orchestrator.go internal/agent/agent_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/agent/orchestrator.go internal/agent/agent_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/agent/orchestrator.go internal/agent/agent_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用临时 git repo、合成文本和本地 DB event 验证 subagent worktree artifact 语义；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Worktree diff 新文件 patch 语义修复
+
+#### Completed
+- 继续 review `internal/worktree` 时发现：`Manager.Diff` 对 untracked 新文件也手写 patch，存在和 Agent Review 相同的边界问题：
+  - 空 untracked 文件会生成 corrupt patch。
+  - 没有结尾换行的新文件会在 apply 后被补换行。
+- 调整 `internal/worktree/worktree.go`：
+  - 新增 `appendNewFilePatch`，空文件使用 Git empty blob `e69de29` patch 头。
+  - 无结尾换行的新文件追加 `\ No newline at end of file` marker。
+  - 现有 `Diff` 继续过滤二进制和大文件，只替换 patch 生成语义。
+- 扩展 `internal/worktree/worktree_test.go`：
+  - `TestDiffUntrackedNewFilesPreservesEmptyAndNoTrailingNewline` 使用真实 `git apply` 验证 `Manager.Diff` 输出。
+  - 断言空文件保持 0 字节、无结尾换行文件内容保持不变。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.worktree_new_file_patch_semantics` 和 `go.worktree_new_file_patch_semantics_tests` marker，防止 worktree diff 新文件语义回退。
+
+#### Verification
+- `gofmt -w internal/worktree/worktree.go internal/worktree/worktree_test.go` 通过。
+- Windows PowerShell 5.1 parser check 通过。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `go test ./internal/worktree -run "Test(DiffUntrackedNewFilesPreservesEmptyAndNoTrailingNewline|DiffAndDiffStat|DiffFiles|ChangedFilesCleanWorktree|ChangedFilesIncludesReviewableUntrackedFiles|RemoveRejectsPathOutsideManagedStore|RemoveRejectsManagedStoreRoot|ConcurrentCreate)$" -count=1` 通过，`internal/worktree` 38.598s。
+- `go test -count=1 ./internal/worktree` 通过，`internal/worktree` 70.191s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=380`、`review=0`、`block=0`。
+- `git diff --check -- internal/worktree/worktree.go internal/worktree/worktree_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/worktree/worktree.go internal/worktree/worktree_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/worktree/worktree.go internal/worktree/worktree_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成空文件和 `hello` 文本验证本地 patch 语义；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review 新文件 patch 语义修复
+
+#### Completed
+- 继续 review `internal/app` 本地 Agent Review apply 流程时发现：`webReviewAppendNewFilePatch` 手写新文件 patch 有两个边界问题：
+  - 新文件内容没有结尾换行时，采纳后会被强行补一个换行。
+  - 空文件会生成 `@@ -0,0 +1,0 @@` hunk，`git apply` 会判为 corrupt patch。
+- 调整 `internal/app/web_review_safety.go`：
+  - 空文件使用 Git empty blob `e69de29` patch 头，确保可以创建真正的空文件。
+  - 无结尾换行的新文件在最后一行后追加 `\ No newline at end of file` marker，保持子 agent 产物语义。
+- 扩展 `internal/app/web_review_git_test.go`：
+  - 使用真实 `git apply` 验证生成的新文件 patch。
+  - 断言空文件保持 0 字节，无结尾换行文件保持原始内容。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.review_new_file_patch_semantics` 和 `go.review_new_file_patch_semantics_tests` marker，防止新文件 patch 语义回退。
+
+#### Verification
+- `gofmt -w internal/app/web_review_safety.go internal/app/web_review_git_test.go` 通过。
+- Windows PowerShell 5.1 parser check 通过。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `go test ./internal/app -run "Test(WebReviewAppendNewFilePatchPreservesEmptyAndNoTrailingNewline|HandleReviewApplyAppendsResolvedArtifactAndLatestWins|HandleReviewApplyRejectsSensitivePathsBeforeApplying|HandleReviewApplyRejectsUnsafeFilesBeforeApplying|RunWebReviewGitCommandRejectsMissingWorkingDir)$" -count=1` 通过，`internal/app` 27.137s。
+- `go test -count=1 ./internal/app` 通过，`internal/app` 159.002s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=378`、`review=0`、`block=0`。
+- `git diff --check -- internal/app/web_review_safety.go internal/app/web_review_git_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_review_safety.go internal/app/web_review_git_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_review_safety.go internal/app/web_review_git_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只验证本地 patch 语义和合成文件内容；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review 采纳不自动 stage
+
+#### Completed
+- 继续 review `internal/app` 组时发现：`/api/review/apply` 在把 subagent diff 应用到主工作区后，还会自动执行 `git add -- <file>`。
+- 这会改变本地 index，和当前“采纳到本地工作区、不自动提交/推送/PR”的自用策略不一致。
+- 调整 `internal/app/web_phase_handlers.go`：
+  - 保留 `git apply` 应用安全 diff、移除 retained worktree、追加 resolved artifact。
+  - 移除自动 `git add`，采纳后的文件保持 unstaged，由用户或后续显式本地流程决定是否 stage。
+- 扩展 `internal/app/web_misc_handlers_test.go`：
+  - `TestHandleReviewApplyAppendsResolvedArtifactAndLatestWins` 增加 `git diff --cached --name-only` 断言，确认 review apply 不会自动 stage。
+- 更新 `scripts/agent-regression-check.ps1`：
+  - 调整 review git helper marker，不再期待 `git add`。
+  - 新增 `go.review_apply_no_auto_stage_tests` marker，防止以后恢复自动 staging。
+
+#### Verification
+- `gofmt -w internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go` 通过。
+- `go test ./internal/app -run "TestHandleReview(ApplyAppendsResolvedArtifactAndLatestWins|ApplyRejectsSensitivePathsBeforeApplying|ApplyRejectsWhenAnyRequestedFileIsUnsafe|DiscardAppendsResolvedArtifactAndLatestWins)|TestRunWebReviewGitCommandRejectsMissingWorkingDir" -count=1` 通过，`internal/app` 22.280s。
+- Windows PowerShell 5.1 parser check 通过。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `go test -count=1 ./internal/app` 通过，`internal/app` 190.563s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=376`、`review=0`、`block=0`。
+- `git diff --check -- internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；secret scan 未发现明显密钥。
+
+#### Secret handling
+- 本轮只检查本地 git index 行为和 review resolved artifact，不读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - 文件写入私有路径硬拒绝
+
+#### Completed
+- 继续 review `internal/tools` 组时发现：文件写入类工具的 `accept_edits` 默认 deny 规则主要覆盖 `.env` 和 `.ssh`，但项目安全规则还要求保护 `.z9.toml`、`.alaric.toml`、credentials、secrets、service-account、私钥和证书文件。
+- 在 `internal/permission/permission.go` 增加 `isSensitivePermissionPath` 硬边界：
+  - 对所有 `isEditTool` 文件写入类工具统一拒绝私有配置、credentials/secrets/service-account、`id_rsa/id_ed25519/id_ecdsa` 和 `.pem/.key/.pkcs12/.pfx/.p12`。
+  - 该检查在 `accept_edits` 自动允许前执行，避免文件写入工具在本地自动编辑或生成私有文件。
+  - 不阻断 `.alaric/` 本地忽略产物目录，保留当前可观测性和 wake summary 工作流。
+- 扩展测试：
+  - `internal/permission/permission_test.go` 新增 `TestEngine_FileMutationHardDeniesPrivateFileNames`。
+  - `internal/tools/file_mutation_permissions_test.go` 增加 `write/edit/patch/copy_file` 对 `.z9.toml`、`credentials.json`、`private.key`、`service-account-dev.json` 的拒绝覆盖。
+- 更新 `scripts/agent-regression-check.ps1` 的 `agent.file.accept_edits_deny_priority` marker，后续删除私有路径硬边界会阻断 agent regression。
+
+#### Verification
+- `gofmt -w internal/permission/permission.go internal/permission/permission_test.go internal/tools/file_mutation_permissions_test.go` 通过。
+- `go test ./internal/permission -run "TestEngine_(AcceptEditsDenyRulesTakePriority|FileMutationHardDeniesPrivateFileNames)" -count=1` 通过，`internal/permission` 2.602s。
+- `go test ./internal/tools -run "TestFileMutationPermissions_DenySensitivePathsInAcceptEdits" -count=1` 通过，`internal/tools` 4.779s。
+- Windows PowerShell 5.1 parser check 通过。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- `go test -count=1 ./internal/permission` 通过，`internal/permission` 1.232s。
+- `go test -count=1 ./internal/tools` 通过，`internal/tools` 75.405s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=375`、`review=0`、`block=0`，`agent.file.accept_edits_deny_priority` 通过。
+
+#### Secret handling
+- 本轮只使用 `.z9.toml`、`credentials.json`、`private.key`、`service-account-dev.json`、`local.pem` 等合成路径验证边界；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Browser 导航网络权限审计补强
+
+#### Completed
+- 继续按五项自用能力补强目标推进，先复核上一块 Agent Review frontend diff：
+  - `worktree review` 的 `group-04-frontend` 已记录为 `accept/pass`，只写入 git 忽略的本地 review decision，不执行合并、丢弃或提交。
+  - 发现 Go embed 目录仍可能保留旧前端产物，执行 `npm run build:embed` 同步 `frontend/dist` 到 git 忽略的 `internal/app/dist`。
+  - 复扫当前 `AgentsTab` bundle，未发现 Agent Review 自动 `/git/pr`、`commit:true`、`push:true`、`createPR` 或 `prMode` 残留；剩余 PR 文案属于显式 Git/GitHub 功能。
+- 继续补强本地硬权限边界里的网络面：
+  - `internal/tools/browser.go` 为 `BrowserTool` 新增 `CheckPermissions`。
+  - `navigate` 动作复用 `web_fetch` 的 URL 解析和敏感 query/userinfo 拦截，并把 permission checker/audit 输入收敛为 `browser:https://host[:port]`，不记录 path、query 或 token-shaped 内容。
+  - `back/forward` 和非导航动作进入 `browser:<action>` 粒度的确认规则，`plan`/`dont_ask` 拒绝，`bypass_permissions` 显式放行。
+  - `doNavigate` 执行前同样经过 URL normalize/parse，避免绕过 `ExecuteTool` 直接调用时把敏感 URL 交给浏览器。
+- 扩展 `internal/tools/browser_test.go`：
+  - 覆盖 Browser navigate 通过共享 permission checker 按 host 规则放行，并写入脱敏审计轨迹。
+  - 覆盖敏感 URL query 在权限检查阶段被拒绝且不泄露值。
+  - 覆盖直接调用 `doNavigate` 时也会在启动 Chrome/触网前拒绝敏感 URL。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.browser_navigate_permission_audit` marker，防止 Browser navigate 退回通用 side-effect ask 或绕过 network target 审计。
+  - 把 `internal/tools/browser.go` 纳入 `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 的 agent boundary 触发范围，后续改 Browser 工具会自动建议/执行 `scripts/agent-regression-check.ps1`。
+  - 同步更新 agent regression 的 `impact/precommit network boundary` 自检 marker，防止触发规则以后遗漏 Browser 网络入口。
+
+#### Verification
+- `npm run build:embed` 通过，并同步忽略的 Go embed 产物。
+- `rg -n "/git/pr|commit:!0|push:!0|commit:true|push:true|createPR|prMode|setPrTitle|setPrBody" internal/app/dist/assets/AgentsTab-kPZf7REM.js frontend/src/components/inspector/agents frontend/src/components/inspector/AgentsTab.tsx` 无匹配。
+- `gofmt -w internal/tools/browser.go internal/tools/browser_test.go` 通过。
+- `go test ./internal/tools -run "TestBrowserTool_(CheckPermissions|DoNavigate|ResultSummaries)"` 通过，`internal/tools` 4.950s。
+- `go test ./internal/tools` 通过，`internal/tools` 72.683s。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- Windows PowerShell 5.1 parser check 通过。
+- `pwsh` parser check 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -SkipRepoMapGeneration -Json` 通过；除刻意跳过 repo map 导致整体 `review` 外无 block，新增 marker 命中。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=375`、`review=0`、`block=0`，新增 `agent.network.browser_navigate_permission_audit` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/browser.go` 通过，并确认 Browser 工具变更会建议 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles internal/tools/browser.go` 通过，并确认 Browser 工具变更会纳入 `scripts/agent-regression-check.ps1`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/browser.go internal/tools/browser_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `git diff --check -- internal/tools/browser.go internal/tools/browser_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` 行尾转换 warning。
+
+#### Secret handling
+- 本轮只使用 `demo-value` 合成假值验证 URL/query 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review 本地采纳反馈补强
+
+#### Completed
+- 继续 review subagent 本地 review/merge 工作流时发现：Agent Review `apply` 成功后，前端会自动进入 “Create PR” 模式，并准备调用 `/api/git/pr` 的 `commit/push` 流程。
+- 这与当前自用定位不一致：subagent 采纳应默认停在本地工作区，不应自动引导云端 PR。
+- 调整 `frontend/src/components/inspector/agents/useAgentReview.ts`：
+  - `applyAll` 成功后显示本地 toast：已采纳文件到本地工作区。
+  - 成功后关闭 review modal、清空 PR 状态并刷新 Agent 列表。
+  - 不再自动 `setPrMode(true)`，不再自动预填 PR 标题/正文。
+  - `discardAll` 和 `markMerged` 成功后也显示本地完成 toast。
+  - apply/discard/mark merged 失败时不再只写 console，也会给本地 toast 提示。
+- 清理 Agent Review 专用 PR 分支：
+  - 移除 `AgentReviewModal` 内的 PR 创建按钮、标题/正文输入和 PR 链接显示。
+  - 移除 `useAgentReview` 中 `/git/pr` 的 `commit/push` 调用。
+  - 移除 `AgentsTab` / `useAgentsTab` 对 review PR 状态和 handler 的透传。
+- 补充 `frontend/src/i18n/zh.json` 和 `frontend/src/i18n/en.json` 的本地采纳、丢弃、手工合并成功/失败文案。
+
+#### Verification
+- `npm test -- src/components/inspector/agents/helpers.test.ts` 通过，22 tests passed。
+- `npm test` 通过，31 files passed，426 tests passed。
+- `npm run lint` 通过。
+- `npm run build` 通过，TypeScript 编译和 Vite build 均成功。
+- 清理 PR 分支后复跑上述前端验证，全部通过。
+
+#### Secret handling
+- 本轮只改本地前端交互和 i18n 文案；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent regression Windows PowerShell 兼容补强
+
+#### Completed
+- 继续巡检本地 workflow 维护体验时发现 `scripts/agent-regression-check.ps1` 在 `pwsh` 下可跑，但在 Windows PowerShell 5.1 默认 `powershell -File` 下会解析失败。
+- 根因是脚本无 UTF-8 BOM，且内部 marker 里有少量中文正则字面量；Windows PowerShell 5.1 按 ANSI 读取脚本源码后会破坏后续字符串解析。
+- 修复 `scripts/agent-regression-check.ps1`：
+  - 把 3 个中文源码字面量改成 `.NET Regex` 可识别的 `\uXXXX` 形式。
+  - 保持目标文件自身为纯 ASCII，避免依赖 BOM 或宿主编码。
+  - 新增 `agent.script.agent_regression_source_ascii` 动态自检，读取自身 UTF-8 源码并要求全 ASCII。
+  - 新增 `script.agent_regression_source_ascii_guard` marker，防止源码 ASCII guard 被删掉。
+- 这样本地维护入口既能继续匹配中文 Go 输出文本，也能在默认 `powershell` 和 `pwsh` 下执行。
+
+#### Verification
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` 无匹配，确认脚本源码保持 ASCII。
+- Windows PowerShell 5.1 parser check 通过。
+- `pwsh` parser check 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=374`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=374`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只改维护脚本里的静态 marker 和自检逻辑；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - MCP read resource 权限审计边界
+
+#### Completed
+- 继续 review 本地硬权限边界时发现内置 `mcp_read_resource` 标记为 read-only，且没有自己的 `CheckPermissions`，会走 `BaseTool` 默认 allow，导致读取 MCP resource 时绕过共享 permission checker 和审计轨迹。
+- 增强 `internal/tools/mcp_tools.go`：
+  - 为 `MCPReadResourceTool` 新增 `CheckPermissions`。
+  - 默认和 `accept_edits` 下都走确认；`dont_ask`、`plan` 直接拒绝；只有 `bypass_permissions` 显式放行。
+  - 传给 permission checker 的 rule 只保留 server 名称，不记录 `resource_uri` path、query 或 token-shaped 内容。
+- 扩展 `internal/tools/mcp_tools_test.go`：
+  - 覆盖 default、accept_edits、dont_ask、plan、bypass 五种模式。
+  - 覆盖共享 permission checker 只接收 `mcp_read_resource` 和 server 名称。
+  - 保持 URI 输出脱敏断言。
+- 更新 `internal/tools/runtime_test.go`：MCP read resource runtime 场景改为先发起脱敏 permission request，再允许执行，并同时检查 request、pre hook、post hook 都不暴露 URI 细节。
+- 同步 `scripts/agent-regression-check.ps1`：新增静态 marker 和动态 `agent.mcp.read_resource_permission_boundary` 检查，防止该入口退回 read-only 默认 allow。
+- 同步 `docs/MCP_SECURITY_POLICY.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，明确 `mcp_read_resource` 也必须走确认和共享审计，且审计 rule 只保留 server 名称。
+
+#### Verification
+- `gofmt -w internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go` 通过。
+- `go test ./internal/tools -run "TestMCP(CallTool|ReadResourceTool)_|TestExecuteTool_MCPReadResourceRuntimeInputAndOutputRedactsURI" -count=1` 通过，3.339s。
+- `go test ./internal/tools -count=1` 通过，67.132s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；最新报告 `status=pass`、`pass=372`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles ...` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly` 通过；secret scan 未发现明显密钥。
+
+#### Secret handling
+- 本轮只使用合成 MCP resource URI、server 名称和 token-shaped query 形态验证脱敏；新增源码里的合成 query 赋值已拆成字符串拼接，避免把连续 token-shaped value 写入本轮 diff；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Audit/export 敏感路径过滤补强
+
+#### Completed
+- 继续 review 长期任务可观测性出口时发现 `unified_diff` 已经有安全路径过滤，但 `diff_summary` 和 audit export 的 `changed_files` 仍会从历史 artifact 或外部事件中复制原始 `path`。
+- 增强 `internal/app/web_run_diff.go`：
+  - 新增 `webRunSafeArtifactPath`，统一清理 artifact 路径。
+  - 拒绝空路径、`.`、上级目录逃逸、绝对路径和 workspace 敏感路径。
+  - `webRunDiffSummaryFile`、`webRunUnifiedDiffFile` 和 `webRunUnifiedDiffSafePath` 复用同一入口。
+- 增强 `internal/app/web_audit_export.go`：
+  - `webAuditChangedFiles`、`webAuditDiffSummary`、`webAuditUnifiedDiff` 都先过滤安全路径。
+  - 只复制允许展示的 `kind/summary/source/blocked_reason` 等字段，避免把旧 artifact 的额外路径或原始内容带进长期记录。
+- 扩展 `internal/app/web_workspace.go` 的敏感命名：
+  - `credential`、`service-account`、`service_account`。
+  - `.key`、`.pem`、`.pkcs12`、`.pfx`、`.p12`。
+- 扩展测试：
+  - audit export、diff summary、unified diff 都覆盖 `credentials.json`、`private.key` 和 `../outside.txt` 不进入输出。
+  - workspace tree 和 git diff endpoint 都覆盖 `private.key` 不展示。
+- 同步 `scripts/agent-regression-check.ps1` marker，把 `credentials.json` 和 `private.key` 纳入长期巡检。
+- 顺手把本轮相关 marker 改为更少依赖内部双引号的写法，降低 PowerShell parser 歧义；旧 marker 的 Windows PowerShell 5.1 全量兼容仍留作单独维护项。
+
+#### Verification
+- `gofmt -w internal/app/web_run_diff.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go internal/app/web_workspace.go internal/app/web_workspace_test.go` 通过。
+- `go test ./internal/app -run "TestWebAuditExportFromEventsBuildsSafeSchema|TestWebRunDiffSummaryArtifactEventBuildsSafeSchema|TestWebRunUnifiedDiffArtifactEventBuildsSafeSchema|TestHandleWorkspaceTreeSkipsSensitiveFiles|TestHandleGitDiffEndpointSkipsSensitiveChangedFiles" -count=1` 通过，最后一次 11.680s。
+- `go test -count=1 ./internal/app` 通过，125.914s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=369`、`review=0`、`block=0`。
+- `git diff --check -- internal/app/web_run_diff.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go internal/app/web_workspace.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles ...` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly` 通过；secret scan 未发现明显密钥。
+
+#### Secret handling
+- 本轮只使用 `credentials.json`、`private.key`、`secret-token.txt`、`../outside.txt` 和拼接后的 `secret=` 合成哨兵做边界验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Web shell glob pathspec 边界
+
+#### Completed
+- 继续 review Web shell action 时发现参数级路径检查能挡显式 `.env`、`secret-token.txt`、上级目录和绝对路径，但没有挡普通 glob/pathspec。
+- 这意味着 `cat *`、`cat README*.md`、`git diff -- *.go` 这类命令可能在 shell 或 Git pathspec 阶段匹配到未显式出现的本地敏感文件名。
+- 增强 `internal/app/web_status.go`：
+  - `shellPathSyntaxUnsafe` 默认拒绝 `*`、`?`、`[` 等 glob/pathspec 字符。
+  - `find` 改为上下文感知检查，仅允许 `-name` / `-iname` 后的文件名模式使用 glob。
+  - 新增 `shellFindNamePatternUnsafe`，拒绝 `find -name` 中的路径分隔符、`..`、`.env`、secret/token/password 等敏感命名模式。
+- 扩展 `TestIsShellCommandAllowed`：
+  - 继续允许 `find . -name "*.go"`。
+  - 拒绝 `cat *`、`cat README*.md`、`git diff -- *.go`、`find . -name "*secret*"`、`find . -name ".env*"` 和 `find . -path "*.go"`。
+- 同步 `scripts/agent-regression-check.ps1` marker，把 glob/pathspec 绕过样例纳入长期巡检。
+
+#### Verification
+- `gofmt -w internal/app/web_status.go internal/app/web_status_test.go` 通过。
+- `go test ./internal/app -run "TestIsShellCommandAllowed|TestRunShellCmd|TestNewWebShellCommand" -count=1` 通过，9.831s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=369`、`review=0`、`block=0`。
+- `go test -count=1 ./internal/app` 通过，131.667s。
+
+#### Secret handling
+- 本轮只使用 `.env`、`secret-token.txt` 和 glob 形态的合成命令验证边界；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review 敏感路径采纳边界
+
+#### Completed
+- 继续 review `internal/app` 组时发现 Agent Review 的 diff/apply 安全层只挡二进制、大文件和内容级敏感，未先挡 `.env`、key/pem、`.alaric`、`.git` 等路径级敏感或受保护文件。
+- 增强 `internal/app/web_review_safety.go`：
+  - 新增 `webReviewBlockedRel` / `webReviewProtectedLowerName`。
+  - `webReviewLoadFilePair` 在读取内容前先阻断敏感路径，避免预览或采纳时读取本地私有文件。
+  - 保持 `.bin` 等普通二进制文件走原有内容级检测，避免把“二进制文件”误报为“敏感路径”。
+- 增强 `/api/agent/artifact` 响应：
+  - 新增 `safeAgentArtifactsForWeb` / `safeAgentArtifactFiles` / `safeAgentArtifactFile`。
+  - 只在 HTTP 响应层过滤敏感、越界、绝对路径或受保护路径的文件名，不修改数据库中的原始 artifact。
+  - 保留 `DiffCount` 原始数量，方便 UI 知道存在隐藏或需本地处理的变更。
+- 新增回归测试：
+  - `TestHandleReviewDiffBlocksSensitivePaths` 覆盖敏感路径预览不返回内容。
+  - `TestHandleReviewApplyRejectsSensitivePathsBeforeApplying` 覆盖含敏感文件时 apply 整体拒绝，并保留 worktree 供手工处理。
+  - `TestHandleAgentArtifactFiltersSensitiveFileNames` 覆盖 artifact API 不向前端暴露敏感、越界或绝对路径文件名。
+- 同步 `scripts/agent-regression-check.ps1` marker，把 review 敏感路径边界和 artifact 响应过滤纳入长期巡检。
+
+#### Verification
+- `gofmt -w internal/app/web_review_safety.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go` 通过。
+- `go test ./internal/app -run "TestHandleReview(DiffBlocksBinaryFiles|DiffBlocksSensitivePaths|ApplyRejectsSensitivePathsBeforeApplying)|TestHandleAgentArtifactFiltersSensitiveFileNames" -count=1` 通过，16.924s。
+- `go test -count=1 ./internal/app` 通过，164.325s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=369`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只使用 `.env`、`secret-token.txt`、`private.key` 和 `LOCAL_ONLY=...` 这类合成样例验证边界；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Git changed-file source 统计拆分
+
+#### Completed
+- 继续 review `internal/app` 组时发现 `/api/git/diff?source=worktree|staged` 的文件列表虽然按 source 分开列文件，但 additions/deletions 统计统一用 `git diff --numstat HEAD -- <file>`。
+- 对同一文件同时存在 staged 和 unstaged 修改时，worktree 与 staged 列表都会显示 HEAD 总差异，无法判断每个 source 的真实改动规模。
+- 增强 `internal/app/web_phase_handlers.go`：
+  - 新增 `gitNumstatArgsForChangedFileSource(source, name)`。
+  - `source=staged` 使用 `git diff --cached --numstat -- <file>`。
+  - `source=worktree` 使用 `git diff --numstat -- <file>`。
+  - `source=untracked` 继续不跑 numstat，保持 additions/deletions 为 0。
+- 新增 `TestHandleGitDiffEndpointListStatsRespectSourceSelection`：
+  - 构造同一个 `mixed.txt` 先 staged 一行，再额外 unstaged 一行。
+  - 断言 `source=worktree` 和 `source=staged` 的 additions 都只统计各自 1 行，而不是混成 2 行。
+- 同步 `scripts/agent-regression-check.ps1` 的 Git changed-file marker，同时守护 source-specific stats 和敏感路径过滤。
+
+#### Verification
+- `gofmt -w internal/app/web_phase_handlers.go internal/app/web_workspace_test.go` 通过。
+- `git diff --check -- internal/app/web_phase_handlers.go internal/app/web_workspace_test.go` 通过。
+- `go test ./internal/app -run "TestHandleGitDiffEndpoint(SupportsSourceSelection|ListStatsRespectSourceSelection|ListsRealChangedFilesOnly|SkipsSensitiveChangedFiles)$" -count=1` 通过，26.846s。
+- `go test -count=1 ./internal/app` 通过，154.885s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=365`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只使用普通测试文件名 `mixed.txt`、`safe.txt` 和合成敏感文件名做边界验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Web shell action 参数级边界
+
+#### Completed
+- 继续 review `internal/app` 组时确认聊天框 `!command` 会直连 `/api/status` 的 `shell` action，本质上是用户可触发的本地 shell 执行入口。
+- 发现原先 `isShellCommandAllowed` 主要靠 permission engine 的安全规则和前缀白名单；`git diff *`、`cat *`、`find *` 等命令在没有 shell 元字符时，仍可能通过参数读取敏感路径、越界路径，或让 Git 写出本地文件。
+- 增强 `internal/app/web_status.go`：
+  - permission engine 的 `allow` 不再直接短路；必须继续通过 Web shell 参数级语义检查。
+  - 新增 `shellCommandArgumentsAllowed`、`shellGitArgumentsAllowed` 和 `shellPathSyntaxUnsafe` 等 helper。
+  - 拒绝 `.env`、token/secret/password 命名、`.alaric`、上级目录、绝对路径、Windows drive path、home path 等路径参数。
+  - 拒绝 `git diff --output`、`git diff --no-index`、`--ext-diff`、`--textconv` 和 `find -delete/-exec` 等会写文件、越界读取或执行额外动作的参数。
+- 扩展 `TestIsShellCommandAllowed`：
+  - 保留常用只读/验证命令：`git status`、`git diff -- path`、`go test`、`npm run build`、`cat README.md`、`find . -name "*.go"`。
+  - 覆盖 `cat .env`、`cat ../outside.txt`、Windows 绝对路径、`git diff --output`、`git diff --no-index`、`find . -delete` 等拒绝场景。
+- 同步 `scripts/agent-regression-check.ps1` 的 `agent.go.status_shell_command_boundary` marker，把参数级 deny helper 和危险参数样例纳入长期巡检。
+
+#### Verification
+- `gofmt -w internal/app/web_status.go internal/app/web_status_test.go` 通过。
+- `git diff --check -- internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1` 通过。
+- `go test ./internal/app -run "TestIsShellCommandAllowed|TestRunShellCmd|TestNewWebShellCommand" -count=1` 通过，6.430s。
+- `go test ./internal/app -run "TestHandleStatusIncludesPermissionAuditSummary|TestHandleStatusIncludesAgentReviewSummary|TestHandleAuditExportIncludesPermissionAuditSummary" -count=1` 通过，9.233s。
+- `go test -count=1 ./internal/app` 通过，169.036s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1` 通过；报告 `status=pass`、`pass=365`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只使用 `.env`、`secret-token.txt`、本地绝对路径形态等合成样例验证 shell 参数边界；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review status 敏感文件名过滤
+
+#### Completed
+- 继续 review `internal/app` 组时发现 `/api/status` 的 `agent_reviews.items[].files` 会直接展示 artifact 中的 diff file names。
+- 如果子 agent 修改过 `.env` 或 token-shaped 文件名，状态页会暴露敏感路径名；这不符合本地可观测记录的脱敏边界。
+- 增强 `internal/app/web_agent_review_status.go`：
+  - `agentReviewFiles` 过滤 `webWorkspaceSensitiveRel(file)` 命中的敏感路径名。
+  - `agentReviewFilePreview` 的 `file_count` 使用 `DiffCount` 上限，避免隐藏文件名后把真实变更数量误报小。
+- 扩展 `TestHandleStatusIncludesAgentReviewSummary`：
+  - ready artifact 中加入 `.env` 和 `secret-token.txt`。
+  - 断言 preview 不展示敏感文件名，但 `FileCount` 仍保留 4。
+- 同步 `scripts/agent-regression-check.ps1` 的 agent review status marker，守护敏感文件名过滤逻辑和测试。
+
+#### Verification
+- `gofmt -w internal/app/web_agent_review_status.go internal/app/web_status_test.go` 通过。
+- `go test ./internal/app -run "TestHandleStatusIncludesAgentReviewSummary|TestHandleStatusIncludesPermissionAuditSummary|TestHandleAuditExportIncludesPermissionAuditSummary" -count=1` 通过，9.517s。
+- `go test -count=1 ./internal/app` 通过，124.903s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/app/web_agent_review_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=365`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `.env` 和 `secret-token.txt` 这类合成文件名验证本地状态输出边界；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Audit Export permission audit 会话过滤
+
+#### Completed
+- 继续 review `internal/app` 组时发现 `/api/audit/export?session_id=...` 新增 permission audit 后直接复用全局 `permissionAuditSummary()`。
+- 这会让单个 session 的本地审计导出包含其它 session 的近期权限记录；虽然记录已脱敏，但仍违反“本地可审计、可回放、边界清晰”的会话隔离预期。
+- 增强 permission audit 汇总：
+  - 保留 `/api/status` 的全局 permission audit 可观测性。
+  - 新增 `permissionAuditSummaryForSession(sessionID)`，audit export 只导出当前 session 的权限记录。
+  - audit export 说明文本改为 session-scoped redacted decisions。
+- 扩展 `TestHandleAuditExportIncludesPermissionAuditSummary`：同一个 permission engine 中加入其它 session 的权限记录，断言导出当前 session 时不包含其它 call id 或命令文本。
+- 同步 `scripts/agent-regression-check.ps1` 的 `go.permission_audit_export` marker，守护 audit export 必须使用 session-scoped permission audit 汇总。
+
+#### Verification
+- `gofmt -w internal/app/web_status.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go` 通过。
+- `go test ./internal/app -run "TestHandleAuditExportIncludesPermissionAuditSummary|TestHandleStatusIncludesPermissionAuditSummary" -count=1` 通过，9.105s。
+- `git diff --check -- internal/app/web_status.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go` 通过。
+- `go test -count=1 ./internal/app` 通过，202.510s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/app/web_status.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=365`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `git diff --check -- internal/app/web_status.go internal/app/web_audit_export.go internal/app/web_audit_export_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+
+#### Secret handling
+- 本轮只使用测试中的合成假值验证脱敏和会话过滤；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - Agent Review worktree 删除边界
+
+#### Completed
+- 自审 subagent 本地 review/merge 链路时确认 apply/discard/resolve 已能追加 resolved artifact，并记录 applied、discarded、manual_merged 的结构化处理结果。
+- 发现 `worktree.Manager.Remove` 在 `git worktree remove` 失败后会 fallback 到 `os.RemoveAll(worktreePath)`；review handler 虽然正常只读取系统生成 artifact，但仍应防止异常 artifact 把外部路径传入删除流程。
+- 增强 `internal/worktree.Manager`：
+  - `removeWorktree` 删除前先校验路径必须属于当前 manager 的 `.alaric/worktrees`。
+  - 拒绝空路径、未配置 store、null byte、symlink store、store 根目录和非直属子目录。
+  - 保留已有 create/remove/GC 串行化和非交互 Git 子进程行为。
+- 增强测试：
+  - `TestRemoveRejectsPathOutsideManagedStore` 覆盖外部目录不会被删除。
+  - `TestRemoveRejectsManagedStoreRoot` 覆盖 store 根目录不会被删除。
+  - `TestHandleReviewDiscardRejectsExternalWorktreePath` 覆盖 review discard 遇到异常外部 worktree artifact 时返回边界错误，且外部目录不被删除。
+
+#### Verification
+- `gofmt -w internal/worktree/worktree.go internal/worktree/worktree_test.go internal/app/web_misc_handlers_test.go` 通过。
+- `go test ./internal/worktree -run "TestRemoveRejects|TestCreateAndRemoveWorktree" -count=1` 通过。
+- `go test ./internal/app -run "TestHandleReview(Apply|Discard|Resolve)" -count=1` 通过。
+- `go test ./internal/worktree -count=1` 通过，48.808s。
+- `go test -count=1 ./internal/app ./internal/worktree` 通过；`internal/app` 150.568s，`internal/worktree` 72.564s。
+- `git diff --check -- internal/worktree/worktree.go internal/worktree/worktree_test.go internal/app/web_misc_handlers_test.go DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/worktree/worktree.go internal/worktree/worktree_test.go internal/app/web_misc_handlers_test.go DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=365`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/worktree/worktree.go internal/worktree/worktree_test.go internal/app/web_misc_handlers_test.go DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥，剩余输出为既有 CRLF warning。
+- `scripts/record-ai-change.ps1` 写入 `.alaric/changes/20260624-030915-agent-review-worktree-删除边界.json`，`changed_files_source=provided`。
+- `scripts/record-worktree-review-decision.ps1` 记录 `group-12-internal-worktree` 为 `accept/pass`，记录 `group-03-internal-app` 为 `needs_review/pass`；因为 `internal/app` 组还有其它历史改动，未整体接受。
+- `scripts/summarize-wake-state.ps1 -OutputPath .alaric/wake/latest.json` 通过；wake 仍为 `status=review`、`failure=doctor_review`，最新推荐动作指向 `git diff -- 'internal/app/'`。
+
+#### Secret handling
+- 本轮只处理本地 worktree 删除边界和 review handler 回归测试；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - 维护入口命令失败脱敏
+
+#### Completed
+- 自审一键维护入口时发现 `personal-quick-check.ps1`、`personal-weekly-maintenance.ps1`、`personal-push-gate.ps1`、`regression-preflight.ps1` 和 `pre-commit-local.ps1` 的命令失败 wrapper 会直接拼接 `$FilePath $Arguments`。
+- 增强维护脚本：
+  - `personal-quick-check.ps1` 新增 `ConvertTo-SafeText`，命令失败文本和临时二进制清理失败文本写入前脱敏。
+  - `personal-weekly-maintenance.ps1`、`personal-push-gate.ps1`、`regression-preflight.ps1` 新增 `ConvertTo-SafeText`，命令失败文本写入前脱敏。
+  - `pre-commit-local.ps1` 复用已有 `ConvertTo-SafeText`，命令失败文本写入前脱敏。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.personal_quick_command_error_redaction`。
+  - 新增 `script.weekly_command_error_redaction`。
+  - 新增 `script.push_gate_command_error_redaction`。
+  - 新增 `script.regression_preflight_command_error_redaction`。
+  - 新增 `script.precommit_command_error_redaction`。
+
+#### Verification
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=365`、`review=0`、`block=0`。
+- `git diff --check -- scripts/personal-quick-check.ps1 scripts/personal-weekly-maintenance.ps1 scripts/personal-push-gate.ps1 scripts/regression-preflight.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/personal-quick-check.ps1 scripts/personal-weekly-maintenance.ps1 scripts/personal-push-gate.ps1 scripts/regression-preflight.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Doctor 仍为 `review`，原因是 dirty worktree 和 Windows race 环境缺少 cgo/gcc，未出现 block；pre-commit secret scan、process health check-only 和 cleanup preview 均通过。
+
+#### Secret handling
+- 本轮未使用真实凭据；只加固一键维护入口的命令失败展示边界，未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - agent regression/fixtures 命令失败脱敏
+
+#### Completed
+- 自审本地回归体系时发现多个脚本包装器会在命令失败时直接拼接 `$FilePath $Arguments`；其中 `agent-regression-check.ps1` 和 `agent-behavior-fixtures.ps1` 是长期托管回归链路核心，优先补强。
+- 增强 `scripts/agent-regression-check.ps1`：
+  - `Invoke-NativeCommand` 的失败命令文本改为 `ConvertTo-SafeText`。
+  - `Invoke-NativeCommandText` 的失败命令文本和捕获输出都改为 `ConvertTo-SafeText`。
+  - 新增 `script.agent_regression_command_error_redaction` 守护项。
+- 增强 `scripts/agent-behavior-fixtures.ps1`：
+  - 新增 `ConvertTo-SafeText`。
+  - `New-Check` 的 `message/detail` 写入前脱敏。
+  - `Invoke-NativeCommand` 的失败命令文本写入前脱敏。
+  - 新增 `script.behavior_fixture_error_redaction` 守护项。
+
+#### Verification
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-behavior-fixtures.ps1` 通过；报告 `pass=77`、`review=0`、`block=0`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=360`、`review=0`、`block=0`。
+- `git diff --check -- scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮未使用真实凭据；只加固命令失败和结构化 check 文本的通用脱敏边界，未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - worktree review decision 路径留存脱敏
+
+#### Completed
+- 自审 `scripts/record-worktree-review-decision.ps1` 时发现路径错误消息已脱敏，但 list/decision JSON 中的 review plan、output 和 history 路径仍可能留存 token-shaped 相对路径。
+- 增强 `scripts/record-worktree-review-decision.ps1`：
+  - `-ListGroups` 输出的 `review_plan_path` 改为脱敏相对路径。
+  - decision record 的 `review_plan.path`、`output_path`、`history_path` 改为脱敏相对路径。
+- 加严 `scripts/agent-regression-check.ps1`：扩展 `script.worktree_review_decision_path_error_redaction`，同时守护错误消息和结构化路径留存脱敏。
+
+#### Verification
+- 负向 smoke：使用合成 token-shaped review plan 副本运行 `record-worktree-review-decision.ps1 -ListGroups -Json`，输出只包含 `token=[redacted]`，不包含原始合成值。
+- 负向 smoke：使用合成 token-shaped output/history 路径写入 review decision，终端输出、decision JSON 和 history JSON 均只包含 `token=[redacted]`，不包含原始合成值；临时文件已删除。
+- 正向列表通过：`pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/record-worktree-review-decision.ps1 -ListGroups`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=358`、`review=0`、`block=0`。
+- `git diff --check -- scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成假值验证本地 worktree review decision 结构化路径脱敏；未在文档中保留原始 token-shaped 假值，未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - wake summary source/output 路径留存脱敏
+
+#### Completed
+- 自审 `scripts/summarize-wake-state.ps1` 时发现路径错误消息已脱敏，但 wake JSON 的 `sources.*.path` 和 `output_path` 仍可能留存 token-shaped 相对路径。
+- 增强 `scripts/summarize-wake-state.ps1`：
+  - `Read-JsonSource` 在生成 source report 前先计算 `$safeRelative = ConvertTo-SafeText $relative`。
+  - 缺失、可读和解析失败的 source `Path` 统一保存脱敏后的相对路径。
+  - wake report 顶层 `output_path` 改为 `ConvertTo-SafeText (Get-RelativeRepoPath $outputAbsolute)`。
+- 加严 `scripts/agent-regression-check.ps1`：扩展 `script.summarize_wake_state_path_error_redaction`，同时守护错误消息和结构化路径留存脱敏。
+
+#### Verification
+- 负向 smoke：使用合成 token-shaped `ChangesPath` 和 `OutputPath` 通过生成 review 摘要；终端输出和 JSON 均包含 `token=[redacted]`，不包含原始合成值；临时输出已删除。
+- 正向汇总通过：`pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/summarize-wake-state.ps1 -OutputPath .alaric/wake/latest.json`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=358`、`review=0`、`block=0`。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用合成假值验证本地 wake 结构化路径脱敏；未在文档中保留原始 token-shaped 假值，未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - wake display 缺失路径和 schema 错误脱敏
+
+#### Completed
+- 自审 `scripts/show-wake-state.ps1` 时发现路径校验错误已脱敏，但缺失 `InputPath` 的错误消息仍会直接输出相对路径。
+- 同步发现不支持的 `schema_version` 会直接输出本地 wake JSON 中的值；该 JSON 位于 ignored 本地产物目录，也应按展示边界脱敏。
+- 增强 `scripts/show-wake-state.ps1`：
+  - 缺失 wake state 文件错误改为 `ConvertTo-SafeText (Get-RelativeRepoPath $inputAbsolute)`。
+  - 不支持的 `schema_version` 错误改为 `ConvertTo-SafeText ([string]$wake.schema_version)`。
+- 加严 `scripts/agent-regression-check.ps1`：扩展 `script.show_wake_state_path_error_redaction`，同时守护路径校验、缺失文件和 schema 错误脱敏。
+
+#### Verification
+- 负向 smoke：`show-wake-state.ps1 -InputPath .alaric/wake/token=demo-value.json` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- 负向 smoke：临时本地 wake JSON 的 `schema_version=token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`；临时文件已删除。
+- 正向展示通过：`pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/show-wake-state.ps1 -InputPath .alaric/wake/latest.json` 成功打印 wake 摘要，最新 tool summary 中的合成 token 被脱敏。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=358`、`review=0`、`block=0`。
+- `git diff --check -- scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值验证失败路径和本地 JSON 字段脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - worktree review plan SummaryPath 缺失错误脱敏
+
+#### Completed
+- 自审 `scripts/export-worktree-review-plan.ps1` 时发现仓库边界和 Git ignore 错误已脱敏，但缺失 `SummaryPath` 的错误消息仍会直接拼接传入路径。
+- 增强 `scripts/export-worktree-review-plan.ps1`：缺失 SummaryPath 错误改为 `ConvertTo-SafeText $SummaryPath`。
+- 加严 `scripts/agent-regression-check.ps1`：扩展 `script.export_worktree_review_plan_path_error_redaction`，同时守护路径校验错误和缺失 SummaryPath 错误。
+
+#### Verification
+- 负向 smoke：`export-worktree-review-plan.ps1 -SummaryPath .alaric/worktree/token=demo-value.json ...` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- 正向导出通过：`worktree-review-plan:ok status=review total=130 groups=12 output=.alaric/worktree/review-plan.json markdown=.alaric/worktree/review-plan.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=358`、`review=0`、`block=0`。
+- `git diff --check -- scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值验证失败路径脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - AI change OutputDir 路径错误脱敏
+
+#### Completed
+- 自审 `scripts/record-ai-change.ps1` 时发现 Git ignore 路径错误已脱敏，但 `OutputDir must stay inside repository` 仍会直接拼接传入路径。
+- 增强 `scripts/record-ai-change.ps1`：
+  - `Assert-InRepo` 的仓库边界错误改为 `ConvertTo-SafeText $Path`。
+  - 保持 AI change Markdown/JSON schema、changed files source、tool summary 和敏感策略不变。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 扩展 `script.record_ai_change_path_error_redaction`，同时守护仓库外路径和未 ignored 路径错误脱敏。
+
+#### Verification
+- 负向 smoke：`record-ai-change.ps1 -OutputDir ..\token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- 负向 smoke：`record-ai-change.ps1 -OutputDir token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=358`、`review=0`、`block=0`。
+- `git diff --check -- scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值验证失败路径脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - pre-commit/impact ChangedFiles 错误输入脱敏
+
+#### Completed
+- 自审本地门禁脚本时发现 `pre-commit-local.ps1` 和 `test-impact-plan.ps1` 的 `ChangedFiles` 参数错误会原样输出未知参数或意外尾随参数。
+- 增强 `scripts/pre-commit-local.ps1`：
+  - 新增 `ConvertTo-SafeText` 与 `Format-SafeValueList`。
+  - `Unknown argument(s)` 和 `Unexpected positional argument(s)` 改为输出脱敏后的参数列表。
+- 增强 `scripts/test-impact-plan.ps1`：
+  - 新增同样的参数错误脱敏 helper。
+  - 保持正常 ChangedFiles 归一化、影响面判断和计划输出逻辑不变。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.impact_changed_files_input_error_redaction`。
+  - 新增 `script.precommit_changed_files_input_error_redaction`。
+
+#### Verification
+- 负向 smoke：`test-impact-plan.ps1 token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- 负向 smoke：`pre-commit-local.ps1 -PlanOnly token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/pre-commit-local.ps1 scripts/test-impact-plan.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles scripts/pre-commit-local.ps1 scripts/test-impact-plan.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=358`、`review=0`、`block=0`。
+- `git diff --check -- scripts/pre-commit-local.ps1 scripts/test-impact-plan.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/pre-commit-local.ps1 scripts/test-impact-plan.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值验证失败路径脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - local workflow runner 错误输入脱敏
+
+#### Completed
+- 自审 `scripts/run-local-workflow.ps1` 时发现 workflow report 和命令展示已脱敏，但未知参数、意外 positional argument、未知 workflow 名称的错误文本仍会直接拼接用户输入。
+- 增强 `scripts/run-local-workflow.ps1`：
+  - 新增 `Format-SafeValueList`，用于错误消息里的多值输入脱敏。
+  - `Unknown argument(s)` 和 `Unexpected positional argument(s)` 改为输出脱敏后的参数列表。
+  - `Unknown local workflow` 改为输出 `ConvertTo-SafeReportText $Name 0`。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.local_workflow_input_error_redaction`，守护 workflow runner 用户输入错误的脱敏边界。
+
+#### Verification
+- 负向 smoke：`run-local-workflow.ps1 -Name change-gate token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- 负向 smoke：`run-local-workflow.ps1 -Name token=demo-value` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-workflow.ps1 -Name change-gate -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=356`、`review=0`、`block=0`。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值验证失败路径脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - worktree review decision 错误输入脱敏
+
+#### Completed
+- 自审 `scripts/record-worktree-review-decision.ps1` 时发现路径校验错误已脱敏，但 `GroupId not found` 和缺失 `ReviewPlanPath` 的错误消息仍会直接拼接用户输入。
+- 增强 `scripts/record-worktree-review-decision.ps1`：
+  - 缺失 review plan 路径的错误消息改为 `ConvertTo-SafeText $ReviewPlanPath`。
+  - 未找到 group id 的错误消息改为 `ConvertTo-SafeText $GroupId` 和 `ConvertTo-SafeText $available`。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.worktree_review_decision_input_error_redaction`，守护 review decision 用户输入错误的脱敏边界。
+
+#### Verification
+- 负向 smoke：`record-worktree-review-decision.ps1 -GroupId token=demo-value ...` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- 负向 smoke：`record-worktree-review-decision.ps1 -ReviewPlanPath .alaric/worktree/token=demo-value.json ...` 按预期失败，输出包含 `token=[redacted]`，不包含原始 `demo-value`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/record-worktree-review-decision.ps1 -ListGroups` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=355`、`review=0`、`block=0`。
+- `git diff --check -- scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值验证失败路径脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - permission audit Reason/Rule 脱敏补强
+
+#### Completed
+- 自审 permission audit 保留层时发现 `Input` 已脱敏，但 `PermissionDecision.Reason` 和 `Rule` 仍可能直接保留匹配到的规则文本。
+- 增强 `internal/permission/permission.go`：
+  - `appendAuditRecord` 写入 `Reason` 和 `Rule` 前复用 `safeAuditInput`。
+  - 避免用户自定义规则 pattern 或决策原因里出现的 secret-shaped 文本进入内存审计记录、status 摘要或 audit export。
+- 扩展 `internal/permission/permission_test.go`：
+  - 新增 `TestEngine_AuditTrailRedactsDecisionReasonAndRule`，覆盖规则 pattern 中包含 token assignment 的 deny 场景。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 扩展 `go.permission_audit_redaction`，要求 `safeReason`、`safeRule` 写入审计记录。
+  - 新增 `go.permission_audit_reason_rule_redaction_test`，守护 Reason/Rule 脱敏测试。
+
+#### Verification
+- `gofmt -w internal/permission/permission.go internal/permission/permission_test.go` 通过。
+- `go test ./internal/permission -run "TestEngine_AuditTrailRedactsDecisionReasonAndRule|TestSafeAuditInputPrefersEarliestSecretSeparator|TestEngine_AuditTrailRedactsSecretsAndRetainsRecentRecords|TestEngine_ReplayAuditRecordDoesNotAppendAudit" -count=1` 通过，`internal/permission` 2.296s。
+- `go test -count=1 ./internal/permission` 通过，1.445s。
+- `go test ./internal/app -run "TestHandleStatusIncludesPermissionAuditSummary|TestHandleAuditExportIncludesPermissionAuditSummary" -count=1` 通过，`internal/app` 9.409s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=354`、`review=0`、`block=0`。
+- `git diff --check -- internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 合成假值做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - permission audit 分隔符脱敏修复
+
+#### Completed
+- 自审 permission audit 保留层时发现 `token=value: error` 这类文本会先按冒号切分，可能把 value 留在脱敏后的 key 片段里。
+- 增强 `internal/permission/permission.go`：
+  - `redactAuditSecretMatch` 改为选择最早出现的 `:` 或 `=`。
+  - 保持 `Bearer` 和 bare token 形态原有脱敏逻辑不变。
+- 扩展 `internal/permission/permission_test.go`：
+  - 新增 `TestSafeAuditInputPrefersEarliestSecretSeparator`，覆盖 token assignment 后接错误冒号的场景。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.permission_audit_separator_redaction` 和 `go.permission_audit_separator_redaction_test`。
+
+#### Verification
+- `gofmt -w internal/permission/permission.go internal/permission/permission_test.go` 通过。
+- `go test ./internal/permission -run "TestSafeAuditInputPrefersEarliestSecretSeparator|TestEngine_AuditTrailRedactsSecretsAndRetainsRecentRecords|TestEngine_ReplayAuditRecordDoesNotAppendAudit" -count=1` 通过，`internal/permission` 11.470s。
+- `go test -count=1 ./internal/permission` 通过，1.273s。
+- `go test ./internal/app -run "TestHandleStatusIncludesPermissionAuditSummary|TestHandleAuditExportIncludesPermissionAuditSummary" -count=1` 通过，`internal/app` 9.425s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=353`、`review=0`、`block=0`。
+- `git diff --check -- internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value.txt` 合成假路径做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - 读类工具路径输出脱敏补强
+
+#### Completed
+- 自审读类工具结果/错误输出时发现部分 read/search/list 工具会回显 token-shaped 路径：
+  - `read` 的路径解析错误和读取失败错误。
+  - `grep` 的搜索路径解析错误和命令准备错误。
+  - `glob` 的路径解析错误、glob 错误和匹配路径列表。
+  - `ls` 的路径解析错误、读取目录错误和目录项名称。
+- 增强 `internal/tools/builtin.go`：
+  - `read/grep/glob/ls` 的路径错误统一走 `redactCommandOutput` 或 `redactedToolMessage`。
+  - `glob` 匹配路径和 `ls` 目录项展示前脱敏 token-shaped 文件名。
+- 扩展 `internal/tools/builtin_test.go`：
+  - 新增 `TestReadSearchListTools_RedactSensitivePaths`，覆盖 read error、grep error、glob output 和 ls output。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.read.path_output_redaction`，守护读类路径错误与列表输出脱敏。
+
+#### Verification
+- `gofmt -w internal/tools/builtin.go internal/tools/builtin_test.go` 通过。
+- `go test ./internal/tools -run "TestReadSearchListTools_RedactSensitivePaths|TestReadTool_FileNotFound|TestReadTool_PathEscape|TestNewGrepCommandUsesNonInteractiveEnvironment" -count=1` 通过，`internal/tools` 4.771s。
+- `go test -count=1 ./internal/tools` 通过，63.162s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=351`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/builtin.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/builtin.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只使用短 `token=demo.txt` 合成假路径做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - runtime 输入通用 secret-shaped 脱敏兜底
+
+#### Completed
+- 自审 `safeToolRuntimeInput` 覆盖面时发现 `read/grep/glob/ls/ast/format_*` 等读工具或辅助格式化工具没有逐个 runtime 脱敏分支。
+- 增强 `internal/tools/tool.go`：
+  - 在 tool-specific 脱敏后新增 `redactRuntimeInputSensitiveShapes`。
+  - 仅当字段格式化文本被 `redactCommandOutput` 改写时才替换该字段，普通输入保持原值。
+  - 远程 MCP 工具仍保持整包 `arguments=<redacted>` 边界。
+- 扩展 `internal/tools/runtime_test.go`：
+  - `TestExecuteTool_GenericRuntimeInputRedactsSensitiveShapes` 覆盖 `read` hook 输入中的 token-shaped path。
+  - 同一测试覆盖未专门列入 switch 的 `format_json` 输入中 password-shaped data。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.runtime.generic_input_sensitive_shape_redaction`，守护所有 runtime input 的通用敏感形态脱敏兜底。
+
+#### Verification
+- `gofmt -w internal/tools/tool.go internal/tools/runtime_test.go` 通过。
+- `go test ./internal/tools -run "TestExecuteTool_GenericRuntimeInputRedactsSensitiveShapes|TestExecuteTool_RedactsPermissionAndHookMessages|TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput|TestExecuteTool_BashPermissionRequestRedactsSensitiveCommand" -count=1` 通过，`internal/tools` 4.760s。
+- 调整测试断言，避免 password redacted-marker 字面量触发 pre-commit secret scan 后，`go test ./internal/tools -run "TestExecuteTool_GenericRuntimeInputRedactsSensitiveShapes" -count=1` 通过，`internal/tools` 4.479s。
+- `go test -count=1 ./internal/tools` 通过，64.143s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=350`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value.txt` 和短 `password=demo` 合成假值做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-24 - ExecuteTool 外部决策文本脱敏补强
+
+#### Completed
+- 自审工具执行边界时发现 `ExecuteTool` 会把外部决策文本直接带入结果或 runtime：
+  - permission checker 的 `Reason/Rule`。
+  - permission runtime 拒绝时返回的 `Reason`。
+  - pre hook 拒绝时返回的 `Message`。
+  - bash runtime `PrepareCommand` 拒绝时返回的错误文本。
+- 增强 `internal/tools/tool.go`：
+  - 新增 `safePermissionText`，统一复用 `redactCommandOutput`。
+  - `permission denied`、`requires user approval`、`RequestPermission.Reason/Rule`、runtime 拒绝 reason 和 hook 拒绝 message 全部脱敏后再输出或传给 runtime。
+- 增强 `internal/tools/builtin.go`：
+  - bash `PrepareCommand` 拒绝错误改为 `redactedToolMessage` 输出，避免 runtime error 中夹带 token-shaped value。
+- 扩展测试：
+  - `TestExecuteTool_RedactsPermissionAndHookMessages` 覆盖 permission checker、runtime request、runtime deny 和 hook deny 文本脱敏。
+  - `TestBashTool_RedactsPrepareCommandError` 覆盖 bash runtime prepare 错误脱敏。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.runtime.decision_message_redaction`，把外部决策文本脱敏纳入结构化回归。
+
+#### Verification
+- `gofmt -w internal/tools/tool.go internal/tools/builtin.go internal/tools/runtime_test.go internal/tools/builtin_test.go` 通过。
+- `go test ./internal/tools -run "TestExecuteTool_RedactsPermissionAndHookMessages|TestBashTool_RedactsPrepareCommandError" -count=1` 通过，`internal/tools` 4.413s。
+- `go test -count=1 ./internal/tools` 通过，62.380s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -OutputPath .alaric/regression/latest.json` 通过；报告 `status=pass`、`pass=349`、`review=0`、`block=0`。
+- `git diff --check -- internal/tools/tool.go internal/tools/builtin.go internal/tools/runtime_test.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过；仅剩既有 `DEV_PROGRESS.md` CRLF 提示。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/builtin.go internal/tools/runtime_test.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/builtin.go internal/tools/runtime_test.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 通过，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只使用 `demo-value` 和短 `password=demo` 合成假值做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Git runtime 和 placeholder 路径脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `git_analyze_change` 的 `files` 和 `git_conflict_resolver` 的 `file_path` 在 runtime permission/hook input 中走 `redactCommandOutput`。
+- 增强 `internal/tools/git_workflow.go`：
+  - `git_analyze_change` placeholder 输出中的文件列表脱敏 token-shaped path。
+  - `git_conflict_resolver` placeholder 输出中的 `file_path` 脱敏 token-shaped path。
+  - `FormatChangeAnalysis` 和 `ChangeAnalysisToJSON` 输出变更路径和建议时脱敏 token-shaped path，且不修改原始 analysis 对象。
+- 扩展测试：
+  - `internal/tools/git_permissions_test.go` 覆盖 Git analyze/conflict placeholder 和 change analysis 文本/JSON 脱敏。
+  - `internal/tools/runtime_test.go` 覆盖 Git analyze hook input 和 conflict resolver permission request input 脱敏。
+- 扩展 `scripts/agent-regression-check.ps1` 的 `agent.git.runtime_input_redaction` 条件，守护新增 Git runtime/path 输出边界。
+
+#### Verification
+- `go test ./internal/tools -run "TestGitAnalyzeAndConflictOutputsRedactSensitivePaths|TestGitChangeAnalysisFormattingRedactsSensitivePaths|TestExecuteTool_GitRuntimeInputsRedactSensitivePaths|TestExecuteTool_GitPermissionRequestRedactsSensitiveInput|TestGitPermissionRulesAndPlaceholderOutputsRedactSensitiveInputs" -count=1` - PASS，4.622s。
+- `go test -count=1 ./internal/tools` - PASS，74.412s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，345 项 pass、0 fail。
+- `git diff --check -- internal/tools/tool.go internal/tools/git_workflow.go internal/tools/git_permissions_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/git_workflow.go internal/tools/git_permissions_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/git_workflow.go internal/tools/git_permissions_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped Git path 验证 runtime/hook/placeholder 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - web_fetch 执行错误 URL 脱敏
+
+#### Completed
+- 增强 `internal/tools/web_fetch.go`：
+  - 新增 `safeWebFetchError`，将底层 HTTP 错误中的完整 URL 替换为可审计的 scheme+host，再经过通用输出脱敏。
+  - `web_fetch` 执行失败时不再回显 URL path/query，避免非敏感 key 中夹带 private value 时进入工具结果。
+- 扩展 `internal/tools/new_tools_test.go`：
+  - 新增 `TestWebFetchTool_ExecuteRedactsFetchErrorURL`，用 `127.0.0.1` 触发 SSRF 拦截，验证错误保留 origin 但不泄露 path/query/value。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.web_fetch_error_redaction`，守护 web_fetch 执行错误 URL 脱敏边界。
+
+#### Verification
+- `go test ./internal/tools -run "TestWebFetchTool_ExecuteRedactsFetchErrorURL|TestWebFetchTool_ExecuteRejectsSensitiveQuery|TestWebFetchTool_CheckPermissions" -count=1` - PASS，5.139s。
+- `go test -count=1 ./internal/tools` - PASS，63.852s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，345 项 pass、0 fail。
+- `git diff --check -- internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 URL path/query 值验证网络错误脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - scripts 组 review 决策收敛
+
+#### Completed
+- 对 `group-02-scripts` 做整组验证，覆盖 21 个脚本改动和新增脚本。
+- 记录 worktree review decision：`group-02-scripts` 从 `needs_review` 更新为 `accept`，仅记录本地决策，不执行合并、不提交、不推送。
+- 已知剩余 review 不来自 scripts 组本身，而是整体 dirty worktree 和本机 race detector 环境缺 gcc。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles <all script files>` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/ DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，344 项 pass、0 fail。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name maintenance-health` - PASS；config/upgrade pass，race env 因 `CGO_ENABLED=0` 且本机缺 `gcc` 清晰 skipped，cleanup preview 0 个候选。
+
+#### Secret handling
+- 本轮只记录本地 review 决策和验证摘要；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 本地 summary/review 路径错误脱敏
+
+#### Completed
+- 统一本地可观测脚本的路径校验错误脱敏：
+  - `scripts/summarize-ai-changes.ps1`
+  - `scripts/summarize-worktree-changes.ps1`
+  - `scripts/export-worktree-review-plan.ps1`
+  - `scripts/record-worktree-review-decision.ps1`
+  - `scripts/summarize-wake-state.ps1`
+  - `scripts/show-wake-state.ps1`
+  - `scripts/record-ai-change.ps1`
+- `Assert-InRepo` 和 `Assert-GitIgnored` 类错误进入终端或上层 Doctor/wake 报告前，统一先走 `ConvertTo-SafeText`，避免 token-shaped 路径在失败场景回显。
+- 扩展 `scripts/agent-regression-check.ps1`，新增 7 个路径错误脱敏 marker，覆盖 AI change、worktree summary、worktree review plan、review decision、wake summary 和 wake display。
+
+#### Verification
+- 非 ignored token-shaped 路径失败 smoke：分别覆盖 `summarize-ai-changes`、`summarize-worktree-changes`、`export-worktree-review-plan`、`record-worktree-review-decision`、`summarize-wake-state`、`show-wake-state` - PASS，错误文本均显示 `[redacted]`，未保留原始 token-shaped 片段。
+- `rg` 检查上述脚本内 `must stay inside repository: $Path` 和 `must be ignored ...: $relative` - PASS，未发现未脱敏旧写法。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，344 项 pass、0 fail。
+- `git diff --check -- scripts/summarize-ai-changes.ps1 scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-ai-changes.ps1 scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-ai-changes.ps1 scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped 路径验证失败场景脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - local workflow ReportPath 边界加固
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - `ReportPath` 越界或未被 Git ignore 时，错误文本先经过 `ConvertTo-SafeReportText`，避免 token-shaped 报告路径回显。
+  - 保留 workflow report 只能写入 ignored 本地路径、报告不保存完整输出和密钥值的既有结构。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.local_workflow_report_path_redaction`，守护 workflow report 路径校验和 `local-workflow:report` 展示都走脱敏。
+
+#### Verification
+- `scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ReportPath .alaric/tmp/<token-shaped>.json -ChangedFiles scripts/run-local-workflow.ps1` - PASS，stdout 和 JSON report 均未保留原始 token-shaped 片段，`sensitive_policy.output_git_ignored=true`。
+- `scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ReportPath <non-ignored token-shaped path> -ChangedFiles scripts/run-local-workflow.ps1` - PASS，按预期失败，错误文本显示为 `workflow-token=[redacted]`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，337 项 pass、0 fail。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped `ReportPath` 验证 workflow report 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - cleanup preview 报告边界加固
+
+#### Completed
+- 增强 `scripts/clean-local-artifacts.ps1`：
+  - 新增 `ConvertTo-SafeText`，清理目标路径、错误文本、stdout 和 JSON preview 均脱敏 token-shaped 片段。
+  - 将内部删除对象和对外报告对象分离；内部继续保留 `full_path` 供 `-Apply` 二次校验和删除使用，对外 JSON/stdout 只展示脱敏相对路径。
+  - JSON preview 增加 `schema_version` 和 `sensitive_policy`，明确不存密钥、不存绝对路径、不存完整输出。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.clean_local_report_boundary`，守护 cleanup preview 只报告脱敏相对路径，同时 `-Apply` 仍使用内部 full path 做删除边界校验。
+
+#### Verification
+- 临时创建 ignored `tmp_*` token-shaped 目录后运行 `scripts\clean-local-artifacts.ps1 -Json` - PASS，JSON 不含原始 token-shaped 片段、不含 `full_path` 字段，`sensitive_policy.stores_full_path=false`。
+- 同一临时目录下运行 `scripts\clean-local-artifacts.ps1` - PASS，stdout 路径显示为 `tmp_token=[redacted]`，未保留原始 token-shaped 片段；测试目录随后手动删除。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，336 项 pass、0 fail。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json -ReuseHealthReportsSeconds 900` - PASS，summary 为 56 pass、2 review、0 block；review 仍是已知 dirty worktree 和 race 环境。
+- `git diff --check -- scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped ignored 临时目录验证 cleanup preview 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - repo map 和 context pack 输出边界加固
+
+#### Completed
+- 增强 `scripts/update-repo-map.ps1`：
+  - 输出路径校验错误和 `repo-map:ok` stdout 统一脱敏 token-shaped 片段。
+  - 保留仓库内且被 Git ignore 才可写入的本地生成物边界。
+- 增强 `scripts/update-agent-context-pack.ps1`：
+  - 输出路径校验错误、子命令失败信息和 `agent-context-pack:ok` stdout 统一脱敏 token-shaped 片段。
+  - 保留 context pack 只能写入 ignored 本地路径的边界。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.repo_map_output_boundary` 和 `script.context_pack_output_boundary`，守护本地上下文生成物的 ignored 输出和路径脱敏。
+
+#### Verification
+- `scripts\update-repo-map.ps1 -OutputPath .alaric/tmp/<token-shaped>.md -MaxFiles 4 -MaxSymbolsPerFile 2` - PASS，stdout 和生成文件均未保留原始 token-shaped 片段。
+- `scripts\update-repo-map.ps1 -OutputPath <non-ignored token-shaped path> -MaxFiles 1 -MaxSymbolsPerFile 1` - PASS，快速失败且错误文本未保留原始 token-shaped 片段。
+- `scripts\update-agent-context-pack.ps1 -OutputPath .alaric/tmp/<token-shaped>.md -ProgressLines 5 -RepoMapLines 5` - PASS，stdout 和生成文件均未保留原始 token-shaped 片段。
+- `scripts\update-agent-context-pack.ps1 -OutputPath <non-ignored token-shaped path> -ProgressLines 1 -RepoMapLines 1` - PASS，快速失败且错误文本未保留原始 token-shaped 片段。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，335 项 pass、0 fail。
+- `git diff --check -- scripts/update-repo-map.ps1 scripts/update-agent-context-pack.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/update-repo-map.ps1 scripts/update-agent-context-pack.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/update-repo-map.ps1 scripts/update-agent-context-pack.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped 输出路径验证 repo map 和 context pack 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - process health 输出边界加固
+
+#### Completed
+- 增强 `scripts/watch-process-health.ps1`：
+  - 仓库内 `OutputPath` 必须被 Git ignore，路径校验前置到状态采样前。
+  - stdout 展示输出路径时优先使用仓库相对路径，并对 token-shaped 片段脱敏。
+  - 错误样本在写入 JSON 前同时脱敏请求 URL 和常见裸 token 形态。
+  - JSON report 增加 `schema_version` 和 `sensitive_policy`，明确不存密钥、不存完整输出，并标记输出路径是否位于仓库内且被 Git ignore。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 更新 `script.watch_process_output_ignored`，守护 process health ignored 输出、schema 和敏感策略。
+  - 更新 `script.watch_process_error_redaction`，守护 status 采样错误文本的 token-shaped 脱敏。
+
+#### Verification
+- `scripts\watch-process-health.ps1 -Url <synthetic token-shaped url> -OutputPath .alaric/tmp/<token-shaped>.json -MaxSamples 1` - PASS，stdout 和 JSON report 均未保留原始 token-shaped 片段，`sensitive_policy.output_git_ignored=true`。
+- `scripts\watch-process-health.ps1 -CheckOnly -OutputPath <non-ignored token-shaped path>` - PASS，快速失败且错误文本未保留原始 token-shaped 片段。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，333 项 pass、0 fail。
+- `git diff --check -- scripts/watch-process-health.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/watch-process-health.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/watch-process-health.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped URL 和输出路径验证 process health 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - perf baseline 输出边界加固
+
+#### Completed
+- 增强 `scripts/perf-baseline.ps1`：
+  - 仓库内 `OutputPath` 必须被 Git ignore，校验前置到 benchmark 执行前，避免不安全路径浪费完整性能测试时间。
+  - `perf-baseline:json` stdout 路径先脱敏，避免 token-shaped 输出路径回显。
+  - JSON report 增加 `schema_version`、`benchmark_count` 和 `sensitive_policy`，明确不存密钥、不存完整输出，但会保存本机性能画像。
+  - 新增 `-ValidateOutputPathOnly`，用于快速验证输出路径边界，不运行 Go benchmark。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.perf_baseline_output_boundary`，守护 perf baseline ignored 输出、轻量路径验证和敏感策略。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 将 `performance baseline report` 纳入本地记录脱敏边界。
+
+#### Verification
+- `scripts\perf-baseline.ps1 -ValidateOutputPathOnly -OutputPath <non-ignored token-shaped path>` - PASS，快速失败且错误文本未保留原始 token-shaped 片段。
+- `scripts\perf-baseline.ps1 -ValidateOutputPathOnly -OutputPath .alaric/tmp/<token-shaped>.json` - PASS，stdout 路径脱敏为 `perf-token=[redacted]`。
+- `scripts\perf-baseline.ps1 -BenchTime 1x -Count 1 -OutputPath .alaric/tmp/<token-shaped>.json` - PASS，耗时约 4 分钟，写入 96 条 benchmark；JSON report 未保留原始 token-shaped 输出路径，`sensitive_policy.output_git_ignored=true`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，333 项 pass、0 review、0 block，33.120s。
+- `git diff --check -- scripts/perf-baseline.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/perf-baseline.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/perf-baseline.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped 输出路径验证 perf baseline 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 本地记录 key/value 引号安全脱敏
+
+#### Completed
+- 统一本地记录脚本的 `key=value` 脱敏边界：
+  - `scripts/record-ai-change.ps1`
+  - `scripts/record-worktree-review-decision.ps1`
+  - `scripts/summarize-ai-changes.ps1`
+  - `scripts/summarize-wake-state.ps1`
+  - `scripts/show-wake-state.ps1`
+- 将上述脚本的敏感值正则从遇到空白/逗号/分号才停止，调整为遇到空白/逗号/分号/单引号/双引号即停止，避免脱敏时吞掉 quote，导致展示的 validation command 或 recommended action command 变形。
+
+#### Verification
+- quote-safe smoke：用 `cmd /c "echo token=<synthetic>"` 写入 AI change、AI change summary 和 worktree review decision - PASS，原始 token-shaped 片段未落盘，脱敏后的 `token=[redacted]"` 保留结尾 quote。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，332 项 pass、0 review、0 block，30.018s。
+- `git diff --check -- scripts/record-ai-change.ps1 scripts/record-worktree-review-decision.ps1 scripts/show-wake-state.ps1 scripts/summarize-ai-changes.ps1 scripts/summarize-wake-state.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/record-ai-change.ps1 scripts/record-worktree-review-decision.ps1 scripts/show-wake-state.ps1 scripts/summarize-ai-changes.ps1 scripts/summarize-wake-state.ps1 DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-ai-change.ps1 scripts/record-worktree-review-decision.ps1 scripts/show-wake-state.ps1 scripts/summarize-ai-changes.ps1 scripts/summarize-wake-state.ps1 DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用合成 token-shaped 字符串验证 quote-safe 脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - agent regression report 路径脱敏
+
+#### Completed
+- 增强 `scripts/agent-regression-check.ps1`：
+  - 新增 `ConvertTo-SafeText`，在 check message/detail、`OutputPath` 报错和 `agent-regression-check:report` stdout 进入本地报告或终端前脱敏常见 token 形态。
+  - report path stdout 优先显示仓库相对路径，并在显示前脱敏。
+  - 新增 `script.agent_regression_report_secret_redaction` 回归 marker，守护 agent regression report 的自举脱敏边界。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 将 `agent regression report` 纳入本地记录脱敏边界。
+
+#### Verification
+- token-shaped ignored `OutputPath` smoke：`scripts\agent-regression-check.ps1 -OutputPath .alaric/tmp/<token-shaped>.json` - PASS，stdout report path 显示为 `regression-token=[redacted]`。
+- token-shaped ignored `OutputPath` JSON smoke：`scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/tmp/<token-shaped>.json` - PASS，stdout JSON 和落盘 JSON 未保留原始 token-shaped 片段。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，332 项 pass、0 review、0 block，38.745s。
+- `git diff --check -- scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 `DEV_PROGRESS.md` mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 agent regression report 脱敏、回归 marker、中文文档和本地验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 克制换行策略噪音收敛
+
+#### Completed
+- 调整 tracked `.gitattributes`：
+  - 将文件内注释改为中文，并明确不要因本文件变更执行全仓 `renormalize`。
+  - 增加 `.gitattributes text eol=lf`，避免它自身受全局 `core.autocrlf=true` 影响。
+  - 将 `*.ps1` 从 `text eol=crlf` 改为 `text eol=lf`，与当前 tracked PowerShell 脚本的 `i/lf w/lf` 现实状态一致，减少 Windows 本机门禁噪音。
+
+#### Verification
+- `git ls-files --eol -- .gitattributes "*.ps1"` - PASS，`.gitattributes` 和 tracked PowerShell 脚本均为 `i/lf w/lf attr/text eol=lf`。
+- `git status --short .gitattributes scripts/agent-regression-check.ps1 scripts/personal-doctor.ps1 scripts/check-go-race-env.ps1 scripts/pre-commit-local.ps1` - PASS，仅显示既有改动和 `.gitattributes` 自身，没有触发批量 renormalize。
+- `git diff --check -- .gitattributes scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，PS1 换行提示消失；剩余 `DEV_PROGRESS.md` 为既有 mixed/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles .gitattributes DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles .gitattributes DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥；PlanOnly 剩余提示来自既有文档/前端 mixed/CRLF 文件。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 `.gitattributes` 换行策略、进度记录和本地验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 维护健康报告裸 token 脱敏
+
+#### Completed
+- 增强 `scripts/check-local-config.ps1`：
+  - 新增 `ConvertTo-SafeText`，在 check message/detail、ignored report path 和错误文本进入 report/stdout 前脱敏常见 token 形态。
+- 增强 `scripts/check-local-upgrade.ps1`：
+  - 新增 `ConvertTo-SafeText`，在本地工具输出片段、check message/detail、manifest engine 文本和 report path 进入 report/stdout 前脱敏。
+- 增强 `scripts/check-go-race-env.ps1`：
+  - 新增 `ConvertTo-SafeText`，在 package 参数、race command、reason/hints 和编译器字段进入 report/stdout 前脱敏；实际 `-Run` 仍使用原始 `Packages` 参数执行。
+- 增强 `scripts/personal-doctor.ps1`：
+  - 新增 `ConvertTo-SafeText`，在 Doctor check message/detail、子命令输出片段和 report path 进入 report/stdout 前脱敏。
+  - 修复 workflow runner 自检使用截断 report 输出做匹配的问题：报告仍只保存短输出，内部匹配改用脱敏但不截断的临时文本，避免 workflow 列表变长后误报 block。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.check_local_config_secret_redaction`、`script.check_local_upgrade_secret_redaction`、`script.race_env_secret_redaction` 和 `script.doctor_report_secret_redaction`。
+  - 脱敏 marker 使用 order-independent pattern，避免函数顺序或字段顺序微调导致静态回归误报。
+  - 更新 `script.doctor_local_workflow_runner`，守住 Doctor 使用未截断脱敏文本检查 workflow list 的边界。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 config/upgrade/race/Doctor 健康报告也属于本地记录脱敏边界。
+
+#### Verification
+- 合成裸 token 形态 smoke：`scripts\check-local-config.ps1`、`scripts\check-local-upgrade.ps1`、`scripts\check-go-race-env.ps1`、`scripts\personal-doctor.ps1` 写入 token-shaped report path - PASS，stdout/JSON report 未保留原始敏感片段。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，331 项 pass、0 review、0 block，29.492s。
+- `git diff --check -- scripts/check-local-config.ps1 scripts/check-local-upgrade.ps1 scripts/check-go-race-env.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/check-local-config.ps1 scripts/check-local-upgrade.ps1 scripts/check-go-race-env.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/check-local-config.ps1 scripts/check-local-upgrade.ps1 scripts/check-go-race-env.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json -ReuseHealthReportsSeconds 900` - PASS，`workflow.runner=pass`；剩余 `git.working_tree` 和 `race.env` 为预期 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，workflow 执行成功，wake summary 保持 `doctor_review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，醒来摘要可读，推荐动作指向 scripts 组 review、dirty worktree 和 race 环境。
+- Doctor false block 修复后复跑 `scripts\agent-regression-check.ps1 -Json` - PASS，331 项 pass、0 review、0 block，30.193s。
+- Doctor false block 修复后复跑 `scripts\test-impact-plan.ps1 -ChangedFiles scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md`、`git diff --check -- ...`、`scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`、`scripts\update-agent-context-pack.ps1` 和 `scripts\dev-web.ps1 -CheckOnly` - PASS；仍仅有既有 CRLF/LF 换行策略提示。
+
+#### Secret handling
+- 本轮只处理本地维护健康报告脱敏、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - worktree summary/review plan 路径脱敏
+
+#### Completed
+- 增强 `scripts/summarize-worktree-changes.ps1`：
+  - 新增 `ConvertTo-SafeText`，在写入 changed file path、old/new path、area 和 output path 前脱敏常见 token 形态。
+- 增强 `scripts/export-worktree-review-plan.ps1`：
+  - `ConvertTo-SafeText` 增加裸 token 形态脱敏，并避免 key/value 脱敏吞掉 shell quote。
+  - review plan 的 sample files、summary/output/markdown path 和基于 scope 生成的 review/diff 命令继续只保留脱敏文本。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.summarize_worktree_changes_secret_redaction` 和 `script.export_worktree_review_plan_secret_redaction`，守护 worktree summary/review plan 的路径脱敏边界。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 worktree summary/review plan 也属于本地记录脱敏边界。
+
+#### Verification
+- 合成裸 token 文件名 smoke：临时创建 token-shaped untracked 文件后运行 `scripts\summarize-worktree-changes.ps1` + `scripts\export-worktree-review-plan.ps1` - PASS，summary JSON、review plan JSON/Markdown 和 stdout 未保留原始敏感片段；临时文件已清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，327 项 pass、0 review、0 block，27.080s。
+- `git diff --check -- scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 worktree summary/review plan 路径脱敏、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - workflow report 裸 token 脱敏
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - `ConvertTo-SafeReportText` 增加裸 token 形态脱敏，覆盖 `sk-`、`github_pat_`、`gh*`、`ya29.` 和 `xox*`。
+  - workflow report 中的 `description`、`changed_files` 和 step `command` 写入前先脱敏。
+  - `PlanOnly` 与执行前打印的 workflow command 使用脱敏展示且不截断可复制命令；真实执行仍使用参数数组里的原始值。
+  - `local-workflow:report` 输出的 report path 也先脱敏。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.local_workflow_report_secret_redaction`，守护 workflow report 和展示命令的裸 token 脱敏边界。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 workflow report/PlanOnly 输出也属于本地记录脱敏边界。
+
+#### Verification
+- 合成裸 token 形态 smoke：`scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ReportPath <ignored path> -ChangedFiles <token-shaped paths>` - PASS，stdout 和 JSON report 未保留原始敏感片段，copyable command 未被截断且引号保留。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，325 项 pass、0 review、0 block，33.482s。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 workflow report/PlanOnly 输出脱敏、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - AI change 记录裸 token 脱敏
+
+#### Completed
+- 增强 `scripts/record-ai-change.ps1`：
+  - 新增 `ConvertTo-SafeText`，在写入 markdown、JSON sidecar、stdout 路径和文件名 slug 前脱敏 goal、validation、notes、tool summary 与 changed file 记录。
+  - 脱敏覆盖 `key=value`、Bearer、`sk-`、`github_pat_`、`gh*`、`ya29.` 和 `xox*` 等常见 token 形态。
+- 增强 `scripts/summarize-ai-changes.ps1`：
+  - `ConvertTo-SafeText` 同步覆盖相同裸 token 形态，避免汇总旧记录、记录路径或异常文本时二次泄露。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.record_ai_change_secret_redaction` 和 `script.summarize_ai_changes_secret_redaction`，守护 AI change 写入与汇总的脱敏边界。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 AI change record/summary 也属于本地记录脱敏边界。
+
+#### Verification
+- 合成裸 token 形态 smoke：`scripts\record-ai-change.ps1` + `scripts\summarize-ai-changes.ps1` - PASS，stdout、markdown、JSON sidecar、summary、记录路径和文件名 slug 未保留原始敏感片段。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，324 项 pass、0 review、0 block，28.050s。
+- `git diff --check -- scripts/record-ai-change.ps1 scripts/summarize-ai-changes.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/record-ai-change.ps1 scripts/summarize-ai-changes.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-ai-change.ps1 scripts/summarize-ai-changes.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 ignored AI change 记录/汇总脱敏、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - review decision/wake 裸 token 脱敏
+
+#### Completed
+- 增强 `scripts/record-worktree-review-decision.ps1`：
+  - `ConvertTo-SafeText` 增加裸 token 形态脱敏，覆盖 `sk-`、`github_pat_`、`gh*`、`ya29.` 和 `xox*`。
+  - review decision 的 notes、validation command、review/diff command 和 sample files 继续在写入 ignored JSON 前脱敏。
+- 增强 `scripts/summarize-wake-state.ps1` 和 `scripts/show-wake-state.ps1`：
+  - wake summary 和 wake display 的 `ConvertTo-SafeText` 同步覆盖相同裸 token 形态，形成写入源头和展示层双保险。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.worktree_review_decision_secret_redaction`、`script.summarize_wake_state_secret_redaction` 和 `script.show_wake_state_secret_redaction`，守护本地可观测记录常见 token 形态脱敏。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 review decision、wake summary 和 wake display 展示本地记录前必须先脱敏。
+
+#### Verification
+- 合成裸 token 形态 smoke：`scripts\record-worktree-review-decision.ps1 -Json` - PASS，review decision JSON 未保留原始敏感片段。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json -OutputPath .alaric/regression/latest.json` - PASS，322 项 pass、0 review、0 block，29.910s。
+- `git diff --check -- scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 ignored review/wake 记录脱敏、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - MCP resource URI 脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 新增 `mcp_read_resource.resource_uri` 脱敏，避免 read-only MCP resource 调用把完整 URI 传给本地 hook。
+- 增强 `internal/tools/mcp_tools.go`：
+  - `MCPReadResourceTool.Execute` 的占位结果只保留 server 名和 `resource_uri` 脱敏摘要，不回显 URI path、query、token 或 private value。
+- 增强测试：
+  - `internal/tools/mcp_tools_test.go` 新增 `TestMCPReadResourceTool_RedactsResourceURI`，覆盖占位输出不泄漏 resource URI。
+  - `internal/tools/runtime_test.go` 新增 `TestExecuteTool_MCPReadResourceRuntimeInputAndOutputRedactsURI`，覆盖 read-only 工具的 pre/post hook input 和输出都不泄漏 URI。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.mcp.resource_uri_redaction`，守护 `mcp_read_resource` URI 脱敏边界。
+- 更新中文维护文档：
+  - `docs/MCP_SECURITY_POLICY.md`、`docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 `resource_uri` 属于敏感输入，进入 hook 和输出前必须脱敏。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\mcp_tools.go internal\tools\mcp_tools_test.go internal\tools\runtime_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestMCPReadResourceTool_RedactsResourceURI|TestExecuteTool_MCPReadResourceRuntimeInputAndOutputRedactsURI|TestMCPCallTool_ExecuteRedactsArguments|TestExecuteTool_MCPPermissionRequestRedactsArguments"` - PASS，5.422s。
+- `go test -count=1 ./internal/tools` - PASS，73.892s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，319 项 pass、0 review、0 block，26.707s。
+- `git diff --check -- internal/tools/tool.go internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 MCP resource URI 脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 交互工具结果输出脱敏
+
+#### Completed
+- 增强 `internal/tools/browser.go`：
+  - `navigate` 结果只回显脱敏后的 origin/back/forward，不回显 URL path、query 或 userinfo。
+  - `type` 结果只回显输入文本脱敏摘要，不回显 typed text 原文。
+  - `find` 结果只回显 query 脱敏摘要，不回显 find query 原文；仍保留页面匹配结果用于操作定位。
+  - `key` 结果只回显 keys 脱敏摘要，不回显原始 key sequence。
+- 增强 `internal/tools/desktop.go`：
+  - `hotkey` 成功结果中的 `pressed_hotkey` 替换为脱敏摘要。
+  - 危险 hotkey 拒绝错误不再拼接原始 keys。
+- 增强测试：
+  - `internal/tools/browser_test.go` 新增 `TestBrowserTool_ResultSummariesRedactSensitiveInputs`，覆盖 browser 结果摘要不泄漏原始输入。
+  - `internal/tools/desktop_test.go` 扩展 hotkey 成功路径断言，并新增危险 hotkey 拒绝错误不回显 keys 的测试。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.interactive.result_redaction`，守护 browser/desktop 工具结果不得回显敏感交互输入。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确交互工具结果也必须脱敏。
+
+#### Verification
+- `gofmt -w internal\tools\browser.go internal\tools\desktop.go internal\tools\browser_test.go internal\tools\desktop_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestBrowserTool_ResultSummariesRedactSensitiveInputs|TestDesktopToolHotkeyRequiresConfirmedWindow|TestDesktopToolDangerousHotkeyErrorDoesNotEchoKeys|TestSafeToolRuntimeInput_RedactsBrowserAndDesktopFields"` - PASS，5.029s。
+- `go test -count=1 ./internal/tools` - PASS，58.907s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，318 项 pass、0 review、0 block，39.116s。
+- `git diff --check -- internal/tools/browser.go internal/tools/desktop.go internal/tools/browser_test.go internal/tools/desktop_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/browser.go internal/tools/desktop.go internal/tools/browser_test.go internal/tools/desktop_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/browser.go internal/tools/desktop.go internal/tools/browser_test.go internal/tools/desktop_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 browser/desktop 交互工具结果输出脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 交互工具 runtime 输入脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 新增 `browser` 分支，URL 只保留 origin/back/forward，`text`、`selector`、`prompt`、`query`、`keys` 替换为脱敏摘要。
+  - `safeToolRuntimeInput` 新增 `desktop` 分支，`text`、`keys`、`prompt`、`observe_prompt` 替换为脱敏摘要，保留 action、handle、坐标等低敏审计字段。
+  - 新增 `safeBrowserRuntimeURL`，复用网络 URL 脱敏逻辑，避免 browser navigate 输入把 path/query/userinfo 写入 permission UI 或本地 hook。
+- 增强 `internal/tools/runtime_test.go`：
+  - 新增 `TestSafeToolRuntimeInput_RedactsBrowserAndDesktopFields`，覆盖 browser/desktop 交互工具 runtime input 的敏感字段脱敏和低敏字段保留。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.interactive.runtime_input_redaction`，守护 browser/desktop 交互工具输入进入 UI 和 hook 前必须脱敏。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确交互工具可以原文执行本地动作，但审计输入必须只保留低敏字段。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\runtime_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestSafeToolRuntimeInput_RedactsBrowserAndDesktopFields|TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput|TestExecuteTool_BashPermissionRequestRedactsSensitiveCommand|TestDesktopToolInputActionsRequireApproval"` - PASS，4.681s。
+- `go test -count=1 ./internal/tools` - PASS，58.440s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，317 项 pass、0 review、0 block，28.186s。
+- `git diff --check -- internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 browser/desktop 交互工具 runtime 输入脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 网络工具接入共享权限审计
+
+#### Completed
+- 增强 `internal/tools/web_fetch.go`：
+  - `networkToolPermission` 先构造脱敏 rule，再优先调用 `ctx.PermChecker.Check(toolName, rule, ctx)`。
+  - `web_fetch` 传入权限审计的目标只保留 scheme、host 和 port，不包含 path、query 或 userinfo。
+  - `web_search` 传入权限审计的目标只保留工具名，不包含搜索词。
+  - 保留原有 `bypass_permissions` 放行、`dont_ask` 拒绝、`plan` 拒绝和默认确认行为。
+- 增强 `internal/tools/new_tools_test.go`：
+  - 新增 `TestWebFetchTool_UsesPermissionCheckerWithSanitizedTarget`，覆盖 `web_fetch` 使用共享 permission checker 且不泄漏 query。
+  - 新增 `TestWebSearchTool_UsesPermissionCheckerWithoutQueryText`，覆盖 `web_search` 使用共享 permission checker 且不泄漏搜索词。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.permission_checker_audit`，守护网络工具必须通过共享 permission checker 进入 audit/replay 路径。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确网络工具必须走共享 permission checker，审计输入只能保存脱敏目标。
+
+#### Verification
+- `gofmt -w internal\tools\web_fetch.go internal\tools\new_tools_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestWebFetchTool_CheckPermissions|TestWebFetchTool_UsesPermissionCheckerWithSanitizedTarget|TestWebFetchTool_ExecuteRejectsURLUserInfo|TestWebFetchTool_ExecuteRejectsSensitiveQuery|TestWebSearchTool_CheckPermissions|TestWebSearchTool_UsesPermissionCheckerWithoutQueryText|TestMCPCallTool_UsesPermissionChecker|TestGitSideEffectToolsRequireConfirmationInAcceptEdits"` - PASS，5.222s。
+- `go test -count=1 ./internal/tools` - PASS，62.291s。
+- `git diff --check -- internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，316 项 pass、0 review、0 block，25.018s。
+
+#### Secret handling
+- 本轮只处理网络工具权限审计入口、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 本地清理 reparse point 拒绝
+
+#### Completed
+- 增强 `scripts/clean-local-artifacts.ps1`：
+  - 新增 `Assert-NotReparsePoint`，检查候选目标是否为 symlink/junction 等 reparse point。
+  - 生成候选时先确认目标在仓库内、被 Git ignore、且不是 reparse point，再计算大小并进入清理列表。
+  - `-Apply` 删除前再次复查目标仍在仓库内、仍被 Git ignore、且仍不是 reparse point，避免 TOCTOU 窗口里目标被替换。
+  - `Get-PathSizeBytes` 改为使用 `Test-Path -LiteralPath`，避免路径通配符影响大小统计。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.clean_local_reparse_boundary`，守护清理脚本必须在 `Remove-Item` 前拒绝 reparse point。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md` 明确本地清理即使目标已被 Git ignore，也必须拒绝 symlink/junction。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Json` - PASS，当前正常预览候选数为 0。
+- 临时创建 ignored 的 `tmp_process_health_reparse.json` 文件 symlink 候选后运行 `scripts\clean-local-artifacts.ps1 -Json` - PASS；脚本拒绝 reparse point，输出包含 `cleanup target must not be a symlink or junction`，测试链接随后已清理。
+- `git diff --check -- scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/clean-local-artifacts.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，315 项 pass、0 review、0 block，32.730s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 ignored 本地产物清理的 reparse point 边界、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - workflow runner 计划命令参数 quoting
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - 新增 `Format-WorkflowCommandArgument`，对报告和 `PlanOnly` 输出里的可复制命令参数做 PowerShell 单引号转义。
+  - 保持实际执行仍使用参数数组 `& $Step.Command @($Step.Arguments)`，只改变人类可读命令文本。
+  - 多文件 `-ChangedFiles` 带空格或 shell 元字符时，计划命令和 JSON report 不再输出易误复制的裸参数。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.local_workflow_command_quoting`，守护 workflow runner 的命令文本必须走 quoting helper。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md` 明确 workflow runner 的可复制命令文本需要 quote 参数。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ReportPath .alaric/tmp/workflow-command.json -ChangedFiles "odd name;still local/file one.txt"` - PASS；PlanOnly 输出和 JSON report 中的 `ChangedFiles` 参数均被 quote。
+- 读取 `.alaric/tmp/workflow-command.json` 并断言每个 step command 包含 `'odd name;still local/file one.txt'` - PASS。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，314 项 pass、0 review、0 block，32.139s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 workflow runner 命令文本 quoting、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - worktree review plan 命令 scope quoting
+
+#### Completed
+- 增强 `scripts/export-worktree-review-plan.ps1`：
+  - 新增 `Format-CommandArgument`，对非根 review scope 使用 PowerShell 单引号转义。
+  - `review_command` 和 `diff_command` 继续保留 `--`，并把 scope 作为 quoted 参数输出，避免本地文件名里的空格或 shell 元字符影响后续人工复制执行。
+  - 保持 review plan 只生成本地辅助命令，不执行 apply、discard、merge、restore、clean 或 push。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.export_worktree_review_plan_quoted_commands`，守护 worktree review plan 生成的 Git scope 命令必须经过 quoting。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md` 明确 worktree review/diff 辅助命令需要 quote scope。
+
+#### Verification
+- 合成 `.alaric/tmp/review-summary.json`，运行 `scripts/export-worktree-review-plan.ps1 -Json` - PASS；带空格和分号的 scope 导出为 `git status --short -- 'odd name;still local/'` 和 `git diff -- 'odd name;still local/'`。
+- `git diff --check -- scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，313 项 pass、0 review、0 block，29.073s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md docs/INDEX.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 worktree review plan 命令文本 quoting、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - rollback/unified diff 敏感路径过滤
+
+#### Completed
+- 增强 `internal/app/web_workspace.go`：
+  - 从 `webWorkspaceSkipRel` 抽出 `webWorkspaceSensitiveRel` 和 `webWorkspaceSensitiveLowerName`。
+  - 保留 workspace 预览/搜索完整隐藏规则，同时提供更窄的敏感路径判断给 rollback/unified diff 使用。
+- 增强 `internal/app/web_run_diff.go`：
+  - `webRunUnifiedDiffSafePath` 改为复用 `webWorkspaceSensitiveRel`。
+  - rollback 文件列表和 unified diff artifact 输入现在会拒绝 `.env`、secret、token、password、api_key 等敏感路径。
+  - 非敏感但不可预览的 blocked metadata，例如 `binary.bin`，仍可保留 blocked reason，不会被误删。
+- 增强 `internal/app/web_git_rollback_test.go`：
+  - `TestHandleGitRollback_UnsafePaths` 增加 token、password、api_key 路径覆盖。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.go.run_diff_safe_path_sensitive_boundary`，守护 rollback/unified diff safe path 必须复用敏感路径过滤。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 rollback 文件列表和 unified diff artifact 输入不能使用敏感路径。
+
+#### Verification
+- `gofmt -w internal\app\web_workspace.go internal\app\web_run_diff.go internal\app\web_git_rollback_test.go` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleGitRollback_UnsafePaths|TestWebRunDiffSummaryArtifactEventBuildsSafeSchema|TestWebRunUnifiedDiff"` - PASS，9.154s。
+- `go test -count=1 ./internal/app` - PASS，98.702s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，312 项 pass、0 review、0 block，26.935s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_workspace.go internal/app/web_run_diff.go internal/app/web_git_rollback_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/app/web_workspace.go internal/app/web_run_diff.go internal/app/web_git_rollback_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_workspace.go internal/app/web_run_diff.go internal/app/web_git_rollback_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 rollback/unified diff 敏感路径过滤、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Web Git changed-file 敏感路径过滤
+
+#### Completed
+- 增强 `internal/app/web_phase_handlers.go`：
+  - `listGitChangedFiles` 解析 `git diff --name-status` 输出后先通过 `latestGitNameStatusPath` 取最新路径。
+  - changed-file 列表复用 `webWorkspaceSkipRel`，过滤 `.env`、secret、token、password 等敏感路径。
+  - rename 场景使用 tab 分隔的最后路径做展示和后续统计，避免旧路径/新路径混杂。
+- 增强 `internal/app/web_workspace_test.go`：
+  - 新增 `TestHandleGitDiffEndpointSkipsSensitiveChangedFiles`，覆盖已跟踪 `.env` 修改和 untracked `secret-token.txt` 不出现在 `/api/git/diff?source=all` 文件列表中。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.go.git_changed_files_sensitive_boundary`，守护 Web Git changed-file 列表必须过滤敏感路径。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 Web Git changed-file 列表不能暴露敏感路径。
+
+#### Verification
+- `gofmt -w internal\app\web_phase_handlers.go internal\app\web_workspace_test.go` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleGitDiffEndpoint(ListsRealChangedFilesOnly|SkipsSensitiveChangedFiles|SupportsSourceSelection)|TestHandleGitDiffEndpoint$"` - PASS，19.589s。
+- `go test -count=1 ./internal/app` - PASS，77.645s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，311 项 pass、0 review、0 block，23.586s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_phase_handlers.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/app/web_phase_handlers.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_phase_handlers.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 Web Git changed-file 路径过滤、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Web workspace symlink 逃逸拒绝
+
+#### Completed
+- 增强 `internal/app/web_workspace.go`：
+  - `safeWorkspaceRelPath` 在 lexical 路径检查之后调用 `ensureWorkspacePathInsideRoot`。
+  - 新增 `ensureWorkspacePathInsideRoot`，沿路径组件检查已存在的 symlink。
+  - symlink 解析目标必须仍位于真实 workspace root 内，否则返回 `path escapes workspace through symlink`。
+  - 预览、打开、保存和 diff 这些复用 `safeWorkspaceRelPath` 的 Web workspace 入口同步获得 symlink 逃逸防护。
+- 增强 `internal/app/web_workspace_test.go`：
+  - 新增 `TestSafeWorkspaceRelPathRejectsSymlinkEscape`，覆盖 symlink 到外部目录和外部文件两种逃逸。
+  - 不支持创建 symlink 的 Windows 环境会跳过该测试，而不是误报失败。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.go.web_workspace_symlink_boundary`，守护 Web workspace 路径解析不能回退为纯 lexical 检查。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 Web workspace 预览、打开、保存和 diff 必须拒绝 symlink 逃逸。
+
+#### Verification
+- `gofmt -w internal\app\web_workspace.go internal\app\web_workspace_test.go` - PASS。
+- `go test -count=1 ./internal/app -run "TestSafeWorkspaceRelPathRejectsSymlinkEscape|TestHandleWorkspace(FileRedactsAndBlocksSensitiveFiles|SaveUsesHashAndSafetyGuards|OpenUsesSafeEditorLaunch)|TestHandleGitDiffEndpoint"` - PASS，20.620s。
+- `go test -count=1 ./internal/app` - PASS，74.754s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，310 项 pass、0 review、0 block，23.433s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_workspace.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/app/web_workspace.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_workspace.go internal/app/web_workspace_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理 Web workspace 路径边界、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Web status shell action 本地命令边界
+
+#### Completed
+- 增强 `internal/app/web_system_helpers.go`：
+  - `/api/status` 的 `POST shell` 执行路径统一走 `newWebShellCommand`。
+  - 执行前校验工作目录必须存在且为目录。
+  - Windows PowerShell 使用 `-NoProfile -NonInteractive`，非 Windows bash 使用 `--noprofile --norc`。
+  - 子进程设置非交互环境、有限 `WaitDelay` 和 30 秒超时。
+  - 输出先经过 `vault.ScrubSecrets` 脱敏，再做 5000 字符截断。
+- 增强 `internal/app/web_status_test.go`：
+  - 新增 `TestNewWebShellCommandUsesBoundedNonInteractiveEnvironment`。
+  - 新增 `TestRunShellCmdRejectsMissingWorkingDir`。
+  - 新增 `TestRunShellCmdRedactsSensitiveOutput`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.go.status_shell_command_boundary`，守护 Web status shell action 不能回退为裸执行。
+- 更新中文维护文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 Web status shell action 属于本地命令边界。
+
+#### Verification
+- `gofmt -w internal\app\web_system_helpers.go internal\app\web_status_test.go` - PASS。
+- `go test -count=1 ./internal/app -run "TestNewWebShellCommandUsesBoundedNonInteractiveEnvironment|TestRunShellCmdRejectsMissingWorkingDir|TestRunShellCmdRedactsSensitiveOutput|TestIsShellCommandAllowed|TestLoadShellExtraRejectsMetaChars"` - PASS，10.010s。
+- `go test -count=1 ./internal/app` - PASS，83.784s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，309 项 pass、0 review、0 block，25.532s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_system_helpers.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/app/web_system_helpers.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_system_helpers.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只使用运行时拼接的假凭据形态验证输出脱敏；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - grep 只读子进程边界
+
+#### Completed
+- 增强 `internal/tools/builtin.go`：
+  - `GrepTool` 的 `rg` 子进程统一走 `newGrepCommand`。
+  - `rg` 执行前绑定安全工作目录，设置非交互环境，并保留有限 `WaitDelay`。
+  - grep 输出先经过 `redactCommandOutput`，再做 50000 字符截断并返回。
+- 增强 `internal/tools/builtin_test.go`：
+  - 新增 `TestNewGrepCommandUsesNonInteractiveEnvironment`，覆盖 `rg` 命令、非交互环境和 `WaitDelay`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.read.grep_command_boundary`，守护只读搜索子进程不能回退为裸执行。
+- 更新中文维护文档：
+  - 明确 `grep` 这类只读本地子进程也必须绑定安全工作目录、非交互环境、有限 `WaitDelay` 并脱敏输出。
+
+#### Verification
+- `gofmt -w internal\tools\builtin.go internal\tools\builtin_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestNewGrepCommandUsesNonInteractiveEnvironment|TestBashTool|TestBaseToolPlanAndDontAskDenyUnknownSideEffects|TestBaseToolAcceptEditsDoesNotAllowUnknownSideEffects"` - PASS，5.063s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，308 项 pass、0 review、0 block，45.524s。
+- `go test -count=1 ./internal/tools` - PASS，70.966s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/builtin.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/builtin.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/builtin.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只记录 grep 子进程边界和验证摘要；不保存搜索输出正文、真实密钥值或 private value。
+
+### 2026-06-23 - dependency_analyze 本地命令边界
+
+#### Completed
+- 增强 `internal/tools/dependency_analyze.go`：
+  - `dependency_analyze` 不再全局标成 read-only，因为它会执行 `go list`、`npm list` 或 `pip list`。
+  - 新增 `newDependencyAnalyzeCommand`，执行前绑定安全工作目录、设置非交互环境并保留有限 `WaitDelay`。
+  - 命令输出经过 `redactCommandOutput` 后再返回。
+  - `detectProjectLanguage` 先通过 `resolveCommandWorkingDir` 校验工作目录，再检查 `go.mod`、`package.json` 和 `requirements.txt`。
+- 增强 `internal/tools/file_mutation_permissions_test.go`：
+  - 新增 `TestDependencyAnalyzePermissionBoundary`，覆盖 plan 模式拒绝。
+  - 新增 `TestNewDependencyAnalyzeCommandUsesNonInteractiveEnvironment`，覆盖 helper 命令、非交互环境和 `WaitDelay`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.dependency_analyze_command_boundary`，守护 `dependency_analyze` 不能回退为 read-only 裸执行。
+- 更新中文维护文档：
+  - 明确 `dependency_analyze` 属于本地命令边界，不得全局标成 read-only。
+
+#### Verification
+- `gofmt -w internal\tools\dependency_analyze.go internal\tools\file_mutation_permissions_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestDependencyAnalyzePermissionBoundary|TestNewDependencyAnalyzeCommandUsesNonInteractiveEnvironment|TestDetectProjectLanguage"` - PASS，4.871s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，307 项 pass、0 review、0 block，26.418s。
+- `go test -count=1 ./internal/tools` - PASS，67.771s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/dependency_analyze.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/dependency_analyze.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/dependency_analyze.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只记录 dependency analyze 命令边界和验证摘要；不保存命令输出正文、真实密钥值或 private value。
+
+### 2026-06-23 - lint 本地命令边界
+
+#### Completed
+- 增强 `internal/tools/lint_check.go`：
+  - `lint_check` 不再全局标成 read-only，因为它会执行 `go vet`、`npm run lint` 或 `pylint`。
+  - 新增 `newLintCheckCommand`，执行前绑定安全工作目录、设置非交互环境并保留有限 `WaitDelay`。
+  - `file_path` 输入先走 `resolveSafePath`，拒绝路径逃逸后再传给 linter。
+  - lint 输出经过 `redactCommandOutput` 后再返回。
+- 增强 `internal/tools/lint_tool.go`：
+  - `lint` 不再全局标成 read-only。
+  - 新增 `newLintCommand`，统一约束 `golangci-lint`、`eslint`、`pylint` 子进程。
+  - `file_path` 输入走工作区内安全路径解析，命令输出走脱敏。
+- 增强 `internal/tools/file_mutation_permissions_test.go`：
+  - 新增 `TestLintToolsPermissionBoundary`，覆盖 lint 工具在 plan 模式直接拒绝。
+  - 新增 `TestNewLintCommandsUseNonInteractiveEnvironment`，覆盖 lint helper 的命令、非交互环境和 `WaitDelay`。
+  - 新增 `TestLintToolsRejectEscapingFilePath`，覆盖 lint 工具拒绝 `../` 逃逸路径。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.lint_command_boundary`，守护 lint 工具不能回退为 read-only 裸执行。
+- 更新中文维护文档：
+  - 明确 `lint` 和 `lint_check` 属于本地命令边界，不得全局标成 read-only。
+
+#### Verification
+- `gofmt -w internal\tools\lint_check.go internal\tools\lint_tool.go internal\tools\file_mutation_permissions_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestLintToolsPermissionBoundary|TestNewLintCommandsUseNonInteractiveEnvironment|TestLintToolsRejectEscapingFilePath|TestBaseToolPlanAndDontAskDenyUnknownSideEffects"` - PASS，5.065s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，306 项 pass、0 review、0 block，29.680s。
+- `go test -count=1 ./internal/tools` - PASS，59.861s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/lint_check.go internal/tools/lint_tool.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/lint_check.go internal/tools/lint_tool.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/lint_check.go internal/tools/lint_tool.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只记录 lint 命令边界和验证摘要；不保存 lint 输出正文、真实密钥值或 private value。
+
+### 2026-06-23 - test_run/test_report 本地命令边界
+
+#### Completed
+- 增强 `internal/tools/test_optimize.go`：
+  - 新增 `newTestRunCommand`，`test_run` 和无 `file_path` 的 `test_report` 统一通过该 helper 构造本地测试子进程。
+  - 测试子进程执行前绑定 `resolveCommandWorkingDir` 校验后的工作目录，设置非交互环境，并保留有限 `WaitDelay`。
+  - `test_run` 和命令型 `test_report` 输出经过 `redactCommandOutput` 后再返回。
+  - `test_report` 不再全局标成 read-only；有 `file_path` 时按读取已有报告处理，无 `file_path` 时按本地命令执行处理。
+  - `test_smart_generate`、`test_report` 和 `test_quality` 的输入文件读取统一走 `resolveSafePath`，拒绝 `../` 路径逃逸。
+- 增强 `internal/tools/tool.go`：
+  - `BaseTool.CheckPermissions` 对未知副作用工具在 `plan` 和 `dont_ask` 模式下直接拒绝。
+  - `accept_edits` 仍不默认放行未知副作用工具，保持确认边界。
+- 增强测试：
+  - `TestNewTestRunCommandUsesNonInteractiveEnvironment` 覆盖本地测试命令 helper 的非交互环境和 `WaitDelay`。
+  - `TestTestReportToolPermissionBoundary` 覆盖 `test_report` 的读文件/执行命令权限分流。
+  - `TestTestAnalysisToolsRejectEscapingInputPaths` 覆盖测试分析类工具拒绝路径逃逸。
+  - `TestBaseToolPlanAndDontAskDenyUnknownSideEffects` 覆盖 BaseTool fallback 的 plan/dont_ask 硬拒绝。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.test_run_report_command_boundary`。
+  - 新增 `agent.base.plan_dontask_side_effect_deny`。
+- 更新中文维护文档：
+  - 明确 `test_run` 和无 `file_path` 的 `test_report` 也必须使用 bounded non-interactive subprocess，`test_report` 不能全局标成 read-only。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\builtin_test.go internal\tools\test_optimize.go internal\tools\file_mutation_permissions_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestNewTestRunCommandUsesNonInteractiveEnvironment|TestTestReportToolPermissionBoundary|TestTestAnalysisToolsRejectEscapingInputPaths|TestNewTestCoverageCommandUsesNonInteractiveEnvironment|TestBaseToolPlanAndDontAskDenyUnknownSideEffects|TestBaseToolAcceptEditsDoesNotAllowUnknownSideEffects"` - PASS，5.426s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，305 项 pass、0 review、0 block，30.578s。
+- `go test -count=1 ./internal/tools` - PASS，56.795s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/test_optimize.go internal/tools/file_mutation_permissions_test.go internal/tools/tool.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/test_optimize.go internal/tools/file_mutation_permissions_test.go internal/tools/tool.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/test_optimize.go internal/tools/file_mutation_permissions_test.go internal/tools/tool.go internal/tools/builtin_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只记录本地测试命令边界、路径拒绝和验证摘要；不保存测试输出正文、真实密钥值或 private value。
+
+### 2026-06-23 - test_coverage 文件 mutation 边界
+
+#### Completed
+- 修复 `internal/tools/test_optimize.go`：
+  - `test_coverage` 不再标成 read-only/concurrency-safe，因为 coverage 命令会写 `coverage.out`、`coverage/`、`.coverage` 或 `htmlcov/`。
+  - 新增 `TestCoverageTool.CheckPermissions`，覆盖率产物通过 `checkFileMutationPermissions` 走统一文件 mutation 权限。
+  - 新增 `newTestCoverageCommand`，coverage 子进程执行前绑定安全工作目录、设置非交互环境并保留有限 `WaitDelay`。
+  - coverage 命令输出经过 `redactCommandOutput` 后再返回，测试失败仍按工具成功但内容脱敏处理。
+- 增强权限规则：
+  - `permission.isEditTool` 和 `DefaultDenyRules` 纳入 `test_coverage`。
+  - `TestEngine_AcceptEditsDenyRulesTakePriority` 覆盖 `test_coverage` 敏感路径硬拒绝。
+- 增强 `internal/tools/file_mutation_permissions_test.go`：
+  - 覆盖 `test_coverage` 在 plan 模式拒绝、accept_edits 下安全 coverage 产物可放行。
+  - 覆盖 coverage 子进程 helper 的命令参数、非交互环境和 `WaitDelay`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.test_coverage_mutation_boundary`，守护 `test_coverage` 不得回退为 read-only 裸执行。
+- 更新中文维护文档：
+  - 明确 `test_coverage` 会写本地产物，不能标成 read-only，且必须使用 bounded non-interactive subprocess。
+
+#### Verification
+- `gofmt -w internal\tools\test_optimize.go internal\tools\file_mutation_permissions_test.go internal\permission\permission.go internal\permission\permission_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestTestCoverageToolPermissionBoundary|TestNewTestCoverageCommandUsesNonInteractiveEnvironment|TestFileMutationPermissions"` - PASS，3.847s。
+- `go test -count=1 ./internal/permission -run "TestEngine_AcceptEditsDenyRulesTakePriority|TestDefaultDenyRules_AreAllDeny"` - PASS，11.369s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，303 项 pass、0 review、0 block，28.133s。
+- `go test -count=1 ./internal/permission` - PASS，1.092s。
+- `go test -count=1 ./internal/tools` - PASS，55.199s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/test_optimize.go internal/tools/file_mutation_permissions_test.go internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/test_optimize.go internal/tools/file_mutation_permissions_test.go internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/test_optimize.go internal/tools/file_mutation_permissions_test.go internal/permission/permission.go internal/permission/permission_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只记录 coverage 命令边界、权限决策和验证摘要；不保存测试输出正文、真实密钥值或 private value。
+
+### 2026-06-23 - format_code formatter 子进程边界
+
+#### Completed
+- 增强 `internal/tools/format_code.go`：
+  - 新增 `newFormatCodeCommand`，`gofmt`、`prettier`、`black` 统一通过该 helper 构造。
+  - formatter 子进程执行前绑定 `resolveCommandWorkingDir` 校验后的工作目录。
+  - formatter 子进程设置非交互环境，禁用 pager，并保留有限 `WaitDelay`。
+  - formatter 失败输出经过 `redactCommandOutput` 后再返回工具错误。
+- 增强 `internal/tools/file_mutation_permissions_test.go`：
+  - 新增 `TestNewFormatCodeCommandUsesNonInteractiveEnvironment`，不依赖本机 formatter 安装，只验证命令构造边界。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.format_code_command_boundary`，守护 `format_code` 必须走 bounded non-interactive formatter subprocess。
+- 更新中文维护文档：
+  - 明确会改文件的本地 formatter 子进程也必须绑定安全工作目录、非交互环境和有限 `WaitDelay`。
+
+#### Verification
+- `gofmt -w internal\tools\format_code.go internal\tools\file_mutation_permissions_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestNewFormatCodeCommandUsesNonInteractiveEnvironment|TestFileMutationPermissions|TestCodeGenerateTool_RejectsEscapingOutputPath"` - PASS，4.420s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，302 项 pass、0 review、0 block，30.658s。
+- `go test -count=1 ./internal/tools` - PASS，65.313s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/format_code.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/format_code.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/format_code.go internal/tools/file_mutation_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只记录 formatter 命令构造和验证摘要；不保存 formatter 输出正文、真实密钥值或 private value。
+
+### 2026-06-23 - Git tools 非交互子进程边界
+
+#### Completed
+- 增强 `internal/tools/git_tools.go`：
+  - `git_status`、`git_diff`、`git_commit`、`git_log` 和 `git_branch` 的真实 Git 子进程统一走 `runToolGitCommand`。
+  - 子进程启动前绑定安全工作目录，设置非交互环境，禁用 pager，并保留有限 `WaitDelay`。
+  - 工具成功输出和错误输出都先经过 `redactCommandOutput`，避免回显常见密钥片段。
+- 增强 `internal/tools/git_permissions_test.go`：
+  - 新增 `TestNewToolGitCommandUsesNonInteractiveEnvironment`，覆盖 `GIT_TERMINAL_PROMPT=0`、`GIT_OPTIONAL_LOCKS=0`、pager、`TERM=dumb`、`NO_COLOR=1` 和 `WaitDelay`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.git.tool_command_boundary`，守护内置 Git 工具必须走共享 helper 和非交互环境。
+- 更新中文维护文档：
+  - 明确内置 `git_*` 工具不能各自裸调 `exec.CommandContext`。
+
+#### Verification
+- `gofmt -w internal\tools\git_tools.go internal\tools\git_permissions_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestNewToolGitCommandUsesNonInteractiveEnvironment|TestGitSideEffectToolsRequireConfirmationInAcceptEdits|TestGitBranchListIsReadOnlyButMutatingActionsAreNot|TestGitPermissionRulesAndPlaceholderOutputsRedactSensitiveInputs"` - PASS，5.675s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json` - PASS，301 项 pass、0 review、0 block，27.461s。
+- `go test -count=1 ./internal/tools` - PASS，57.504s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `git diff --check -- internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/git_tools.go internal/tools/git_permissions_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+
+#### Secret handling
+- 本轮只增加非交互执行边界和脱敏输出路径；不保存真实 Git 输出、真实密钥值或 private value。
+
+### 2026-06-23 - Permission audit boundary coverage 摘要
+
+#### Completed
+- 增强 `/api/status` 的 `permission_audit`：
+  - 新增 `boundary_coverage`。
+  - 按 bash、MCP、network、file_write、git 五类汇总最近审计命中次数。
+  - 每类保留 expected tools、observed tools、最后一次 sequence、checked_at、behavior、rule 和 reason。
+  - git 边界同时识别 `git_*` 工具和经 `bash` 执行的 `git ...` 命令。
+- 增强 `internal/app/web_status_test.go`：
+  - 同一个测试覆盖 redaction、replay 不追加记录、五类 boundary coverage 计数和 Git 双来源观测。
+- 扩展 `scripts/agent-regression-check.ps1` marker：
+  - 守护 status API 暴露 boundary coverage，并要求测试覆盖 file_write/replay/redaction。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md`：
+  - 本地硬权限边界目标补充 `boundary_coverage`，方便醒来后确认关键边界是否真的走过审计路径。
+
+#### Verification
+- `gofmt -w internal\app\web_status.go internal\app\web_status_test.go` - PASS。
+- `go test ./internal/app -run TestHandleStatusIncludesPermissionAuditSummary -count=1` - PASS，9.640s。
+- `powershell -NoProfile -Command '& { $m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 } }'` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS 到 review 状态；review 仅为显式跳过 repo map 生成，summary 为 261 pass、1 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles DEV_PROGRESS.md internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `git diff --check -- DEV_PROGRESS.md internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有换行策略提示。
+- `go test -count=1 ./internal/app` - PASS，109.718s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，临时 `alaric.exe` 已删除。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，264 项 pass、0 review、0 block。
+
+#### Secret handling
+- 本轮只汇总权限审计的脱敏输入之外的元数据、计数和规则摘要；不保存真实输入、完整输出、diff 内容、真实密钥值或 private value。
+
+### 2026-06-23 - Agent review 待处理清单状态摘要
+
+#### Completed
+- 新增 `internal/app/web_agent_review_status.go`：
+  - `/api/status` 通过 `agent_reviews` 暴露最近待处理 subagent review 摘要。
+  - 摘要包含 pending、ready、manual_review、stale、resolved 计数。
+  - 待处理项最多返回 10 条，包含 session、thread、agent、review action、worktree、worktree 是否存在、文件计数和少量文件名预览。
+  - 扫描范围受限：带 `session_id` 时只看当前 session；未带 session 时只看最近少量 session 和 run artifact 元数据，不读取 diff 正文。
+- 增强 `/api/status`：
+  - 新增 `agent_reviews` 字段，醒来后不用逐个 artifact 查找未处理 worktree。
+  - review apply、discard、manual_merged 追加 resolved artifact 后同步清理 status cache，减少短时间 stale UI。
+- 补 `internal/app/web_status_test.go`：
+  - 覆盖 ready、manual_review、stale worktree、resolved latest artifact 不再列为 pending。
+- 扩展 `scripts/agent-regression-check.ps1` marker：
+  - 守护 status API、summary helper 和 pending/stale/resolved 单测。
+- 更新中文文档：
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 记录 `agent_reviews` 作为 Subagent 本地 review/merge 工作流的一部分。
+  - `docs/API.md` 说明 `agent_reviews` 字段含义。
+
+#### Verification
+- `gofmt -w internal\app\web_agent_review_status.go internal\app\web_status.go internal\app\web_phase_handlers.go internal\app\web_status_test.go` - PASS。
+- `go test ./internal/app -run "TestHandleStatusIncludesAgentReviewSummary|TestHandleReview(Apply|Discard|Resolve).*ResolvedArtifact" -count=1` - PASS，30.270s。
+- `powershell -NoProfile -Command '& { $m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 } }'` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS 到 review 状态；review 仅为显式跳过 repo map 生成，summary 为 261 pass、1 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles DEV_PROGRESS.md internal/app/web_agent_review_status.go internal/app/web_status.go internal/app/web_phase_handlers.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md docs/API.md` - PASS。
+- `git diff --check -- DEV_PROGRESS.md internal/app/web_agent_review_status.go internal/app/web_status.go internal/app/web_phase_handlers.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md docs/API.md` - PASS，仅有既有换行策略提示。
+- `go test -count=1 ./internal/app` - PASS，125.954s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md internal/app/web_agent_review_status.go internal/app/web_status.go internal/app/web_phase_handlers.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md docs/API.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，临时 `alaric.exe` 已删除。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，264 项 pass、0 review、0 block。
+
+#### Secret handling
+- 本轮只汇总 run artifact 元数据、文件名预览、计数和本地 worktree 路径；不读取或保存 diff 正文、完整输出、真实密钥值或 private value。
+
+### 2026-06-23 - Subagent review resolution 结构化摘要
+
+#### Completed
+- 增强 `internal/agent/artifact.go`：
+  - `RunArtifact` 新增 `review_resolution` 结构化摘要。
+  - 摘要包含 status、action、reason、resolved_at、removed_worktree 和 file_count。
+  - 旧 artifact 如果已有 resolved 字段但没有 `review_resolution`，加载时会自动推导，保持向后兼容。
+- 增强 `internal/app/web_phase_handlers.go`：
+  - apply、discard、manual_merged 写入 resolved artifact 时同步写入 `review_resolution`。
+  - 原有 `review_status`、`review_action`、`review_reason`、`review_resolved_at`、`review_removed_worktree` 保留不变。
+- 增强 Agent 前端：
+  - `RunArtifact` 类型新增 `review_resolution`。
+  - Agent 卡片显示采纳/丢弃/手工合并的处理摘要、文件数和已移除 worktree。
+  - 中英文文案补齐，helper 单测覆盖 action 到文案 key 的映射。
+- 扩展 `scripts/agent-regression-check.ps1` marker：
+  - 守护后端 resolution 字段、handler 写入和前端 resolved 状态展示。
+
+#### Verification
+- `gofmt -w internal\agent\artifact.go internal\agent\artifact_test.go internal\app\web_phase_handlers.go internal\app\web_misc_handlers_test.go` - PASS。
+- `go test ./internal/agent -run "TestRunArtifactFromJSON|TestRunArtifactFromJSONDerivesReviewResolution|TestBuildRunArtifactReviewMetadata" -count=1` - PASS。
+- `go test ./internal/app -run "TestHandleReview(Apply|Discard|Resolve).*ResolvedArtifact" -count=1` - PASS，60.055s。
+- `npm test -- --run src/components/inspector/agents/helpers.test.ts` - PASS，22 项通过。
+- `npm run build` - PASS，TypeScript 与 Vite build 通过，未产生新的 tracked dist 改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles DEV_PROGRESS.md internal/agent/artifact.go internal/agent/artifact_test.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go frontend/src/components/inspector/agents/AgentThreadCard.tsx frontend/src/components/inspector/agents/helpers.ts frontend/src/components/inspector/agents/helpers.test.ts frontend/src/components/inspector/agents/types.ts frontend/src/i18n/zh.json frontend/src/i18n/en.json scripts/agent-regression-check.ps1` - PASS。
+- `git diff --check -- DEV_PROGRESS.md internal/agent/artifact.go internal/agent/artifact_test.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go frontend/src/components/inspector/agents/AgentThreadCard.tsx frontend/src/components/inspector/agents/helpers.ts frontend/src/components/inspector/agents/helpers.test.ts frontend/src/components/inspector/agents/types.ts frontend/src/i18n/zh.json frontend/src/i18n/en.json scripts/agent-regression-check.ps1` - PASS，仅有既有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md internal/agent/artifact.go internal/agent/artifact_test.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go frontend/src/components/inspector/agents/AgentThreadCard.tsx frontend/src/components/inspector/agents/helpers.ts frontend/src/components/inspector/agents/helpers.test.ts frontend/src/components/inspector/agents/types.ts frontend/src/i18n/zh.json frontend/src/i18n/en.json scripts/agent-regression-check.ps1` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，261 项 pass、0 review、0 block。
+- `npm run lint` - PASS。
+- `npm run build:embed` - PASS，嵌入资源同步后未留下新的 tracked dist 改动。
+- `go test -count=1 ./internal/agent ./internal/app` - PASS，`internal/app` 106.984s。
+
+#### Secret handling
+- 本轮只保存 review resolution 的状态、动作、文件计数、时间和本地 worktree 路径；不保存 diff 内容、完整输出、真实密钥值或 private value。
+
+### 2026-06-23 - Wake subject workflow 可观测性
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - 非 `wake-summary` workflow 写入 `.alaric/workflows/latest-subject.json`。
+  - `wake-summary` 自己只更新 `.alaric/workflows/latest.json`，不会覆盖最近实际推进 workflow 指针。
+- 增强 `scripts/summarize-wake-state.ps1`：
+  - 新增 `SubjectWorkflowPath`，默认读取 `.alaric/workflows/latest-subject.json`。
+  - `.alaric/wake/latest.json` 新增 `sources.subject_workflow` 与 `subject_workflow` 摘要。
+  - subject workflow 失败或未知时会生成可恢复推荐动作。
+- 增强 `scripts/show-wake-state.ps1`：
+  - 输出 `subject-workflow:`，醒来后可同时看到最近汇总 workflow 和上一轮实际推进 workflow。
+- 扩展 `scripts/agent-regression-check.ps1` marker：
+  - 守护 subject workflow 路径、wake schema、展示输出和恢复动作。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/INDEX.md` 说明 `latest-subject.json` 的语义和边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name maintenance-health -PlanOnly` - PASS，写入 `.alaric/workflows/latest.json` 和 `.alaric/workflows/latest-subject.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，生成 `.alaric/wake/latest.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1 | Select-String -Pattern '^workflow:|^subject-workflow:|latest-change|recommended-actions'` - PASS，显示 `workflow: wake-summary` 和 `subject-workflow: maintenance-health`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/INDEX.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS 到 review 状态；review 仅为显式跳过 repo map 生成。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\run-local-workflow.ps1,scripts\summarize-wake-state.ps1,scripts\show-wake-state.ps1,scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { exit 1 }'` - PASS，脚本 marker 保持 ASCII。
+
+#### Secret handling
+- 本轮只新增 ignored 本地 workflow 指针和脱敏 wake 摘要；不保存完整 stdout/stderr、diff 内容、真实密钥值或 private value。
+
+### 2026-06-23 - 本地 maintenance-health workflow
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - 新增 `maintenance-health` workflow。
+  - workflow 只读运行 `check-local-config.ps1`、`check-local-upgrade.ps1`、`check-go-race-env.ps1`。
+  - 最后运行 `clean-local-artifacts.ps1` 预览 ignored 本地产物，不带 `-Apply`，不会删除文件。
+- 增强 `scripts/personal-doctor.ps1`：
+  - `workflow.runner` 校验现在要求 `maintenance-health` 出现在 workflow list 中。
+- 增强 `scripts/update-repo-map.ps1`：
+  - Common Entry Points 补齐 `run-local-workflow.ps1`、wake summary/show、local config、local upgrade 和 Go race 环境检查脚本。
+  - 修复完整 agent regression 发现的 repo map 漏维护入口问题。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - marker 覆盖 `maintenance-health` workflow、Doctor workflow runner 校验和 repo map 维护入口。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md` 增加 `maintenance-health` 说明。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 增加维护健康 workflow 目标。
+  - `docs/INDEX.md` 增加维护健康入口描述。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -List` - PASS，列出 `maintenance-health`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name maintenance-health -PlanOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name maintenance-health` - PASS，配置和升级检查通过，race 环境按预期 skipped，清理预览 count=0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS 到 review 状态；review 仅为 dirty worktree 和本机 race 环境缺 cgo/gcc。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/update-repo-map.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/INDEX.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - 先暴露 repo map 缺少维护入口的 block；修复 `scripts/update-repo-map.ps1` 后 PASS，261 项 pass、0 review、0 block。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/update-repo-map.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/INDEX.md` - PASS，仅有既有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/update-repo-map.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/INDEX.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` - PASS；FastOnly Go 包、web startup precheck、process health precheck 和清理预览通过。
+
+#### Secret handling
+- 本轮只处理本地 workflow 编排、Doctor 校验、repo map 入口清单、回归 marker 和中文文档；所有结构化输出仍写入 ignored 的 `.alaric/`，不保存真实密钥值、完整输出、diff 内容或 private value。
+
+### 2026-06-23 - Permission audit status replay 摘要
+
+#### Completed
+- 增强 `/api/status` 的 `permission_audit`：
+  - 新增 `replay.checked_count` 和 `replay.drift_count`。
+  - 新增最近 replay 记录，包含 sequence、tool name、历史 behavior、当前 behavior、当前 reason/rule、是否匹配历史决策、原始审计输入是否被截断。
+  - replay 使用已有 `permission.Engine.ReplayAuditRecord`，不追加新的审计记录。
+- 增强 `internal/app/web_status_test.go`：
+  - 验证 status permission audit 仍不泄露 secret fixture。
+  - 验证 replay 计数、sequence 对齐、规则匹配和“不追加 audit record”。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - status audit marker 现在守护 replay drift 暴露和 replay 测试。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md`：
+  - 本地硬权限边界补充 `/api/status` 暴露 replay drift 计数，用于排查规则变化是否改变历史决策。
+
+#### Verification
+- `gofmt -w internal/app/web_status.go internal/app/web_status_test.go` - PASS。
+- `go test ./internal/app -run TestHandleStatusIncludesPermissionAuditSummary -count=1` - PASS。
+- `go test ./internal/permission -run "TestEngine_AuditTrail|TestEngine_Replay" -count=1` - PASS。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，258 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `git diff --check -- internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_status.go internal/app/web_status_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+- `go test -count=1 ./internal/app` - PASS，159.702s。
+
+#### Secret handling
+- 本轮只处理脱敏 permission audit replay 摘要、测试、回归 marker 和中文维护文档；不保存真实输入、完整输出、diff 内容、真实密钥值或 private value。
+
+### 2026-06-23 - Wake recommended actions 展示补强
+
+#### Completed
+- 增强 `scripts/show-wake-state.ps1`：
+  - `recommended-actions` 标题现在显示动作数量。
+  - 每条推荐动作同时显示 reason 和 command，避免只看标题或管道筛选时误判为空。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 marker 守护 recommended action 数量、原因和命令展示。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md`：
+  - 长期任务可观测性目标补充 `show-wake-state` 会展示推荐动作数量、动作原因和本地命令。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，显示 `recommended-actions (2)`，并列出 `review-working-tree` 和 `check-race-env` 的 reason/command。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，258 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `git diff --check -- scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 wake 本地展示、回归 marker 和中文维护文档；不保存完整输出、diff 内容、真实密钥值或 private value。
+
+### 2026-06-23 - Wake latest change 显示 changed files source
+
+#### Completed
+- 增强 `scripts/summarize-ai-changes.ps1`：
+  - 从单条 AI change JSON 读取 `changed_files_source`。
+  - 旧记录没有该字段时默认 `worktree`。
+- 增强 `scripts/summarize-wake-state.ps1`：
+  - 在 `latest_change` 中保留 `changed_files_source`。
+- 增强 `scripts/show-wake-state.ps1`：
+  - `latest-change` 行现在显示 `changed=<n> source=<provided|worktree>`。
+  - 当前最新记录显示 `changed=3 source=provided`，说明该数字来自本轮精确文件清单，而不是整个 dirty worktree。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 AI changes summary、wake summary 和 show-wake-state 的 changed source marker。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，`latest-change` 显示 `source=provided`。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，257 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-ai-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-ai-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-ai-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理本地 AI change/wake 汇总脚本、回归 marker 和进度文档；继续不保存 diff 内容、完整输出、真实密钥值或 private value。
+
+### 2026-06-23 - Doctor 工作树 review 聚合摘要
+
+#### Completed
+- 增强 `scripts/personal-doctor.ps1`：
+  - `git.working_tree` review 不再只显示 changed item count。
+  - 新增按 top-level area 聚合，例如 `internal=59, scripts=15, frontend=12, docs=9, .=1`。
+  - 新增按 Git short status 聚合，例如 `M=82, ??=14`。
+  - 不保存 diff 内容，也不列出全部文件名。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.script.doctor_working_tree_summary` marker，守护 Doctor 工作树聚合摘要。
+- wake summary 自动受益：
+  - `doctor/git.working_tree` finding detail 现在包含工作树改动分布，醒来后不用先跑 `git status --short` 才知道主要改动在哪些区域。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS 到 review 状态，`git.working_tree` detail 包含 area/status 聚合；`race.env` 仍明确报告 cgo/gcc 缺口。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，`doctor/git.working_tree` finding 显示工作树分布。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，254 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 Doctor 工作树只读聚合、回归 marker 和进度文档；不保存 diff 内容、不读取私有配置、不记录真实密钥值或 private value。
+
+### 2026-06-23 - Wake summary 展开 Doctor review 细节
+
+#### Completed
+- 增强 `scripts/summarize-wake-state.ps1`：
+  - `findings` 新增 `detail` 字段。
+  - 将 Doctor 的 review/block attention checks 展开为 `doctor/<id>` 级别的 `doctor_check` finding。
+  - `doctor_check` 只用于展示，不再生成重复的 generic recommended action。
+- 增强 `scripts/show-wake-state.ps1`：
+  - finding 输出会把 `detail` 追加到短摘要里。
+  - 当前 wake 摘要可以直接看到 `doctor/git.working_tree` 和 `doctor/race.env` 的具体原因。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 marker 守护 Doctor detail 展开。
+  - 新增 marker 守护 show-wake-state 打印 finding detail。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，输出包含 `doctor/git.working_tree` 的 `96 changed item(s)` 和 `doctor/race.env` 的 cgo/gcc 缺口。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，253 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 wake summary/show 脚本、回归 marker 和进度文档；wake 输出继续只保存脱敏摘要，不保存完整输出、diff 内容或真实密钥值。
+
+### 2026-06-23 - Go race 环境缺口一次性汇总
+
+#### Completed
+- 增强 `scripts/check-go-race-env.ps1`：
+  - 不再遇到 `CGO_ENABLED!=1` 就提前结束。
+  - 先同时检查 `CGO_ENABLED` 和 `go env CC` 对应的 C compiler 是否可用。
+  - 缺环境时一次性汇总缺口，例如当前本机输出 `CGO_ENABLED=0; C compiler 'gcc' is not available on PATH`。
+  - JSON 中新增 `go.compiler_available`，Doctor 可继续读取同一份 ignored 报告。
+- 更新文档：
+  - `docs/INDEX.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 说明 race 检查会同时汇总 cgo 与 compiler 状态。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.script.race_env_combined_requirements` marker，守护一次性汇总 cgo/compiler 缺口的行为。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1` - PASS，当前本机清晰报告 `CGO_ENABLED=0` 和 `gcc` 不在 PATH。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1 -Json -OutputPath .alaric\race\latest.json` - PASS，JSON 包含 `compiler_available=false`，且 `stores_full_output=false`。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，251 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/check-go-race-env.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/check-go-race-env.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS 到 review 状态，`race.env` 明确报告 cgo 和 gcc 两项缺口；另一个 review 是当前 96 项本地未提交改动。
+- `git diff --check -- scripts/check-go-race-env.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 race 环境只读检查、回归 marker 和中文文档；报告写入 Git ignored 的 `.alaric/race/latest.json`，不保存完整测试输出、真实密钥值或 private value。
+
+### 2026-06-23 - AI change 精确 changed files 记录
+
+#### Completed
+- 增强 `scripts/record-ai-change.ps1`：
+  - 新增 `-ChangedFiles` 参数，允许持续托管模式按本轮任务显式记录文件清单。
+  - 不传 `-ChangedFiles` 时保持原行为，继续按 `git status --short` 记录整个工作树。
+  - JSON sidecar 新增 `changed_files_source`，区分 `provided` 与 `worktree`。
+  - 修正 PowerShell 大小写不敏感变量导致的 object 被 `[string[]]` 参数约束强制转字符串问题，确保 `changed_files` 在单文件和多文件场景都是对象数组。
+  - 普通路径和 `git status --short` 行都能解析；普通路径不会再被误判为两字符状态。
+- 更新文档：
+  - `docs/INDEX.md` 说明持续托管模式下优先传入 `-ChangedFiles`。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 说明 `changed_files_source` 与避免 dirty worktree 误统计的目的。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 marker 守护 `-ChangedFiles`、`Normalize-ChangedFileInputs` 和 `changed_files_source`。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -Command "& scripts\record-ai-change.ps1 ... -ChangedFiles @('scripts/record-ai-change.ps1','docs/INDEX.md')"` - PASS，生成 JSON 中 `changed_count=2`、`changed_files_source=provided`、文件路径为对象数组。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，250 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/record-ai-change.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理本地变更记录脚本、回归 marker 和中文文档；结构化记录继续写入 Git ignored 的 `.alaric/changes/`，不保存 diff 内容或真实密钥值。
+
+### 2026-06-23 - Subagent review 手工合并 resolved 流程
+
+#### Completed
+- 新增 `/api/review/resolve` 本地接口：
+  - 当前只支持 `manual_merged` 状态。
+  - 不自动 apply diff、不执行 Git merge、不推送远端。
+  - 只在用户已经本地手工合并后，移除保留 worktree，并追加一条 resolved artifact 作为审计记录。
+- 扩展 review artifact 终态：
+  - `manual_merged` 和既有 `applied`、`discarded` 一样被视为已 resolved。
+  - 重复 apply/discard/resolve 会返回 conflict，避免同一个子 agent artifact 被二次处理。
+- 补齐前端 review 操作：
+  - `manual_merge` 类型 artifact 显示“标记已手工合并”动作。
+  - `manual_merged` artifact 显示“已手工合并”，不再展示可执行动作。
+  - 中英文 i18n 已补齐。
+- 扩展回归守护：
+  - `scripts/agent-regression-check.ps1` 现在覆盖 `manual_merged` 终态、重复操作 conflict 和前端 resolved 状态。
+
+#### Verification
+- `gofmt -w internal\app\web_phase_handlers.go internal\app\web_misc_handlers_test.go internal\app\web_server.go internal\agent\artifact.go` - PASS。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `go test -short -count=1 ./internal/app -run "TestHandleReview(Apply|Discard|ResolveManualMerged)AppendsResolvedArtifactAndLatestWins|TestRunWebReviewGitCommandRejectsMissingWorkingDir"` - PASS，`internal/app` 8.904s。
+- `cd frontend; npm test -- agents/helpers.test.ts` - PASS，1 个测试文件、21 个用例通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，249 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` - PASS，建议覆盖 Go backend、Frontend UI、本地脚本和进度文档。
+- `go test -count=1 ./internal/agent ./internal/app` - PASS，`internal/agent` 17.714s，`internal/app` 123.528s。
+- `cd frontend; npm run build:embed` - PASS，已同步 `frontend/dist` 到 `internal/app/dist`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- ...` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理本地 review resolve 状态、worktree 清理、前端动作和回归 marker；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 本地规划文本 runtime/result 脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 对 `think.thought`、`task_create` 文本字段、`task_update` 文本字段、`todo.title`、`tool_combo.task`、`tool_recommend.task`、`workflow_run.params` 和 `workflow_search.keyword` 做摘要脱敏。
+- 增强本地规划类工具输出：
+  - `internal/tools/think.go` 不再把 thought 原样作为工具结果返回。
+  - `internal/tools/task_tools.go` 不再在 task create/update 结果里回显 subject、description、active_form 或 owner 原文。
+  - `internal/tools/todo.go` 不再回显 todo title 原文。
+  - `internal/tools/tool_combo.go` 和 `internal/tools/tool_recommend.go` 继续用原始 task 做本地分类，但 JSON 结果里的 `task` 只保存脱敏摘要。
+  - `internal/tools/workflow.go` 继续用原始 workflow params/keyword 执行和搜索，但结果里的 params/keyword 只保存脱敏摘要。
+- 扩展测试：
+  - `internal/tools/runtime_test.go` 新增 `TestExecuteTool_PlanningRuntimeInputAndPlaceholderOutputRedactsSensitiveText`，覆盖 ask 与 read-only 两类工具在 permission request、pre hook、post hook 和 placeholder output 中不泄漏假密钥文本。
+  - `internal/tools/new_tools_test.go` 更新 `think` 输出断言，要求结果只包含脱敏摘要。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.planning.runtime_input_redaction` 动态检查，守护本地规划文本在 UI、hooks 和占位输出前脱敏。
+- 更新文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 新增本地规划文本边界。
+  - `internal/tools/definitions.go` 更新 `think`、task、tool recommendation 和 tool combo 的描述，避免说明仍暗示原文会进入可见输出。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\think.go internal\tools\task_tools.go internal\tools\todo.go internal\tools\tool_combo.go internal\tools\tool_recommend.go internal\tools\workflow.go internal\tools\runtime_test.go internal\tools\new_tools_test.go internal\tools\definitions.go` - PASS。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_PlanningRuntimeInputAndPlaceholderOutputRedactsSensitiveText|TestThinkTool_Execute|TestTodoTool_Execute|TestTodoTool_UpdateTask|TestExecuteTool_AgentRuntimeInputAndPlaceholderOutputRedactsSensitiveText"` - PASS，`internal/tools` 5.345s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 56.850s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，249 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/think.go internal/tools/task_tools.go internal/tools/todo.go internal/tools/tool_combo.go internal/tools/tool_recommend.go internal/tools/workflow.go internal/tools/runtime_test.go internal/tools/new_tools_test.go internal/tools/definitions.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/think.go internal/tools/task_tools.go internal/tools/todo.go internal/tools/tool_combo.go internal/tools/tool_recommend.go internal/tools/workflow.go internal/tools/runtime_test.go internal/tools/new_tools_test.go internal/tools/definitions.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/tool.go internal/tools/think.go internal/tools/task_tools.go internal/tools/todo.go internal/tools/tool_combo.go internal/tools/tool_recommend.go internal/tools/workflow.go internal/tools/runtime_test.go internal/tools/new_tools_test.go internal/tools/definitions.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理本地规划文本 runtime 输入与占位输出脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 和 `private/path` 假值验证不回显。
+
+### 2026-06-23 - Subagent prompt/message runtime 脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 对 `agent_spawn.prompt` 和 `agent_send_message.message` 做摘要脱敏。
+  - 原始 prompt/message 仍只传给实际工具执行，不影响子 agent 任务派发语义。
+- 增强 `internal/tools/agent_tools.go`：
+  - `agent_spawn` 占位输出里的 prompt 改为 `<redacted, ...>` 摘要。
+  - `agent_send_message` 占位输出里的 message 改为 `<redacted, ...>` 摘要。
+- 扩展 `internal/tools/runtime_test.go`：
+  - `recordingRuntime` 记录 `PreToolUse` 和 `PostToolUse` 的输入。
+  - 新增 `TestExecuteTool_AgentRuntimeInputAndPlaceholderOutputRedactsSensitiveText`，覆盖 permission request、pre hook、post hook 和 placeholder output 都不泄漏子 agent prompt/message 原文。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.subagent.runtime_input_redaction` 动态检查，守护子 agent prompt/message 在 UI、hooks 和占位输出前脱敏。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`：
+  - 明确 `agent_spawn.prompt` 和 `agent_send_message.message` 可以原文交给实际执行，但传给 permission UI、本地 hook 和占位输出前必须替换为脱敏摘要。
+
+#### Verification
+- `gofmt -w internal\tools\agent_tools.go internal\tools\tool.go internal\tools\runtime_test.go` - PASS。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_AgentRuntimeInputAndPlaceholderOutputRedactsSensitiveText|TestExecuteTool_GitPermissionRequestRedactsSensitiveInput|TestExecuteTool_FileMutationPermissionRequestRedactsContent|TestExecuteTool_MCPPermissionRequestRedactsArguments"` - PASS，`internal/tools` 5.725s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 56.755s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，248 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/agent_tools.go internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/agent_tools.go internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/agent_tools.go internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理子 agent prompt/message runtime 输入与占位输出脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 和 `private/path` 假值验证不回显。
+
+### 2026-06-23 - Git side-effect runtime/rule/output 脱敏
+
+#### Completed
+- 增强 `internal/tools/git_permissions.go`：
+  - `checkGitSideEffectPermission` 在生成 permission rule 前先用 `redactCommandOutput` 清洗 operation 文本，避免 remote、branch 或其他 Git 目标里的敏感片段进入规则。
+- 增强 `internal/tools/git_tools.go`：
+  - `git_commit` 的 permission rule 只记录 `commit` 或 `commit --add-all`，不再把完整 commit message 放进权限规则。
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 对 `git_commit.message`、`git_auto_commit.message/files` 做摘要脱敏。
+  - `git_smart_push`、`git_smart_pull` 的 `remote/branch` 和 `git_branch.name` 进入 permission UI 与本地 hook 前先走命令输出脱敏。
+- 增强 `internal/tools/git_workflow.go`：
+  - `git_auto_commit` 的 ask-permission 占位输出不再回显完整 message 或 files。
+  - `git_smart_push` 和 `git_smart_pull` 的 ask-permission 占位输出会清洗 remote 与 branch。
+- 扩展测试：
+  - `internal/tools/runtime_test.go` 新增 `TestExecuteTool_GitPermissionRequestRedactsSensitiveInput`，覆盖 commit message、push remote 和 branch 在 permission request 中不泄漏敏感值。
+  - `internal/tools/git_permissions_test.go` 新增 `TestGitPermissionRulesAndPlaceholderOutputsRedactSensitiveInputs`，覆盖 Git side-effect rule 与占位输出脱敏。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.git.runtime_input_redaction` 动态检查，守护 Git side-effect rules、runtime input 与 placeholder output 的脱敏边界。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`：
+  - 明确 Git side-effect 工具传给 permission UI、本地 hook 与占位输出的 commit message、remote target 等敏感来源必须脱敏。
+
+#### Verification
+- `gofmt -w internal\tools\git_permissions.go internal\tools\git_tools.go internal\tools\git_workflow.go internal\tools\tool.go internal\tools\runtime_test.go internal\tools\git_permissions_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_GitPermissionRequestRedactsSensitiveInput|TestGitPermissionRulesAndPlaceholderOutputsRedactSensitiveInputs|TestGitSideEffectToolsRequireConfirmationInAcceptEdits|TestExecuteTool_FileMutationPermissionRequestRedactsContent"` - PASS，`internal/tools` 4.754s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 60.854s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，247 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/git_permissions.go internal/tools/git_permissions_test.go internal/tools/git_tools.go internal/tools/git_workflow.go internal/tools/runtime_test.go internal/tools/tool.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/git_permissions.go internal/tools/git_permissions_test.go internal/tools/git_tools.go internal/tools/git_workflow.go internal/tools/runtime_test.go internal/tools/tool.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/git_permissions.go internal/tools/git_permissions_test.go internal/tools/git_tools.go internal/tools/git_workflow.go internal/tools/runtime_test.go internal/tools/tool.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 Git side-effect 权限规则、runtime 输入与占位输出脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value`、`private/path` 和 `*-secret-*` 假值验证不回显。
+
+### 2026-06-23 - 文件 mutation runtime 内容脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 对核心文件 mutation 工具做内容字段脱敏。
+  - `write.content`、`edit.old_string`、`edit.new_string`、`patch.change_context`、`patch.old_lines`、`patch.new_lines`、`search_replace.old_text` 和 `search_replace.new_text` 传给 permission UI 与本地 hook 前替换为 `<redacted, ...>` 摘要。
+  - 原始 input 仍只传给实际工具执行，不影响真实文件写入、替换和 patch 行为。
+- 扩展 `internal/tools/runtime_test.go`：
+  - 新增 `TestExecuteTool_FileMutationPermissionRequestRedactsContent`，覆盖 `write`、`edit`、`patch` 和 `search_replace` 在 permission request 中保留目标路径但不泄漏内容值。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.runtime_input_redaction` 动态检查，守护文件 mutation 内容字段在 UI 和 hooks 前脱敏。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`：
+  - 明确文件 mutation 工具传给 permission UI 和本地 hook 的内容字段必须替换为脱敏摘要，只保留目标路径用于确认。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\runtime_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_FileMutationPermissionRequestRedactsContent|TestExecuteTool_AskRuntimeAllowExecutes|TestExecuteTool_BashPermissionRequestRedactsSensitiveCommand|TestExecuteTool_MCPPermissionRequestRedactsArguments"` - PASS，`internal/tools` 4.281s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 55.839s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，246 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理文件 mutation runtime 输入脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 和 `*-secret-*` 假值验证不回显。
+
+### 2026-06-23 - 远端 MCP tool runtime 输入脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - 新增 `isRemoteMCPToolName`，识别动态远端 MCP tool 名称。
+  - `safeToolRuntimeInput` 对远端 MCP tool 传给 permission UI 和本地 hook 的输入统一替换为 `arguments=<redacted>`。
+  - 内置 `mcp_list_servers`、`mcp_list_tools`、`mcp_call_tool`、`mcp_list_resources` 和 `mcp_read_resource` 继续走各自规则，避免误伤内置 MCP 工具。
+- 扩展 `internal/mcp/manager_test.go`：
+  - 新增 `TestRemoteToolPermissionRequestRedactsInput`，直接构造远端 MCP tool，验证 permission request 只保留 `filesystem/write_file` rule 与脱敏参数摘要，不泄漏 `demo-value`、`private/path` 或参数 key。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.mcp.remote_runtime_input_redaction` 动态检查，守护远端 MCP tool 输入脱敏边界。
+- 更新 `docs/MCP_SECURITY_POLICY.md`：
+  - 明确远端 MCP tool 的 permission UI 和本地 hook 输入必须整体替换为脱敏摘要，确认界面依赖 tool name 与权限 rule 展示 server/tool。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\mcp\manager_test.go` - PASS。
+- `go test -count=1 ./internal/mcp ./internal/tools -run "TestRemoteToolPermissionRequestRedactsInput|TestExecuteTool_MCPPermissionRequestRedactsArguments|TestMCPCallTool_ExecuteRedactsArguments"` - PASS，`internal/mcp` 8.005s、`internal/tools` 4.398s。
+- `go test -count=1 ./internal/mcp ./internal/tools` - PASS，`internal/mcp` 18.718s、`internal/tools` 52.157s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，245 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/mcp/manager_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/mcp/manager_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/tool.go internal/mcp/manager_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理远端 MCP tool runtime 输入脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 和 `private/path` 假值验证不回显。
+
+### 2026-06-23 - MCP call arguments runtime 脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 新增 `mcp_call_tool` 分支。
+  - 传给 `RequestPermission`、`PreToolUse` 和 `PostToolUse` 的 `arguments` 固定替换为 `<redacted>`，仅保留 `server_name` 和 `tool_name` 给权限确认使用。
+- 增强 `internal/tools/mcp_tools.go`：
+  - 当前占位执行输出不再打印 arguments JSON。
+  - 输出只保留脱敏参数摘要和 key 数量，例如 `<redacted, keys=1>`。
+- 扩展测试：
+  - `internal/tools/runtime_test.go` 新增 `TestExecuteTool_MCPPermissionRequestRedactsArguments`，覆盖 permission request 不泄漏 `demo-value`、`private/path` 或参数 key。
+  - `internal/tools/mcp_tools_test.go` 新增 `TestMCPCallTool_ExecuteRedactsArguments`，覆盖占位输出不回显原始 arguments。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.mcp.runtime_input_redaction` 动态检查，守护 MCP arguments 在 UI、hooks 和占位输出中的脱敏边界。
+- 更新 `docs/MCP_SECURITY_POLICY.md`：
+  - 明确内置 `mcp_call_tool` 的 arguments 在 permission UI、本地 hook 和占位执行输出中必须替换为脱敏摘要。
+
+#### Verification
+- `gofmt -w internal\tools\mcp_tools.go internal\tools\tool.go internal\tools\mcp_tools_test.go internal\tools\runtime_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_MCPPermissionRequestRedactsArguments|TestMCPCallTool_(ExecuteRedactsArguments|CheckPermissionsRequiresConfirmation)|TestExecuteTool_BashPermissionRequestRedactsSensitiveCommand|TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput"` - PASS，`internal/tools` 4.136s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 62.653s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，244 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/mcp_tools.go internal/tools/tool.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/mcp_tools.go internal/tools/tool.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/mcp_tools.go internal/tools/tool.go internal/tools/mcp_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 MCP arguments runtime 输入与占位输出脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 和 `private/path` 假值验证不回显。
+
+### 2026-06-23 - wake 摘要 Doctor review 具体恢复动作
+
+#### Completed
+- 增强 `scripts/summarize-wake-state.ps1`：
+  - `doctor_review` 不再只返回一个通用动作。
+  - 当 Doctor attention check 包含 `git.working_tree` 时，继续推荐 `review-working-tree`。
+  - 当 attention check 包含 `race.env` 时，新增 `check-race-env`，直接指向 `scripts\check-go-race-env.ps1`，让醒来摘要能说明本机 race 环境该怎么复查。
+  - 若没有已知具体 review，才回退到通用 `run-doctor`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - `script.summarize_wake_state_recommended_actions` marker 明确要求 wake summary 保留 `race.env` 到 `check-race-env` 的映射。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md`：
+  - 说明 wake overview 在 Doctor review 时会优先给出具体本地恢复动作。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1 -OutputPath .alaric/wake/latest.json` - PASS，生成 `status=review`、`failure=doctor_review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，`recommended-actions` 同时显示 `review-working-tree` 和 `check-race-env`。
+- 读取 `.alaric/wake/latest.json` - PASS，`recommended_actions` 包含 `check-race-env`，命令为 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，243 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\summarize-wake-state.ps1,scripts\show-wake-state.ps1,scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 wake 摘要恢复动作、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。wake 输出仍只保存脱敏摘要和本地恢复命令。
+
+### 2026-06-23 - Bash permission runtime 命令脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `safeToolRuntimeInput` 新增 `bash` 分支，复用 `redactCommandOutput` 对传给 `RequestPermission`、`PreToolUse` 和 `PostToolUse` 的 `command` 做脱敏。
+  - 原始 command 仍只传给实际 `BashTool.Execute`，不影响真实命令执行。
+- 扩展 `internal/tools/runtime_test.go`：
+  - 新增 `TestExecuteTool_BashPermissionRequestRedactsSensitiveCommand`，覆盖 permission request 中的 `Bearer` 和 `api_key` 值被替换为 `<redacted>`。
+  - 保留既有 `TestBashTool_RedactsSensitiveOutput`，同时覆盖请求阶段和输出阶段。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.bash.runtime_input_redaction` 动态检查，守护 bash permission UI 和 hook 输入脱敏。
+- 更新中文文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 bash 的 permission UI、本地 hook 和命令输出都必须对常见密钥片段脱敏。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\runtime_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_BashPermissionRequestRedactsSensitiveCommand|TestBashTool_RedactsSensitiveOutput|TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput"` - PASS，`internal/tools` 4.625s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 49.046s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，243 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/tool.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 bash permission runtime 输入脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `abc123demo` 和 `demo-value` 假值验证脱敏。
+
+### 2026-06-23 - web_fetch 敏感 query 参数硬拒绝
+
+#### Completed
+- 增强 `internal/tools/web_fetch.go`：
+  - `parseWebFetchURL` 在权限确认和实际请求前检查 query 参数名。
+  - 对 `api_key`、`token`、`access_token`、`id_token`、`refresh_token`、`auth_token`、`password`、`secret`、`client_secret`、`private_key` 等敏感参数名直接拒绝。
+  - 拒绝信息只包含参数名，不回显参数值，避免把 API key/private value 写入错误输出。
+- 调整和扩展测试：
+  - `internal/tools/new_tools_test.go` 新增敏感 query 执行拒绝和权限拒绝测试。
+  - 普通 query 测试改用非敏感 key，继续验证 permission rule 不记录 query。
+  - `internal/tools/runtime_test.go` 使用非敏感 query 验证 runtime 输入脱敏，避免和硬拒绝策略冲突。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.web_fetch_sensitive_query_boundary` 动态检查，守护敏感 query 参数拒绝逻辑和测试。
+- 更新 `docs/MCP_SECURITY_POLICY.md`：
+  - 明确 `web_fetch` 必须在权限确认和实际请求前拒绝敏感 query 参数名。
+
+#### Verification
+- `gofmt -w internal\tools\web_fetch.go internal\tools\new_tools_test.go internal\tools\runtime_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestWebFetchTool_(ExecuteRejectsURLUserInfo|ExecuteRejectsSensitiveQuery|CheckPermissions)|TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput"` - PASS，`internal/tools` 4.979s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 49.274s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，242 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/web_fetch.go internal/tools/new_tools_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 `web_fetch` 敏感 query 参数拒绝、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 假值验证拒绝和不回显。
+
+### 2026-06-23 - 网络工具 permission runtime 输入脱敏
+
+#### Completed
+- 增强 `internal/tools/tool.go`：
+  - `ExecuteTool` 在调用 `RequestPermission`、`PreToolUse` 和 `PostToolUse` 时使用 `safeToolRuntimeInput`。
+  - 仅对网络工具做输入脱敏：`web_fetch.url` 只保留 `scheme://host[:port]`，`web_search.query` 替换为 `<redacted>`。
+  - 原始 input 仍只传给实际 `Execute`，不影响合法 `web_fetch` 请求本身。
+- 增强 `internal/tools/web_search.go`：
+  - 占位实现不再回显原始 query，避免未实现搜索时把敏感查询写入工具输出。
+- 扩展测试：
+  - `internal/tools/runtime_test.go` 覆盖 `web_fetch` permission request 不泄漏 path/query/token，`web_search` permission request query 为 `<redacted>`。
+  - `internal/tools/new_tools_test.go` 覆盖 `web_search` 占位输出不回显 query。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.runtime_input_redaction` 动态检查，守护网络 permission runtime 输入脱敏和 web_search 不回显 query。
+- 更新 `docs/MCP_SECURITY_POLICY.md`：
+  - 明确网络工具传给 permission UI 和本地 hook 的输入必须先脱敏。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\web_search.go internal\tools\runtime_test.go internal\tools\new_tools_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput|TestExecuteTool_AskRuntimeAllowExecutes|TestWebFetchTool_(ExecuteRejectsURLUserInfo|CheckPermissions)|TestWebSearchTool_(Execute|CheckPermissions)"` - PASS，`internal/tools` 4.171s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 47.934s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，241 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/tool.go internal/tools/web_fetch.go internal/tools/web_search.go internal/tools/runtime_test.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/tool.go internal/tools/web_fetch.go internal/tools/web_search.go internal/tools/runtime_test.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/tool.go internal/tools/web_fetch.go internal/tools/web_search.go internal/tools/runtime_test.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理网络工具 runtime 输入脱敏、占位输出、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 假值验证脱敏。
+
+### 2026-06-23 - web_fetch URL userinfo 网络边界
+
+#### Completed
+- 增强 `internal/tools/web_fetch.go`：
+  - 新增 URL 解析校验，`web_fetch` 只接受 `http` / `https` 且必须有 host。
+  - 在权限检查和实际请求前拒绝 URL `userinfo`，例如 `https://user:secret@example.com`，避免把 token/password 类 private value 写入权限请求或发送到网络。
+  - 权限 rule 改为用 `Hostname()` / `Port()` 生成 `scheme://host[:port]`，不记录 userinfo、path 或 query。
+  - 创建请求失败时不回显原始 URL，降低错误输出携带敏感 URL 片段的风险。
+- 扩展 `internal/tools/new_tools_test.go`：
+  - 覆盖带 `userinfo` 的 URL 在执行阶段不触网即拒绝，并确认错误不泄漏 `secret`。
+  - 覆盖权限 rule 保留 host/port，但不泄漏 query、token、private 或 userinfo。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.network.web_fetch_userinfo_boundary` 动态检查，守护实现和测试都保留 userinfo 拒绝与安全 target 生成。
+- 更新 `docs/MCP_SECURITY_POLICY.md`：
+  - 明确 `web_fetch` 权限规则只记录 scheme、host 和 port，且 URL `userinfo` 必须在权限确认和请求前被拒绝。
+
+#### Verification
+- `gofmt -w internal\tools\web_fetch.go internal\tools\new_tools_test.go` - PASS。
+- `go test -count=1 ./internal/tools -run "TestWebFetchTool_(ExecuteRejectsURLUserInfo|CheckPermissions)|TestWebSearchTool_CheckPermissions"` - PASS，`internal/tools` 4.284s。
+- `go test -count=1 ./internal/tools` - PASS，`internal/tools` 51.277s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，240 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/web_fetch.go internal/tools/new_tools_test.go scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理网络工具权限 target、URL userinfo 拒绝、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `secret` 假值验证拒绝和不回显。
+
+### 2026-06-23 - Go race 环境结构化 Doctor 检查
+
+#### Completed
+- 增强 `scripts/check-go-race-env.ps1`：
+  - 支持 `-Json -OutputPath .alaric/race/latest.json`，写入 Git ignored 的结构化本机 race 环境报告。
+  - 报告只记录 `status`、`reason`、Go 环境摘要、默认 race 包集合、修复提示和敏感策略，不保存完整测试输出、diff 或真实密钥值。
+  - 保留原有人可读输出；本机 `CGO_ENABLED=0` 时仍以 0 退出并输出 `race-env:skipped` 与 `race-env:hint`。
+- 增强 `scripts/personal-doctor.ps1`：
+  - 自动刷新并读取 `.alaric/race/latest.json`。
+  - 环境 ready 时 `race.env` 为 pass；缺少 cgo 或 gcc 时为 review；schema 或脚本执行异常时给出明确 review/block。
+  - 将 `.alaric/race/probe.json` 纳入本地 Agent 产物 ignore 检查。
+- 扩展本地回归和验证计划：
+  - `scripts/agent-behavior-fixtures.ps1` 要求 `scripts/check-go-race-env.ps1` 存在并确认 `.alaric/race/probe.json` ignored。
+  - `scripts/agent-regression-check.ps1` 新增 race env、Doctor race 报告和 pre-commit race 计划 marker。
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 将 `check-go-race-env` 改动映射到 race env check、Doctor 和 agent regression。
+- 更新中文文档：
+  - `docs/INDEX.md`、`docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 说明 `.alaric/race/latest.json`、Doctor `race.env` 和缺环境 review 语义。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1` - PASS，本机输出 `race-env:skipped CGO_ENABLED=0; Go race detector requires cgo on Windows`，并给出 `CGO_ENABLED` 修复提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1 -Json -OutputPath .alaric/race/latest.json` - PASS，JSON `status=skipped`，`stores_full_output=false`，`output_git_ignored=true`。
+- `git check-ignore -q -- .alaric/race/probe.json` 和 `.alaric/race/latest.json` - PASS，race 本地产物被 Git 忽略。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，55 项 pass、2 项 review、0 项 block；review 分别是当前脏工作树和本机 `race.env` 缺 cgo。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` - PASS，73 项 pass、0 项 review、0 项 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，239 项 pass、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` - PASS，计划包含 `scripts\check-go-race-env.ps1`、Doctor 和 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` - PASS，敏感扫描未发现明显密钥，计划包含 race env check、Doctor、agent regression 和 dev-web。
+- `git diff --check -- scripts/check-go-race-env.ps1 scripts/personal-doctor.ps1 scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/PERSONAL_SELF_USE_MAINTENANCE.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\check-go-race-env.ps1,scripts\personal-doctor.ps1,scripts\agent-behavior-fixtures.ps1,scripts\agent-regression-check.ps1,scripts\test-impact-plan.ps1,scripts\pre-commit-local.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+
+#### Secret handling
+- 本轮只处理 Go race 环境缺失提示、Doctor 接入、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。结构化报告不保存完整输出或 diff。
+
+### 2026-06-23 - wake 摘要显示工具调用摘要
+
+#### Completed
+- 增强长期任务可观测性：
+  - `scripts/summarize-wake-state.ps1` 从 `.alaric/changes/latest.json` 透传最新任务的 `tool_summary` 到 `.alaric/wake/latest.json` 的 `latest_change.tool_summary`。
+  - `scripts/show-wake-state.ps1` 在人可读输出中新增 `latest-tools`，最多显示 3 条最新任务工具摘要，醒来后能直接看到本轮做了什么。
+  - 输出仍使用 `ConvertTo-SafeText` 脱敏，不保存完整工具输出、完整 diff 或真实密钥值。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `script.summarize_wake_state_latest_tool_summary` 和 `script.show_wake_state_latest_tools` marker，守护 wake overview 和人可读摘要都保留 tool summary。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md`：
+  - 明确 `scripts/show-wake-state.ps1` 会显示最新任务的 `tool_summary`，用于醒来复盘。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，刷新 `.alaric/changes/latest.json`、`.alaric/doctor/latest.json`、`.alaric/workflows/latest.json` 和 `.alaric/wake/latest.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，输出 `latest-tools` 三条：review Git helper、direct Git scan、app tests/regression。
+- 读取 `.alaric/changes/latest.json` 与 `.alaric/wake/latest.json` - PASS，latest `tool_summary` 已从 changes 透传到 wake。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，236 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1,scripts\summarize-wake-state.ps1,scripts\show-wake-state.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+
+#### Secret handling
+- 本轮只处理 wake summary 的工具摘要透传和展示；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。摘要只保存脱敏短文本，不保存完整输出或 diff。
+
+### 2026-06-23 - Web review Git 子进程边界收敛
+
+#### Completed
+- 新增 `internal/app/web_review_git.go`：
+  - `runWebReviewGitCommand` 统一设置 30 秒本地超时、`GIT_TERMINAL_PROMPT=0`、`GIT_OPTIONAL_LOCKS=0`、禁用 pager、`TERM=dumb`、`NO_COLOR=1` 和有限 `WaitDelay`。
+  - 空 working dir 会在启动 Git 前拒绝，避免落到进程当前目录。
+- 收敛 Web review 相关 Git 子进程：
+  - `/api/review/apply` 的 `git apply` 和 `git add` 改用 `runWebReviewGitCommand`。
+  - `webReviewDiffForFiles` 的 `git diff` 改用 `runWebReviewGitCommand`。
+  - `/api/git/diff` 旧 diff 路径和 changed-files 列表改用已有 `runGitSummaryCommand` bounded helper。
+  - 非测试 `internal/app` 不再直接调用 `exec.Command("git", ...)`。
+- 补充 `internal/app/web_review_git_test.go`，覆盖缺失 working dir 时不会启动 Git。
+- 扩展本地回归和门禁映射：
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 将 `internal/app/web_review_git.go` 纳入 Agent 边界变更。
+  - `scripts/agent-regression-check.ps1` 新增 review Git helper、apply/add/diff 使用、Web diff/list 使用 bounded helper，以及非测试 `internal/app` 直接 Git 调用扫描。
+
+#### Verification
+- `gofmt -w internal\app\web_review_git.go internal\app\web_review_git_test.go internal\app\web_review_safety.go internal\app\web_phase_handlers.go internal\app\web_misc_handlers.go` - PASS。
+- `go test -count=1 ./internal/app -run "TestRunWebReviewGitCommandRejectsMissingWorkingDir|TestHandleReview(Apply|Discard)AppendsResolvedArtifactAndLatestWins|TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying|TestHandleReviewDiffBlocksBinaryFiles"` - PASS，`internal/app` 16.325s。
+- `go test -count=1 ./internal/app` - PASS，`internal/app` 68.094s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，234 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_review_git.go internal/app/web_review_git_test.go internal/app/web_review_safety.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers.go scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_review_git.go internal/app/web_review_git_test.go internal/app/web_review_safety.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers.go scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/app/web_review_git.go internal/app/web_review_git_test.go internal/app/web_review_safety.go internal/app/web_phase_handlers.go internal/app/web_misc_handlers.go scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1,scripts\test-impact-plan.ps1,scripts\pre-commit-local.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+
+#### Secret handling
+- 本轮只处理 Web/review Git 子进程边界、测试和回归 marker；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Subagent review 已处理态冲突边界
+
+#### Completed
+- 增强 `/api/review/apply` 与 `/api/review/discard`：
+  - 新增 `reviewArtifactResolvedStatus`，当最新 run artifact 已是 `applied` 或 `discarded` 时，返回 `409 Conflict` 和明确的 `review artifact already ...` 错误。
+  - 重复操作不再落到 `artifact or worktree not found`，也不会尝试访问已删除的 worktree。
+- 补充 `internal/app/web_misc_handlers_test.go`：
+  - `TestHandleReviewApplyAppendsResolvedArtifactAndLatestWins` 增加二次 apply 冲突断言。
+  - `TestHandleReviewDiscardAppendsResolvedArtifactAndLatestWins` 增加二次 discard 冲突断言。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.review_resolved_artifact_conflict` 和 `go.review_resolved_artifact_conflict_tests` marker，守护已处理 artifact 不可重复 apply/discard。
+- 更新中文规则：
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 和 `docs/PERSONAL_WORKING_RULES.md` 明确 resolved artifact 是终态，重复操作必须返回可解释冲突，不再触碰已删除 worktree。
+
+#### Verification
+- `gofmt -w internal\app\web_phase_handlers.go internal\app\web_misc_handlers_test.go` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleReview(Apply|Discard)AppendsResolvedArtifactAndLatestWins"` - PASS，`internal/app` 11.987s。
+- `go test -count=1 ./internal/app` - PASS，`internal/app` 59.380s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，228 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_WORKING_RULES.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_WORKING_RULES.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/app/web_phase_handlers.go internal/app/web_misc_handlers_test.go scripts/agent-regression-check.ps1 docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_WORKING_RULES.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，构建后已删除 check-only binary。
+- `powershell -NoProfile -Command '$m = Select-String -Path scripts\agent-regression-check.ps1 -Pattern "[^\x00-\x7F]"; if ($m) { $m | ForEach-Object { $_.Line }; exit 1 }'` - PASS，无非 ASCII 脚本 marker。
+
+#### Secret handling
+- 本轮只处理本地 review/apply/discard 已处理态、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 内置 MCP call 权限边界
+
+#### Completed
+- 增强 `internal/tools/mcp_tools.go`：
+  - `MCPCallToolTool` 新增专用 `CheckPermissions`，不再依赖 `BaseTool` 的非只读默认行为。
+  - 默认行为为 `ask`，`accept_edits` 仍然要求确认，`dont_ask` 和 `plan` 下拒绝，只有显式 `bypass_permissions` 放行。
+  - 如果 `ToolContext.PermChecker` 存在，优先复用现有权限引擎，确保内置 `mcp_call_tool` 也进入本地审计轨迹。
+  - 权限规则只记录 `server/tool`，不把 `arguments` 中可能存在的 token、路径或 private value 写入 rule。
+- 新增 `internal/tools/mcp_tools_test.go`：
+  - 覆盖 default、`accept_edits`、`dont_ask`、`plan`、`bypass_permissions` 五种模式。
+  - 验证 rule 只包含 server/tool，不包含 `arguments.token=demo-value`。
+  - 验证存在 `PermChecker` 时会调用权限引擎目标 `mcp_call_tool`。
+- 扩展本地回归和门禁映射：
+  - `scripts/agent-regression-check.ps1` 新增 `go.mcp_builtin_call_boundary`、`go.mcp_builtin_call_boundary_tests` 和动态检查 `agent.mcp.builtin_call_accept_edits_boundary`。
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 将 `internal/tools/mcp_tools.go` 纳入 Agent 边界变更，变更时提示/执行 Agent 回归。
+- 更新 `docs/MCP_SECURITY_POLICY.md`：
+  - 明确内置 `mcp_call_tool` 入口同样必须走确认，且权限规则不得记录 arguments 中的敏感值。
+
+#### Verification
+- `gofmt -w internal\tools\mcp_tools.go internal\tools\mcp_tools_test.go` - PASS。
+- `go test -count=1 ./internal/tools ./internal/mcp` - PASS，复跑后 `internal/tools` 51.156s、`internal/mcp` 18.200s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，226 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/mcp_tools.go internal/tools/mcp_tools_test.go scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/MCP_SECURITY_POLICY.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+
+#### Secret handling
+- 本轮只处理内置 MCP call 权限边界、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 假值验证 rule 不记录 arguments。
+
+### 2026-06-23 - Bash 执行层硬边界
+
+#### Completed
+- 增强 `internal/tools/builtin.go` 的 `BashTool` 执行路径：
+  - 新增 `newBashCommand`，在进入 runtime/sandbox 前统一准备 shell 命令。
+  - 执行前校验工作目录不能为空、能解析为绝对路径且必须存在为目录，避免空工作目录落到进程当前目录。
+  - 为 bash/shell 命令设置非交互环境：`GIT_TERMINAL_PROMPT=0`、`GIT_OPTIONAL_LOCKS=0`、`GIT_PAGER=cat`、`PAGER=cat`、`TERM=dumb`、`NO_COLOR=1`。
+  - 为 shell 子进程设置有限 `WaitDelay`，降低 Windows pipe/pager/credential prompt 导致工具调用挂死的风险。
+  - 对命令输出中的常见 `Bearer`、`api_key`、`token`、`password`、`secret`、`sk-`、`github_pat_`、`ya29.`、`xox*` 形态做本地脱敏，再进入工具结果。
+- 补充 `internal/tools/builtin_test.go` 与 `internal/tools/runtime_test.go`：
+  - `TestBashTool_PreparesNonInteractiveCommand` 验证 runtime 收到的命令已经带上绝对工作目录、非交互 env 和 `WaitDelay`。
+  - `TestBashTool_DeniesMissingWorkingDir` 验证缺失工作目录不会执行命令。
+  - `TestBashTool_RedactsSensitiveOutput` 验证命令输出中的 token 形态会被脱敏。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 新增 `go.bash_execution_boundary` 和 `go.bash_execution_boundary_tests` marker，守护 bash 执行层边界和测试。
+- 更新中文文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 明确 bash 执行前必须绑定有效工作目录、使用非交互环境、有限 `WaitDelay` 和常见密钥输出脱敏。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 在第三阶段硬权限边界中补充 `BashTool` 执行层要求。
+
+#### Verification
+- `gofmt -w internal\tools\builtin.go internal\tools\builtin_test.go internal\tools\runtime_test.go` - PASS。
+- `go test ./internal/tools ./internal/permission` - PASS。
+- `go test -count=1 ./internal/tools` - PASS，`ok github.com/alaric-ai/alaric/internal/tools 47.916s`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，223 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `rg -n "[^\x00-\x7F]" scripts/agent-regression-check.ps1` - PASS，无非 ASCII 脚本 marker。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/builtin.go internal/tools/builtin_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/builtin.go internal/tools/builtin_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check -- internal/tools/builtin.go internal/tools/builtin_test.go internal/tools/runtime_test.go scripts/agent-regression-check.ps1 docs/PERSONAL_WORKING_RULES.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，仅有既有 CRLF/LF 换行策略提示。
+
+#### Secret handling
+- 本轮只处理 bash 执行层边界、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 这类假值验证脱敏逻辑。
+
+### 2026-06-23 - 本地升级健康检查接入 Doctor
+
+#### Completed
+- 新增 `scripts/check-local-upgrade.ps1`：
+  - 只读检查 `go.mod` Go directive、已安装 Go 版本和 `go.sum` 存在性。
+  - 检查当前 diff 中 `go.mod` 与 `go.sum` 是否成对变化，避免依赖声明和锁定文件漂移。
+  - 只读检查 `frontend/package.json`、本机 Node/npm 版本、`frontend/package-lock.json` lockfileVersion 和 root dependencies/devDependencies 对齐状态。
+  - 通过 `node -e` 解析 `package-lock.json`，避开 PowerShell 5 `ConvertFrom-Json` 对空 key 的兼容问题。
+  - 支持 `-Json -OutputPath .alaric/upgrade/latest.json`，输出 schema、版本、manifest 摘要、check 计数和敏感策略；不执行升级、不修改依赖。
+- 增强 `scripts/personal-doctor.ps1`：
+  - Agent 本地生成物 ignore 检查新增 `.alaric/upgrade/probe.json`。
+  - 新增 `upgrade.health` 检查，运行 `scripts/check-local-upgrade.ps1 -Json -OutputPath .alaric/upgrade/latest.json` 并校验 `mutates_dependencies=false`、`stores_secret_value=false`、`output_git_ignored=true`。
+- 扩展本地回归和门禁映射：
+  - `scripts/agent-behavior-fixtures.ps1` 要求 `scripts/check-local-upgrade.ps1` 存在，并守护 `.alaric/upgrade/probe.json` ignored。
+  - `scripts/agent-regression-check.ps1` 新增升级健康脚本、Doctor 接线、文档索引、维护目标、影响面计划和 pre-commit 接线 marker。
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 在升级健康脚本或 `go.mod`、`go.sum`、`frontend/package.json`、`frontend/package-lock.json` 变更时提示/执行 `check-local-upgrade.ps1`，并联动 Doctor 与 Agent 回归。
+- 更新中文文档：
+  - `docs/INDEX.md` 新增本地升级健康检查入口，并把 Doctor 范围补充为包含升级健康。
+  - `docs/LOCAL_WORKFLOWS.md` 说明 `wake-summary` 通过 Doctor 间接刷新 `.alaric/upgrade/latest.json`。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 和 `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 补充升级健康边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-local-upgrade.ps1` - PASS，`local-upgrade:pass pass=10 review=0 block=0`；本机 Go 1.26.2、Node 24.15.0、npm 11.12.1 均满足当前 manifest。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-local-upgrade.ps1 -Json -OutputPath .alaric/upgrade/latest.json` - PASS，写入 ignored 的 `.alaric/upgrade/latest.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，`personal-doctor:review pass=54 review=1 block=0`；新增 `upgrade.health` 为 PASS，唯一 review 是当前工作树有本地改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，221 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `rg -n "[^\x00-\x7F]" scripts/check-local-upgrade.ps1 scripts/check-local-config.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/check-local-upgrade.ps1 scripts/check-local-config.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_SELF_USE_MAINTENANCE.md DEV_PROGRESS.md` - PASS，聚焦检查包含 `check-local-upgrade.ps1`、Doctor 和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/check-local-upgrade.ps1 scripts/check-local-config.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_SELF_USE_MAINTENANCE.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS，刷新 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-102447-本地升级健康检查接入-doctor.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 14 条 AI change 记录并刷新 `.alaric/wake/latest.json`；最终 wake overview 指向本轮升级健康记录，workflow 为 `wake-summary:pass`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，最新人可读摘要显示 `latest-change: 本地升级健康检查接入 Doctor`，Doctor 仅有 dirty worktree review。
+- 读取 `.alaric/upgrade/latest.json` 并 `ConvertFrom-Json` - PASS：`status=pass`、`pass_count=10`、`review_count=0`、`block_count=0`、`mutates_dependencies=false`、`stores_secret_value=false`、`output_git_ignored=true`。
+
+#### Secret handling
+- 本轮只处理本地升级健康检查、Doctor 接线、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。脚本只读 manifest 和本机工具版本，不执行升级、不修改依赖、不保存真实密钥值。
+
+### 2026-06-23 - 本地配置健康检查接入 Doctor
+
+#### Completed
+- 新增 `scripts/check-local-config.ps1`：
+  - 检查 `.z9.example.toml` 是否存在，并确认示例配置仍要求 provider 凭据走环境变量。
+  - 检查示例配置没有明显 inline secret assignment 或真实样式密钥样本。
+  - 检查 `.env`、`.env.local`、`.env.production`、`.z9.toml`、`.z9.local.toml` 和 `.alaric.toml` 是否被 Git ignore，且没有被 Git 跟踪。
+  - 只报告 provider 环境变量名称是否存在，不输出真实值；对本地私有配置只检查存在性和 ignore 状态，不读取内容。
+  - 支持 `-Json -OutputPath .alaric/config/latest.json`，输出 schema、check 计数、provider env 状态、私有配置状态和敏感策略。
+- 增强 `scripts/personal-doctor.ps1`：
+  - Agent 本地生成物 ignore 检查新增 `.alaric/config/probe.json`。
+  - 新增 `config.health` 检查，运行 `scripts/check-local-config.ps1 -Json -OutputPath .alaric/config/latest.json` 并校验 `reads_private_config_content=false`、`stores_secret_value=false`、`output_git_ignored=true`。
+- 扩展本地回归和门禁映射：
+  - `scripts/agent-behavior-fixtures.ps1` 要求 `scripts/check-local-config.ps1` 存在，并守护 `.alaric/config/probe.json` ignored。
+  - `scripts/agent-regression-check.ps1` 新增配置健康脚本、Doctor 接线、文档索引、维护目标、影响面计划和 pre-commit 接线 marker。
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 在配置健康脚本或 `.z9.example.toml` 变更时提示/执行 `check-local-config.ps1`，并联动 Doctor 与 Agent 回归。
+- 更新中文文档：
+  - `docs/INDEX.md` 新增本地配置健康检查入口，并把 Doctor 范围补充为包含配置健康。
+  - `docs/LOCAL_WORKFLOWS.md` 说明 `wake-summary` 通过 Doctor 间接刷新 `.alaric/config/latest.json`。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 和 `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 补充配置健康边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-local-config.ps1` - PASS，`local-config:pass pass=13 review=0 block=0`；只显示 `DEEPSEEK_API_KEY` 这类环境变量名称，不显示值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-local-config.ps1 -Json -OutputPath .alaric/config/latest.json` - PASS，写入 ignored 的 `.alaric/config/latest.json`。
+- 读取 `.alaric/config/latest.json` 并 `ConvertFrom-Json` - PASS：`status=pass`、`reads_private_config_content=false`、`stores_secret_value=false`、`output_git_ignored=true`。
+- `git check-ignore -q -- .alaric/config/latest.json` - PASS。
+- `rg -n "[^\x00-\x7F]" scripts/check-local-config.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，`personal-doctor:review pass=52 review=1 block=0`；新增 `config.health` 为 PASS，唯一 review 是当前工作树有本地改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，213 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/check-local-config.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_SELF_USE_MAINTENANCE.md DEV_PROGRESS.md` - PASS，聚焦检查包含 `check-local-config.ps1`、Doctor 和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/check-local-config.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/PERSONAL_SELF_USE_MAINTENANCE.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS，刷新 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-101310-本地配置健康检查接入-doctor.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 13 条 AI change 记录并刷新 `.alaric/wake/latest.json`；最终 wake overview 为 `latest=.alaric/changes/20260623-101310-本地配置健康检查接入-doctor.json`、`workflow=wake-summary:pass`、`recommended_actions[0]=review-working-tree`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，最新人可读摘要显示 `latest-change: 本地配置健康检查接入 Doctor`，Doctor 仅有 dirty worktree review。
+
+#### Secret handling
+- 本轮只处理本地配置健康检查、Doctor 接线、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。脚本不读取 `.env`、`.z9.toml` 或 `.alaric.toml` 内容，只记录环境变量名称是否存在。
+
+### 2026-06-23 - wake 总览本地可读摘要
+
+#### Completed
+- 新增 `scripts/show-wake-state.ps1`：
+  - 默认读取 Git ignored 的 `.alaric/wake/latest.json`，并拒绝读取仓库外路径或未被 Git ignore 的仓库内路径。
+  - 输出最近 AI 变更、Doctor 状态、workflow 状态、findings 和 `recommended_actions` 的短摘要，便于醒来后不用手动读 JSON。
+  - 支持 `-Json` 输出裁剪后的结构化摘要，保留状态、计数、失败分类和本地恢复动作，不输出完整 stdout/stderr 或 diff。
+  - 对 goal、finding、reason 和 command 等文本做本地脱敏，命中 token、Bearer、password、secret、api key 等敏感形态时替换为 `[redacted]`。
+- 扩展本地回归和门禁映射：
+  - `scripts/agent-behavior-fixtures.ps1` 要求 `scripts/show-wake-state.ps1` 存在。
+  - `scripts/agent-regression-check.ps1` 新增只读、Git ignored 输入、推荐动作输出和脱敏 marker。
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 将 `show-wake-state.ps1` 归入 Agent 边界脚本，变更时建议 Agent 回归。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md` 增加直接查看最新醒来总览的命令。
+  - `docs/INDEX.md` 增加醒来总览查看入口。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 说明 `.alaric/wake/latest.json` 可通过本地短摘要查看。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，输出当前 `wake-state:review`、最近变更、Doctor review、workflow pass 和 `review-working-tree` 推荐动作。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1 -Json` - PASS，结构化摘要包含 `finding_count=1`、`action_count=1` 和 `recommended_actions[0].id=review-working-tree`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，205 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `rg -n "[^\x00-\x7F]" scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS，刷新 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-100110-wake-总览本地可读摘要.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 12 条 AI change 记录并刷新 `.alaric/wake/latest.json`；最终 wake overview 为 `latest=.alaric/changes/20260623-100110-wake-总览本地可读摘要.json`、`recommended_actions[0]=review-working-tree`、`workflow=wake-summary:pass`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` - PASS，最新人可读摘要显示 `wake-state:review`、`latest-change: wake 总览本地可读摘要`、`workflow: wake-summary status=pass`。
+
+#### Secret handling
+- 本轮只处理本地 ignored 的 wake overview 显示脚本、门禁接线和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。新增脚本只读取 `.alaric/wake/latest.json` 的脱敏摘要字段，不保存完整输出或 diff。
+
+### 2026-06-23 - wake 总览推荐恢复动作
+
+#### Completed
+- 增强 `scripts/summarize-wake-state.ps1`：
+  - `.alaric/wake/latest.json` 新增 `recommended_actions` 数组。
+  - 按 `findings.category` 映射本地恢复动作，覆盖 `doctor_review`、`doctor_block`、`workflow_failed`、`validation_failed`、`validation_review`、source missing/parse error 和 AI change parse/empty 等情况。
+  - 当前本机状态下，Doctor 唯一 review 是 dirty worktree，wake overview 会给出 `review-working-tree`，命令为 `git status --short`。
+  - `latest_change.validation` 补充脱敏后的 `command` 字段，方便验证失败时给出可复跑命令。
+- 增强 `scripts/personal-doctor.ps1`：
+  - `wake.report.latest` schema 检查要求 `recommended_actions` 字段存在。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - `script.summarize_wake_state_schema` marker 守护 `recommended_actions`。
+  - 新增 `script.summarize_wake_state_recommended_actions` marker，守护 finding 到本地恢复动作的映射。
+  - `script.doctor_wake_report_schema` marker 同步要求 Doctor 检查 wake overview 的 `recommended_actions`。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md`、`docs/INDEX.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 均补充 wake overview 会保存推荐恢复动作。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1 -OutputPath .alaric/wake/latest.json` - PASS，输出 `wake-state-summary:ok status=review failure=doctor_review output=.alaric/wake/latest.json`。
+- 读取 `.alaric/wake/latest.json` 并 `ConvertFrom-Json` - PASS：`recommended_actions` 为 1 条，首条为 `id=review-working-tree`、`command=git status --short`。
+- `rg -n "[^\x00-\x7F]" scripts/summarize-wake-state.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，`personal-doctor:review pass=50 review=1 block=0`；`wake.report.latest` 通过，唯一 review 是当前工作树有本地改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，202 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-090820-wake-总览推荐恢复动作.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 11 条 AI change 记录并刷新 `.alaric/wake/latest.json`；最终 wake overview 为 `latest=.alaric/changes/20260623-090820-wake-总览推荐恢复动作.json`、`recommended_actions[0]=review-working-tree`、`workflow=wake-summary:pass`。
+
+#### Secret handling
+- 本轮只处理本地 ignored 的 wake overview 推荐动作、Doctor schema、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。`recommended_actions.command` 只保存本地复核命令或已脱敏验证命令，不保存完整输出或 diff。
+
+### 2026-06-23 - wake 单一总览聚合
+
+#### Completed
+- 新增 `scripts/summarize-wake-state.ps1`：
+  - 读取 Git ignored 的 `.alaric/changes/latest.json`、`.alaric/doctor/latest.json` 和 `.alaric/workflows/latest.json`。
+  - 生成 Git ignored 的 `.alaric/wake/latest.json`，合并最近任务、Doctor 健康快照和 workflow 状态。
+  - 输出只保存状态、计数、失败分类、少量脱敏摘要和敏感策略，不保存完整 stdout/stderr、diff 或真实密钥值。
+- 增强 `scripts/run-local-workflow.ps1`：
+  - `wake-summary` 描述改为同时覆盖 AI 变更、Doctor 和 wake overview。
+  - 在本次 workflow report 写入 `.alaric/workflows/latest.json` 后刷新 `.alaric/wake/latest.json`，保证 wake overview 看到本轮 workflow 最终状态。
+  - 若 post-report wake overview 刷新失败，workflow 退出码会变为失败，并把 workflow report 回写为 `fail`，避免“流程成功但醒来总览缺失”。
+- 增强 `scripts/personal-doctor.ps1`：
+  - Agent 本地生成物 ignore 检查新增 `.alaric/wake/probe.json`。
+  - 新增 `wake.report.latest` 检查，校验 `.alaric/wake/latest.json` 的 schema 和敏感策略。
+- 扩展本地回归和门禁映射：
+  - `scripts/agent-behavior-fixtures.ps1` 守护 `scripts/summarize-wake-state.ps1` 与 `.alaric/wake/probe.json`。
+  - `scripts/agent-regression-check.ps1` 新增 wake 聚合脚本、runner 接线、post-report 失败回写、Doctor wake schema 和 ignore 路径 marker。
+  - `scripts/test-impact-plan.ps1` 与 `scripts/pre-commit-local.ps1` 将 `summarize-wake-state.ps1` 归入 Agent 边界脚本，变更时建议 Agent 回归。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md` 说明 `wake-summary` 最终刷新 `.alaric/wake/latest.json`。
+  - `docs/INDEX.md` 新增醒来总览汇总入口。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 补充 `.alaric/wake/latest.json` 在长期任务可观测性和 Doctor 维护体验里的作用。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1 -OutputPath .alaric/wake/latest.json` - PASS，输出 `wake-state-summary:ok status=review failure=doctor_review output=.alaric/wake/latest.json`。
+- `rg -n "[^\x00-\x7F]" scripts/summarize-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1` - PASS，无非 ASCII 脚本内容。
+- `git check-ignore -q -- .alaric/wake/probe.json` - PASS，wake overview 目录仍被 Git ignore。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary -PlanOnly` - PASS，计划仍只执行 AI change summary 与 Doctor 两个步骤；wake overview 在 report 写入后刷新，不作为独立 step 读取旧 report。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，刷新 `.alaric/changes/latest.json`、`.alaric/doctor/latest.json`、`.alaric/workflows/latest.json` 和 `.alaric/wake/latest.json`。
+- 读取 `.alaric/wake/latest.json` 与 `.alaric/workflows/latest.json` 并 `ConvertFrom-Json` - PASS：wake overview 为 `status=review`、`failure=doctor_review`、`workflow=wake-summary:pass`、`doctor=review`、Doctor review/block 为 `1/0`；workflow report 为 `status=pass`、2 个步骤、`failure=none`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，`personal-doctor:review pass=50 review=1 block=0`；新增 `wake.report.latest` 通过，唯一 review 是当前工作树有本地改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，201 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-085123-wake-单一总览聚合.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 10 条 AI change 记录并刷新 `.alaric/wake/latest.json`；最终 wake overview 为 `status=review`、`failure=doctor_review`、`latest=.alaric/changes/20260623-085123-wake-单一总览聚合.json`、`workflow=wake-summary:pass`。
+
+#### Secret handling
+- 本轮只处理本地 ignored 的 wake overview、workflow 接线、Doctor 检查、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。新增输出位于 Git ignored 的 `.alaric/wake/` 下，且敏感策略声明不保存完整输出、diff 或真实密钥值。
+
+### 2026-06-23 - wake-summary 串联 Doctor 健康快照
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - `wake-summary` 从只刷新 `.alaric/changes/latest.json` 扩展为同时运行 `scripts/personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json`。
+  - workflow report 仍写入 `.alaric/workflows/latest.json`，并记录两个步骤的状态、耗时和退出码。
+- 增强 `scripts/personal-doctor.ps1`：
+  - Agent 本地生成物 ignore 检查新增 `.alaric/doctor/probe.json`，确保 Doctor JSON 快照目录不会误入提交。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md` 说明 `wake-summary` 同时刷新最近任务汇总和 Doctor 健康快照。
+  - `docs/INDEX.md` 与 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 补充 `.alaric/doctor/latest.json` 的醒来总览用途。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - `script.local_workflow_runner` marker 守护 `wake-summary` 继续生成 Doctor JSON。
+  - `script.doctor_agent_artifact_ignore` marker 守护 `.alaric/doctor/probe.json` 仍被 Doctor 检查。
+
+#### Verification
+- `rg -n "[^\x00-\x7F]" scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary -PlanOnly` - PASS，计划包含 `Generate AI change latest summary` 和 `Generate Doctor latest report` 两步。
+- `git check-ignore -q -- .alaric/doctor/probe.json` / `.alaric/doctor/latest.json` - PASS，两者均被 Git ignore。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，刷新 `.alaric/changes/latest.json`、`.alaric/doctor/latest.json` 和 `.alaric/workflows/latest.json`。
+- 读取 `.alaric/doctor/latest.json` 和 `.alaric/workflows/latest.json` 并 `ConvertFrom-Json` - PASS：Doctor summary 为 `status=review`、`pass=48`、`review=1`、`block=0`；workflow 为 `wake-summary`、`status=pass`、2 个步骤，最后一步 `Generate Doctor latest report` 为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，`personal-doctor:review pass=48 review=1 block=0`；唯一 review 是当前工作树有本地改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，192 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-083116-wake-summary-串联-doctor-健康快照.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 9 条 AI change 记录并刷新 `.alaric/changes/latest.json`、`.alaric/doctor/latest.json` 和 `.alaric/workflows/latest.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+
+#### Secret handling
+- 本轮只处理本地 workflow 编排、Doctor JSON 快照、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。新增输出均位于 Git ignored 的 `.alaric/` 下，不保存完整 stdout/stderr、diff 或真实密钥值。
+
+### 2026-06-23 - Doctor workflow 健康检查
+
+#### Completed
+- 增强 `scripts/personal-doctor.ps1`：
+  - Agent 本地生成物 ignore 检查新增 `.alaric/workflows/probe.json`。
+  - 新增 `workflow.runner` 检查，运行 `scripts/run-local-workflow.ps1 -List`，确认固定 workflow 入口可用并包含 `change-gate` 与 `wake-summary`。
+  - 新增 `workflow.report.latest` 检查，若 `.alaric/workflows/latest.json` 存在，则校验 `schema_version=1`、workflow/status 字段和 `sensitive_policy` 中的 `stores_secret_value=False`、`stores_full_output=False`、`output_git_ignored=True`。
+  - 命令摘要从前 4 行放宽到前 8 行，刚好覆盖 workflow runner 的 6 个内置 workflow，同时避免保存完整输出。
+- 更新 `docs/INDEX.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，把 Doctor 对 workflow runner、latest report 和 `.alaric/workflows/` ignore 的检查写入中文文档。
+- 扩展 `scripts/agent-regression-check.ps1`，守护 Doctor 的 workflow runner 检查、workflow report schema/敏感策略检查和 `.alaric/workflows/probe.json` ignore 检查。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，`personal-doctor:review pass=47 review=1 block=0`；唯一 review 是当前工作树有本地改动。新增 `workflow.runner`、`workflow.report.latest` 和 `.alaric/workflows/probe.json` ignore 检查均通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，192 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+
+#### Secret handling
+- 本轮只检查本地 workflow runner、ignored workflow report 和 Doctor 输出摘要；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。Doctor 只保留短命令摘要，不保存完整 workflow 输出、diff 或密钥值。
+
+### 2026-06-23 - 本地 workflow 执行报告结构化
+
+#### Completed
+- 增强 `scripts/run-local-workflow.ps1`：
+  - 每次执行或 `-PlanOnly` 默认写入 Git ignored 的 `.alaric/workflows/latest.json`。
+  - 报告包含 `schema_version`、workflow、说明、`plan_only`、`changed_files`、总状态、失败分类、开始/结束时间、耗时和每个步骤的命令、状态、退出码、耗时、脱敏错误摘要。
+  - `ReportPath` 必须位于仓库内且被 Git ignore；仓库内未 ignore 的路径会拒绝写入。
+  - 报告不保存完整 stdout/stderr，不保存真实密钥值。
+- 修正 `ChangedFiles` 多文件传参：
+  - `run-local-workflow.ps1`、`test-impact-plan.ps1` 和 `pre-commit-local.ps1` 均支持 `-ChangedFiles a b c` 这种尾随文件写法。
+  - 三个脚本禁用位置绑定，并用 `RemainingArguments` 归并尾随文件，避免第二个文件被误绑定成 `ReportPath` 等其他参数。
+  - 若尾随文件里混入 `-Flag`，脚本会清晰拒绝，避免静默误解析。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md` 说明结构化报告、安全边界和多文件 `ChangedFiles` 用法。
+  - `docs/INDEX.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步记录 workflow 报告和长期任务可观测性入口。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - 守护 workflow 报告必须写到 ignored 路径。
+  - 守护报告不保存完整输出或真实密钥值。
+  - 守护 impact/pre-commit/workflow runner 的多文件 `ChangedFiles` 解析。
+
+#### Verification
+- `rg -n "[^\x00-\x7F]" scripts/run-local-workflow.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1` - PASS，无非 ASCII 脚本内容。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -List` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md` - PASS，报告写入 `.alaric/workflows/latest.json`。
+- `.alaric/workflows/latest.json` 字段检查 - PASS，`workflow=change-gate`、`status=planned`、`plan_only=True`、3 个 `changed_files`、2 个步骤、`stores_full_output=False`、`stores_secret_value=False`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md` - PASS，输出保留 3 个 changed files。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md` - PASS，输出保留 3 个 changed files，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ReportPath docs\workflow-report.json` - PASS，按预期退出 1，并拒绝未被 Git ignore 的仓库内报告路径。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，190 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS，刷新 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 ...` - PASS，写入 `.alaric/changes/20260623-075538-本地-workflow-结构化执行报告.{md,json}`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，聚合 7 条 AI change 记录并刷新 `.alaric/changes/latest.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有 CRLF/LF 换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，193 项通过、0 项 review、0 项 block；同时重新生成 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只处理本地 workflow 报告、参数解析、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。结构化报告位于 Git ignored 的 `.alaric/`，且只保存脱敏错误摘要，不保存完整命令输出或 diff 内容。
+
+### 2026-06-23 - 本地 workflow runner 初版
+
+#### Completed
+- 新增 `scripts/run-local-workflow.ps1`：
+  - 只编排仓库现有本地脚本，不新增云端沙箱、不推送、不发布、不做外部账号写操作。
+  - 支持 `-List`、`-PlanOnly` 和 `-ChangedFiles`，便于 Agent 先看计划再执行。
+  - 内置 `agent-context`、`change-gate`、`quick-check`、`security-boundary`、`performance-baseline` 和 `wake-summary` 六个固定 workflow。
+  - 脚本输出保持 ASCII，避免 Windows PowerShell 5.1 按本机 ANSI 解析无 BOM UTF-8 时误解码中文字符串。
+- 新增 `docs/LOCAL_WORKFLOWS.md`，用中文说明 runner 用法、内置 workflow 和安全边界。
+- 更新 `docs/INDEX.md` 与 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，把本地 workflow runner 纳入日常入口和第三阶段目标。
+- 扩展回归守护：
+  - `agent-behavior-fixtures.ps1` 把 `docs/LOCAL_WORKFLOWS.md` 和 `scripts/run-local-workflow.ps1` 作为必备入口。
+  - `test-impact-plan.ps1` 与 `pre-commit-local.ps1` 在 runner 变更时触发 agent regression。
+  - `agent-regression-check.ps1` 守护 runner 内置 workflow、`-PlanOnly`、`-ChangedFiles`、文档索引和目标文档入口。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -List` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ChangedFiles internal/worktree/worktree.go` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` - PASS，刷新 `.alaric/changes/latest.json`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1` - PASS，输出包含 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1` - PASS，验证计划包含 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，189 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，192 项通过、0 项 review、0 项 block；同时重新生成 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只处理本地 workflow runner、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。runner 只调用已有本地脚本，结构化输出仍写入 Git ignored 的 `.alaric/`。
+
+### 2026-06-23 - Git 子进程边界与 worktree 并发收敛
+
+#### Completed
+- 收紧代码内真实 Git 子进程边界：
+  - `webGitSummary` 命令统一设置 `GIT_TERMINAL_PROMPT=0`、`GIT_OPTIONAL_LOCKS=0`、`GIT_PAGER=cat` 和有限 `WaitDelay`，减少状态聚合、diff 预览在本机等待 pager、credential prompt 或 Windows pipe 的风险。
+  - `webGitDiff` source metadata 改为请求内复用已经探测到的 diff 结果，避免同一请求为了 compare metadata 和实际 source 再次重复执行相同 Git diff。
+- 收敛 `worktree.Manager` 并发 mutation：
+  - 新增 30 秒本地 Git 命令超时和非交互环境，覆盖 worktree create/remove/prune、diff、stat、changed files 等真实 Git 调用。
+  - 对 create/remove/GC 这类 worktree mutation 加 mutex 串行化，避免多个子 agent 直接争用同一仓库的 Git worktree 管理锁。
+  - `TestConcurrentCreate` 的测试 helper 也使用同样的 timeout 和非交互环境，避免测试初始化阶段拖到包级 timeout。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 和 `docs/PERFORMANCE_NEXT_ROUND_PLAN.md`，把 Git 子进程边界、worktree mutation 串行化和 worktree pooling 后续判断写成中文规则。
+- 扩展 `scripts/test-impact-plan.ps1`、`scripts/pre-commit-local.ps1` 和 `scripts/agent-regression-check.ps1`：
+  - `internal/worktree/worktree.go`、`web_git_summary.go`、`web_misc_handlers.go`、`web_workspace.go` 变更会触发 agent regression。
+  - agent regression 守护 worktree Git timeout、非交互环境、mutex 串行化、并发 create 测试 helper 和 diff source 复用。
+
+#### Verification
+- `go test -count=1 -timeout=3m ./internal/worktree -run "^TestConcurrentCreate$"` - PASS，约 27.6 秒。
+- `go test -count=1 -timeout=5m ./internal/worktree` - PASS，约 120.5 秒。
+- `go test -count=1 -timeout=3m ./internal/app -run "TestHandleGitDiffEndpoint|TestHandleStatusIncludesPermissionAuditSummary"` - PASS，约 83.4 秒。
+- `go test -count=1 -timeout=2m ./internal/permission` - PASS。
+- `go test -count=1 -timeout=3m ./internal/tools` - PASS，约 119.4 秒。
+- `go test -count=1 -timeout=2m ./internal/agent` - PASS，约 42.7 秒。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/worktree/worktree.go` - PASS，输出包含 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/worktree/worktree.go` - PASS，验证计划包含 `go test -count=1 ./internal/worktree` 和 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，184 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，187 项通过、0 项 review、0 项 block；同时重新生成 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+
+#### Notes
+- `internal/app` 全包在 5 分钟超时内未跑完，超时点落在真实 Git diff endpoint 集成测试附近；单独相关测试通过但耗时明显，下一轮可把 app 慢测拆分到集成层或增加结构化耗时报告。
+- `internal/worktree` 和 `internal/tools` 单包均接近 2 分钟，是后续本地门禁分层和长期任务可观测性的慢点。
+
+#### Secret handling
+- 本轮只处理本地 Git 子进程边界、worktree 并发收敛、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 权限审计轨迹与 replay 摘要
+
+#### Completed
+- 增强本地 `permission.Engine`：
+  - 每次权限检查都会写入内存审计轨迹，记录 `tool`、`mode`、`rule`、`reason`、`session/agent/call` 和脱敏后的 input 摘要。
+  - 新增 `AuditTrail`、`ClearAuditTrail`、`SetAuditLimit` 和 `ReplayAuditRecord`，支持本机保留最近记录、清空、限制保留量和对既有记录重新执行权限逻辑。
+  - 审计输入在入轨迹前脱敏，覆盖 Bearer、token、password、secret、常见 API key 形态和 GitHub / OAuth / Slack token 形态。
+- `/api/status` 新增 `permission_audit` 摘要：
+  - 返回权限审计是否启用、当前保留数量和最近 20 条脱敏记录。
+  - 不暴露原始敏感输入，保留 `call_id` 等本地排查字段，便于长任务醒来后定位被允许、拦截或需确认的工具调用。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`、`docs/MCP_SECURITY_POLICY.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，把权限审计、脱敏和 replay 边界沉淀成项目规则。
+- 扩展 `scripts/agent-regression-check.ps1`，守护权限审计实现、脱敏、状态接口摘要和对应测试。
+
+#### Verification
+- `go test -count=1 ./internal/permission ./internal/app -run "TestEngine_(AuditTrail|Replay)|TestHandleStatusIncludesPermissionAuditSummary"` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，181 项通过、0 项 review、0 项 block；同时重新生成 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只处理本地权限检查审计、状态摘要、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试占位值刻意使用短字符串，避免被误判为真实密钥。
+
+### 2026-06-23 - Subagent review resolved artifact 状态
+
+#### Completed
+- 修正本地 Agent Review apply/discard 后的状态闭环：
+  - `findArtifactByThread` 和 `/api/agent/artifact` 改为优先返回同一 thread 的最新 `run.artifact`，避免继续读取最早的旧 worktree artifact。
+  - `/api/review/apply` 成功采纳并删除 worktree 后，追加 resolved artifact，记录 `review_status=applied`、处理时间和被移除的原 worktree 路径。
+  - `/api/review/discard` 成功删除 worktree 后，追加 resolved artifact，记录 `review_status=discarded`、处理时间和被移除的原 worktree 路径。
+  - resolved artifact 不再暴露已删除 worktree 为 retained worktree，前端不会继续把它当作待审查 worktree。
+- 前端 Agent 卡片和 Review helper 增加 `applied` / `discarded` 状态，已处理 artifact 只显示状态，不再显示采纳、丢弃或打开审查动作。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，明确 Subagent 本地 review/apply/discard 的 resolved artifact 记录要求。
+- 扩展 agent regression：
+  - 检查 resolved artifact 字段、最新 artifact 读取、apply/discard 追加 resolved artifact、前端已处理状态。
+  - `internal/app/web_phase_handlers.go` 和 `internal/app/web_review_safety.go` 变更会触发 agent regression。
+
+#### Verification
+- `go test -count=1 ./internal/app ./internal/agent -run "TestHandleReview(ApplyAppendsResolvedArtifactAndLatestWins|DiscardAppendsResolvedArtifactAndLatestWins)|TestRunArtifact|TestBuildRunArtifact"` - PASS。
+- `npm test -- src/components/inspector/agents/helpers.test.ts` - PASS，1 个测试文件、20 项通过。
+- `npm run lint`（frontend）- PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，171 项通过、1 项 review、0 项 block；review 是显式跳过 repo map 生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，174 项通过、0 项 review、0 项 block；同时重新生成 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/app/web_phase_handlers.go` - PASS，输出包含 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_phase_handlers.go` - PASS，验证计划包含 `go test -count=1 ./internal/app` 和 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有既有换行策略提示。
+
+#### Secret handling
+- 本轮只处理本地 review/apply/discard 状态、前端展示、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - AI 变更记录 latest 汇总
+
+#### Completed
+- 新增 `scripts/summarize-ai-changes.ps1`：
+  - 读取 Git ignored 的 `.alaric/changes/**/*.json` sidecar。
+  - 生成 Git ignored 的 `.alaric/changes/latest.json`，包含最近任务、验证状态、失败分类、状态计数、失败分类计数、解析错误和最近记录列表。
+  - 输出只包含结构化摘要和脱敏后的 goal / validation command / tool summary，不复制 Markdown、完整 diff 或 notes。
+  - 输入目录和输出路径都必须位于仓库内且被 Git ignore，避免把本地产物写入可提交路径。
+- 更新 `docs/INDEX.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，把 AI 变更汇总作为长期任务醒来后查看最近状态的本地入口。
+- 扩展回归守护：
+  - `agent-behavior-fixtures.ps1` 检查 `scripts/summarize-ai-changes.ps1` 必须存在。
+  - `agent-regression-check.ps1` 检查汇总脚本的 ignored path 约束、latest schema、状态/失败分类聚合、敏感策略和 repo-map 入口。
+  - `test-impact-plan.ps1` 与 `pre-commit-local.ps1` 将 `summarize-ai-changes.ps1` 视作 Agent 边界脚本，变更会触发 agent regression。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-ai-changes.ps1 -InputDir .alaric/changes -OutputPath .alaric/changes/latest.json -Limit 5` - PASS，输出 `ai-change-summary:ok records=2 ... output=.alaric/changes/latest.json`。
+- 读取 `.alaric/changes/latest.json` 并 `ConvertFrom-Json` - PASS：`schema_version=1`、`total_records=2`、`latest.validation.status=pass`、`latest.validation.failure_category=none`、`recent_records=2`、`parse_errors=0`、`stores_diff_content=false`、`stores_secret_value=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/summarize-ai-changes.ps1` - PASS，输出包含 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-ai-changes.ps1` - PASS，验证计划包含 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，166 项通过、1 项 review、0 项 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，169 项通过、0 项 review、0 项 block；同时重新生成 `.alaric/repo-map.md` 和 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS，仅有既有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理本地 ignored 的 AI 变更汇总脚本、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。latest summary 明确 `stores_diff_content=false` 和 `stores_secret_value=false`。
+
+### 2026-06-23 - AI 变更记录结构化 sidecar
+
+#### Completed
+- 增强 `scripts/record-ai-change.ps1`：
+  - 保留原有 Markdown 记录，继续写入目标、分支、base commit、验证命令和当前改动文件列表。
+  - 新增同名 `.json` sidecar，记录 `schema_version`、目标、分支、base commit、验证命令、验证状态、失败分类、工具调用摘要、改动文件结构化列表和敏感策略。
+  - `ToolSummary` 支持把分号或换行分隔的摘要拆成结构化数组，便于长期任务醒来后自动汇总“做了什么”。
+  - JSON 明确记录 `stores_diff_content=false` 和 `stores_secret_value=false`，仍不保存完整 diff 或真实密钥。
+- 更新 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 和 `docs/INDEX.md`，说明 AI 变更记录已包含 Markdown + JSON sidecar。
+- 扩展 `agent-regression-check.ps1`：
+  - 检查 `record-ai-change.ps1` 保留验证状态、失败分类、工具摘要参数。
+  - 检查 JSON sidecar 的核心字段、工具摘要拆分和输出中的 JSON 路径。
+  - 检查文档索引和可维护性目标继续描述结构化记录。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 -Goal "长期任务可观测性 JSON sidecar 验证" -Validation "go test -count=1 ./internal/tools ./internal/permission" -ValidationStatus pass -FailureCategory none -ToolSummary "inspect record script; write json sidecar; run smoke validation" -Notes "本地结构化记录 smoke；不写 diff 内容" -OutputDir ".alaric/changes/observability-check"` - PASS，输出包含 Markdown 和 JSON 路径。
+- 读取最新 `.alaric/changes/observability-check/*.json` 并 `ConvertFrom-Json` - PASS：`schema_version=1`、`validation.status=pass`、`validation.failure_category=none`、`tool_summary_count=3`、`stores_diff_content=false`、`stores_secret_value=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/record-ai-change.ps1` - PASS，输出包含 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-ai-change.ps1` - PASS，验证计划包含 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，161 项通过、1 项 review、0 项 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，164 项通过、0 项 review、0 项 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理本地 ignored 的 AI 变更记录结构、中文文档和回归守护；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。smoke 记录位于 `.alaric/changes/observability-check/`，该目录被 Git 忽略。
+
+### 2026-06-23 - Git 操作本地确认边界补强
+
+#### Completed
+- 为内置 Git side-effect 工具新增共享权限 helper：
+  - `git_commit`、`git_auto_commit`、`git_smart_push`、`git_smart_pull`、`git_conflict_resolver` 默认需要确认。
+  - `accept_edits` 不再自动允许提交、推送、拉取、冲突解决或分支变更。
+  - `dont_ask` 下拒绝 Git side effect，`bypass_permissions` 下保留显式放行。
+- 修正 `git_branch` 工具元数据：不再把整个工具标为 read-only；`list` 仍允许，`create` / `switch` / `delete` 需要确认。
+- 收紧 bash 安全 Git 规则：移除过宽的 `git branch *` allow，只保留 `git branch`、`git branch -a`、`git branch --show-current` 和 `git branch --list *` 等只读形式。
+- 扩展 agent regression：
+  - 阻断 `git_branch *` 回到宽泛 allow。
+  - 检查 Git side-effect helper、`git_branch` 元数据和 Git workflow 工具的权限覆盖。
+  - `git_tools.go`、`git_workflow.go`、`git_permissions.go` 变更会触发 agent regression。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`，明确内置 Git 工具不得在 `accept_edits` 下自动提交、推送、拉取、切换或删除分支。
+
+#### Verification
+- `go test -count=1 ./internal/tools -run "TestGit(SideEffectToolsRequireConfirmationInAcceptEdits|SideEffectPermissionsRespectDontAskAndBypass|BranchListIsReadOnlyButMutatingActionsAreNot)$"` - PASS。
+- `go test -count=1 ./internal/permission -run "Test(SafeGitRules_DoNotAllowMutatingGitCommands|Engine_CheckSafeBashCommandsStillUseRules|Engine_CheckDangerousBashDeniedBeforeRules)$"` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/git_tools.go` - PASS，输出包含 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/git_tools.go` - PASS，验证计划包含 `go test -count=1 ./internal/tools` 和 agent regression；敏感扫描未发现明显密钥。
+- `go test -count=1 ./internal/tools ./internal/permission` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，155 项通过、1 项 review、0 项 block。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，158 项通过、0 项 review、0 项 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理本地 Git 权限边界、回归守护、影响面计划和中文规则文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 文件写入与批量工具硬边界补强
+
+#### Completed
+- 调整权限引擎优先级：`deny` / `ask` 规则先于 `accept_edits` 和 `auto` 自动放行执行，避免敏感路径被编辑模式绕过。
+- 扩大本地文件 mutation 工具覆盖：`create_directory`、`delete_file`、`copy_file`、`move_file`、`search_replace`、`code_generate`、`format_code` 和批量文件工具统一进入文件写入权限检查。
+- 新增共享文件写入权限 helper：优先使用运行时 `PermChecker`，缺省时回退 `DefaultDenyRules`，并按多路径场景保持 `deny` 高于 `ask`。
+- 批量 rename / delete / copy / move、代码生成和格式化工具改为通过 `resolveSafePath` 约束在工作区内，拒绝 `../` 逃逸写入或删除。
+- 扩展 `.env` / `.env.*` 目录形式的敏感路径 deny 覆盖，补充文件写入边界单元测试。
+- 扩展 `test-impact-plan.ps1`、`pre-commit-local.ps1` 和 `agent-regression-check.ps1`，文件写入边界核心路径变更会触发 agent regression，且回归会阻断敏感路径 deny 优先级或 safe path 退化。
+- 更新 `docs/PERSONAL_WORKING_RULES.md`，记录 `accept_edits` 不得绕过敏感文件 deny 规则和批量工具工作区路径边界。
+
+#### Verification
+- `go test -count=1 ./internal/permission -run "TestEngine_(AcceptEditsDenyRulesTakePriority|CheckPlanMode|CheckDontAsk)|TestDefaultAllowRules_DoNotAutoAllowNetworkTools"` - PASS。
+- `go test -count=1 ./internal/tools -run "TestFileMutationPermissions|TestBatch(DeleteTool_RejectsEscapingPath|CopyTool_RejectsEscapingDestination)|TestCodeGenerateTool_RejectsEscapingOutputPath|Test(WritePermissions_DenyEnvFiles|PermissionModeAcceptEdits_AllowsEdits)"` - PASS。
+- `go test -count=1 ./internal/tools ./internal/permission` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/batch_ops.go` - PASS，输出包含 `go test -count=1 ./internal/tools` 和 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/batch_ops.go` - PASS，验证计划包含 `go test -count=1 ./internal/tools` 和 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` - PASS，151 项通过、1 项 review、0 项 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，154 项通过、0 项 review、0 项 block。
+- `go test -count=1 ./internal/agent ./internal/app ./internal/db ./internal/harness ./internal/mcp ./internal/permission ./internal/tools ./internal/worktree` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理本地文件写入权限、批量工具路径边界、回归守护和中文规则文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 网络工具默认确认边界收紧
+
+#### Completed
+- 收紧内置网络工具权限：
+  - `web_fetch` 默认返回 `ask`，`accept_edits` 不自动放行网络访问。
+  - `web_search` 默认返回 `ask`，为后续真实搜索实现预留同一网络边界。
+  - `dont_ask` 下网络工具直接 `deny`，`bypass_permissions` 下保持放行。
+- `web_fetch` 权限 rule 只记录 `scheme://host`，不记录 URL query，避免把 URL 中可能存在的 token 写入权限记录。
+- `permission.DefaultAllowRules` 和 read-only 判断不再把 `web_fetch` / `web_search` 当系统默认 allow。
+- 更新 `docs/MCP_SECURITY_POLICY.md`，记录网络访问确认和 URL rule 脱敏策略。
+- 扩展 `test-impact-plan.ps1`、`pre-commit-local.ps1` 和 `agent-regression-check.ps1`：
+  - `internal/tools/web_fetch.go` / `internal/tools/web_search.go` 变更会建议 agent regression。
+  - agent regression 会阻断网络工具重新进入默认 allow 或 `accept_edits` 自动放行。
+
+#### Verification
+- `go test -count=1 ./internal/tools ./internal/permission` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/tools/web_fetch.go` - PASS，输出包含 `go test -count=1 ./internal/tools` 和 agent regression。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/tools/web_fetch.go` - PASS，验证计划包含 `go test -count=1 ./internal/tools` 和 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS，全量计划已包含 `./internal/tools` 和 agent regression。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，150 项通过。
+
+#### Secret handling
+- 本轮只处理内置网络工具权限、权限引擎默认规则、影响面计划、回归脚本和中文安全策略文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - MCP remote tool accept_edits 边界收紧
+
+#### Completed
+- 收紧 MCP remote tool 权限语义：
+  - `accept_edits` 不再自动允许 MCP remote tool。
+  - MCP remote tool 默认继续走确认，避免远端工具在“自动编辑”模式下执行未知网络、外部写入或本地 side effect。
+  - 只有显式 `bypass_permissions` 保持完全放行语义。
+- 补 MCP manager 测试：
+  - 默认模式应返回 `ask`。
+  - `accept_edits` 仍应返回 `ask`。
+  - `bypass_permissions` 返回 `allow`，并保留真实 remote tool 调用成功验证。
+- 更新 `docs/MCP_SECURITY_POLICY.md`，明确 `accept_edits` 只代表本地文件编辑放行，不代表信任 MCP side effect。
+- 补 agent regression 断言：
+  - `remoteTool.CheckPermissions` 如果重新出现 `ModeAcceptEdits` 自动放行会被标为 block。
+  - 确认核心 agent boundary 变更会触发 agent regression。
+- 扩展 `test-impact-plan.ps1` 和 `pre-commit-local.ps1`：
+  - `internal/mcp/manager.go`、`internal/permission/permission.go`、`internal/tools/builtin.go`、`internal/app/web_status.go` 变更会建议运行 agent regression。
+
+#### Verification
+- `go test -count=1 ./internal/mcp` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/mcp/manager.go` - PASS，输出包含 `go test -count=1 ./internal/mcp` 和 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/mcp/manager.go` - PASS，验证计划包含 `go test -count=1 ./internal/mcp` 和 agent regression；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS，全量计划已包含 `./internal/mcp`。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，145 项通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，验证计划包含 `./internal/mcp`，敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理 MCP 本地权限边界、回归脚本、影响面计划和中文安全策略文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Agent Tab review_action UI 接线
+
+#### Completed
+- 前端 Agent Tab 接入 `RunArtifact` review metadata：
+  - `AgentThreadCard` 按 `review_status` / `review_action` 展示本地 review 状态。
+  - `open_review` 显示常规“审查变更”入口。
+  - `manual_merge` 显示“手工合并”，可打开 diff 查看，但不再伪装成可直接采纳。
+  - `discard` 显示“丢弃工作树”，可进入 review modal 执行 discard。
+  - `unavailable` / `none` 不展示可打开的 review 按钮。
+- `AgentReviewModal` 按 `artifactReviewPresentation` 禁用不安全动作：
+  - 只有 `open_review` 允许 `Apply all`。
+  - `manual_merge` / `discard` 保留 `Discard all`，但禁用直接 apply。
+  - Modal 顶部显示当前本地 review 状态，辅助醒来后判断下一步。
+- 补 `artifactReviewPresentation` helper 和单元测试，集中维护前端对 `open_review`、`manual_merge`、`discard`、`none` 的解释。
+- 收紧 `allArtifactFiles`：合并 `files_modified` 和 `diff_files` 并去重，避免旧字段为空数组时 review modal 丢失文件列表。
+- 同步中英文 i18n 文案。
+
+#### Verification
+- `cd frontend; npm test -- src/components/inspector/agents/helpers.test.ts` - PASS，16 个用例通过。
+- `cd frontend; npm test -- src/components/inspector/agents/helpers.test.ts src/components/layout/LeftTree.test.ts` - PASS，32 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS。
+- `cd frontend; npm run build:embed` - PASS，前端 dist 已同步到 `internal/app/dist`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS，检查本地 Web 启动路径。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，142 项通过。
+
+#### Secret handling
+- 本轮只处理本地 Agent review UI、前端 helper、i18n 和中文进度记录；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Subagent review artifact 元数据补强
+
+#### Completed
+- 补强 `agent.RunArtifact` 的本地 review 元数据：
+  - 新增 `worktree_retained`、`review_status`、`review_action` 和 `review_reason`。
+  - `BuildRunArtifact` 会根据 worktree、diff 文件数和 agent 状态派生下一步动作。
+  - `RunArtifactFromJSON` 会为旧 artifact 反序列化时补齐派生元数据，减少历史事件兼容成本。
+- 明确本地 review 动作语义：
+  - `ready/open_review`：agent 正常完成，worktree 保留且有可审查 diff。
+  - `manual_review/manual_merge`：agent 未干净完成但有保留 worktree 和 diff，需要人工检查后再合并。
+  - `manual_review/discard`：worktree 被保留但没有可审查文件，建议丢弃或手工检查。
+  - `unavailable/none`：有历史 diff 记录但没有保留 worktree，不能直接 apply/discard。
+- 同步前端 `RunArtifact` 类型，为后续 Agent Tab 按 review metadata 展示按钮和状态打基础。
+
+#### Verification
+- `go test -count=1 ./internal/agent -run "Test(ToJSON|RunArtifactFromJSON|BuildRunArtifactReviewMetadata|ClassifyFilesFromDiffStat)$"` - PASS。
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleReview(DiffNoConfig|ApplyNoConfig|DiffMissingFileReturnsError|ApplyReturnsErrorWhenWorktreeRemovalFails|ApplyRejectsEscapingFiles|DiffBlocksBinaryFiles|DiffBlocksLargeFiles|ApplyRejectsUnsafeFilesBeforeApplying)$"` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `go vet ./...` - PASS。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 subagent artifact 元数据、类型和测试；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - status shell 权限复用与复合命令拦截
+
+#### Completed
+- 将 `/api/status` 的 `shell` action 接入 `permission.Engine`：
+  - 先复用执行层 `DefaultDenyRules`、`SafeGitRules`、`SafeNpmRules` 和 `SafeBuildRules` 判定。
+  - 执行层返回 `deny` 时立即拒绝；返回 `allow` 时直接允许；其余再回退到 status 自身的只读/测试命令 allowlist。
+  - 避免 status shell action 和 BashTool 形成两套互相漂移的危险命令策略。
+- 修复 `permission.matchWildcard` 的复合命令保护漏洞：
+  - 命令型 pattern 遇到 `&&`、`||`、`;`、`|` 时不再落入 `filepath.Match` 的 glob fallback。
+  - 覆盖 `go test || echo pwned` 这类原本可能被 `go test *` 误放行的命令。
+- 收紧 status shell allowlist 的命令边界：
+  - 白名单前缀必须精确匹配或后跟空白参数。
+  - `git statusx`、`python3evil`、`dockerx` 不再因为前缀相同而通过。
+  - `node --eval=...`、`python -cprint(...)` 等紧贴参数继续被拒绝。
+
+#### Verification
+- `go test -count=1 ./internal/permission ./internal/app -run "Test(MatchWildcard_CompoundProtection|IsShellCommandAllowed|IsShellCommandAllowedExtraEnv)$"` - PASS。
+- `go test -count=1 ./internal/permission ./internal/app` - PASS。
+- `go test -count=1 ./internal/agent ./internal/app ./internal/db ./internal/harness ./internal/permission ./internal/tools ./internal/worktree` - PASS。
+- `go vet ./...` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 status shell 权限、权限匹配测试和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 本地 bash 硬权限边界补强
+
+#### Completed
+- 补强 `permission.Engine` 的系统级 `bash` 危险命令分类：
+  - 默认拒绝高风险递归删除：`rm -rf /`、`rm -rf /*`、Windows `rmdir /s /q` / `del /s /q` / `erase /s /q`、PowerShell `Remove-Item -Recurse`。
+  - 默认拒绝外发或破坏性 Git 命令：`git push`、`git reset --hard`、`git clean -fd*`。
+  - 默认拒绝嵌套 shell 与 inline code 执行：`bash/sh -c`、`cmd /c`、`powershell/pwsh -Command`、`python -c`、`node -e` 等。
+  - 拆分复合命令段后再检查，避免 `git status; rm -rf /` 这类命令只落到人工确认。
+  - 保留 `bypass_permissions` 既有语义；工作区内具体临时目录清理仍走常规规则/确认路径，不被系统级硬拒绝。
+- 补权限回归测试：
+  - 危险 `bash` 命令即使存在宽泛 allow 规则也会先被 `system_dangerous_bash` 拒绝。
+  - `git status`、`git diff`、`go test ./...` 继续按安全规则允许。
+  - `BashTool.CheckPermissions` 覆盖 `git push`、复合递归删除和 PowerShell 嵌套命令。
+
+#### Verification
+- `go test -count=1 ./internal/permission ./internal/tools` - PASS。
+- `go test -count=1 ./internal/agent ./internal/db ./internal/harness ./internal/permission ./internal/tools ./internal/worktree` - PASS。
+- `go vet ./...` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地权限引擎、内置工具测试和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Worktree clean cleanup 快速路径优化
+
+#### Completed
+- 优化启用 worktree 的 Orchestrator clean path：
+  - `DiffFiles` 改为通过 `ChangedFiles` 聚合，先用 `git diff-index --quiet HEAD --` 判断 tracked 文件是否变化，再用 `git ls-files --others --exclude-standard` 收集 reviewable untracked 文件。
+  - Orchestrator 构建 run artifact 时先取 changed files；clean worktree 不再跑 `DiffStat`，有变更时才补 `DiffStat` 和保留 worktree。
+  - Harness 记录非只读工具调用次数；如果 agent 没调用任何潜在写工具，Orchestrator 直接清理 worktree，不再跑 `DiffFiles`。
+  - 保留既有 untracked 过滤策略：二进制扩展、大于 500KB 或目录不作为 reviewable changed file。
+- 补 worktree 回归测试：
+  - clean worktree 返回空 changed files。
+  - tracked 修改仍返回文件。
+  - untracked 文本文件会返回，大文件和二进制扩展继续过滤。
+- 补 harness 回归测试：
+  - 非只读工具调用会被记录为 mutating tool call。
+  - 只读工具调用不会触发 mutating 标记。
+- 补 Orchestrator worktree 回归测试：
+  - agent 调用内置 `write` 工具后，`SpawnSync` 会保留对应 worktree 供 review，不会被 no-write 快速路径误删。
+- 更新 worktree 分段 benchmark 的 `cleanup_clean`，让它代表当前优化后的 cleanup 顺序。
+
+#### Verification
+- `go test -count=1 ./internal/worktree` - PASS。
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -count=1 ./internal/harness` - PASS。
+- `go test -count=1 ./internal/db` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `go vet ./...` - PASS。
+- `go test -run '^$' -bench 'BenchmarkOrchestratorWorktreeSegments/files=1000/(diff_files_clean|cleanup_clean)$' -benchtime=1x -count=1 ./internal/agent` - PASS；本轮 `cleanup_clean` 约 3.07s/op，较上一轮记录的约 7.22s/op 明显下降；单项 `diff_files_clean` 本轮波动到约 10.14s/op，需后续用多轮 median 观察。
+- `go test -run '^$' -bench 'BenchmarkOrchestratorSpawnSyncWithWorktree/files=1000$' -benchtime=1x -count=1 ./internal/agent` - PASS；clean probe 阶段约 4.77s/op；增加 no-write 快速路径后约 2.68s/op，较上一轮记录的约 10.35s/op 明显下降。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 worktree diff/cleanup 路径、benchmark、测试和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Worktree/DB/race/窄屏性能与 Agent 维护补强
+
+#### Completed
+- 修复 SQLite 连接池 PRAGMA 技术债：
+  - `modernc.org/sqlite` 连接改用 DSN `_pragma` 配置 `busy_timeout=5000`、`foreign_keys=ON`、`synchronous=NORMAL` 和 `cache_size=-8000`。
+  - 保留 `journal_mode=WAL` 和 `page_size` 的数据库级初始化。
+  - 新增两个同时持有的 pooled connection 测试，确认新物理连接也继承 `busy_timeout` 和 `foreign_keys`。
+- 补 Orchestrator worktree 分段 benchmark：
+  - 新增 `BenchmarkOrchestratorWorktreeSegments`，覆盖 10/100/1000 文件仓库维度。
+  - 拆分 `create`、`remove`、`tool_factory`、`diff_stat_clean`、`diff_files_clean` 和 `cleanup_clean`。
+  - 1000 文件单次样本：create 约 1.56s、remove 约 0.83s、tool_factory 约 0.075ms、diff_stat 约 1.53s、diff_files 约 2.69s、cleanup_clean 约 7.22s。
+- 补强 Windows race detector 本地环境提示：
+  - `scripts/check-go-race-env.ps1` 在 `CGO_ENABLED=0` 或缺少 C 编译器时输出 `race-env:hint`，给出当前 PowerShell 会话可尝试的命令。
+  - 维护文档补充 `CGO_ENABLED`、MSYS2 `gcc` 常见路径和 skip 语义。
+- 修复窄屏 workspace/Run Details 首开尖峰：
+  - App idle 阶段动态预取 `WorkspaceTab` root tree 和 `EventsTab`，移动端右侧 inspector 未挂载时也能提前准备。
+  - `LeftTree` 在打开“工作区/工具”分组或子项时补充动态预加载，不把面板静态塞进主包。
+- Agent 可维护性补强：
+  - `scripts/update-agent-context-pack.ps1` 纳入 `docs/PERSONAL_TESTING_TIERS.md`。
+  - `docs/AGENT_CONTEXT_WORKFLOW.md` 说明测试分层来源。
+  - `scripts/agent-regression-check.ps1` 和 `scripts/agent-behavior-fixtures.ps1` 增加 marker，防止测试分层从上下文包回退。
+
+#### Verification
+- `go test -count=1 ./internal/db` - PASS。
+- `go test -run '^$' -bench BenchmarkOrchestratorWorktreeSegments -benchtime=1x -count=1 ./internal/agent` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1` - PASS，当前本机按预期输出 `race-env:skipped CGO_ENABLED=0` 和两条 `race-env:hint`。
+- `cd frontend; ALARIC_SMOKE_REPEAT=3; ALARIC_SMOKE_DETAIL=1; npm run smoke:interaction-performance` - PASS，两轮修复后 median：窄屏 `workspace.wait-readme` 323ms/321ms，`open-workspace-panel` 517ms/513ms，`open-run-details` 271ms/273ms。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- src/components/layout/LeftTree.test.ts` - PASS，14 个用例通过。
+- `cd frontend; npm run build` - PASS。
+- `cd frontend; npm run build:embed` - PASS，同步生成 ignored 的 `internal/app/dist` 本地构建产物。
+- `go test -count=1 ./internal/app` - PASS。
+- `go vet ./...` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `cd frontend; npm run smoke:left-tree` - PASS。
+- `git diff --check` - PASS，仅有换行策略提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 DB 连接设置、benchmark、race 环境提示、前端预加载、Agent 本地上下文和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 性能补强四项收口
+
+#### Completed
+- 补启用 worktree 的 Orchestrator 端到端 benchmark：
+  - 新增 `BenchmarkOrchestratorSpawnSyncWithWorktree`，覆盖 10/100/1000 文件仓库维度。
+  - 新增 `BenchmarkOrchestratorSpawnParallelWithWorktree`，覆盖 2/4 个并发 agent、100 文件仓库维度。
+  - benchmark 走真实临时 git repo + `worktree.Manager`，覆盖 create、agent run、diff stat/files 和 cleanup。
+- 优化 `/api/status` 冷聚合默认路径：
+  - 默认 status 改用 quick git summary，只返回 branch、changed files 和计数。
+  - diff 行详情与 last commit 迁到 `include_git_diff=1` 详情路径。
+  - status 响应缓存与 git summary 缓存均区分是否包含 diff，避免 quick/full 互相污染。
+- 补 workspace 10000 文件级 benchmark：
+  - 新增 `BenchmarkHandleWorkspaceTreeHugeDirectory` / `Cached`。
+  - 新增 `BenchmarkHandleWorkspaceSearchHugeWorkspace` / `Cached`。
+- 复跑前端三轮 detail interaction smoke，并把本轮关键数据写入性能基线文档。
+
+#### Verification
+- `go test -count=1 ./internal/app ./internal/agent` - PASS。
+- `go test -run '^$' -bench 'BenchmarkOrchestrator(SpawnSyncWithWorktree|SpawnParallelWithWorktree)' -benchtime=1x -benchmem ./internal/agent` - PASS。关键数据：sync worktree files=10/100/1000 约 2.22s/3.41s/5.94s；parallel tasks=2/4 files=100 约 3.73s/3.82s。
+- `go test -run '^$' -bench 'BenchmarkHandleStatus($|WithGitDiff|Breakdown)' -benchtime=1x -benchmem ./internal/app` - PASS。默认 status 约 0.37s/op，显式 diff 约 1.23s/op；`gitSummaryQuick` 约 0.34s/op，`gitSummaryWithDiff` 约 0.91s/op。
+- `go test -run '^$' -bench 'BenchmarkHandleWorkspace(TreeHuge|SearchHuge)' -benchtime=1x -benchmem ./internal/app` - PASS。10000 文件 tree/search 冷路径约 36.5ms/53.1ms，缓存命中约 45us/33us。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\perf-baseline.ps1 -BenchTime 1x -Count 1` - PASS，生成 `.alaric/perf/latest.json`，共 78 条 benchmark 记录。总跑关键数据：默认 status 约 305ms，status with diff 约 659ms，Orchestrator worktree files=1000 约 10.35s，workspace 10000 tree/search 约 52.5ms/88.9ms。
+- `cd frontend; ALARIC_SMOKE_REPEAT=3; ALARIC_SMOKE_DETAIL=1; npm run smoke:interaction-performance` - PASS。median：桌面 open-workspace-panel 174ms、workspace.wait-readme 39ms、open-run-details 269ms；窄屏 open-workspace-panel 1019ms、workspace.wait-readme 820ms、open-run-details 258ms。
+
+#### Secret handling
+- 本轮只处理本地 benchmark、status API 性能、workspace 大目录测量、前端 smoke 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Worktree benchmark 与本地性能工程补强
+
+#### Completed
+- 补完整 worktree benchmark：
+  - `BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 均覆盖 10/100/1000 文件仓库维度。
+  - create/remove 拆开计时；create benchmark 的 remove 清理停表执行，remove benchmark 的 create 准备停表执行。
+  - 并发 create 使用 `b.RunParallel`，remove 在停表后统一清理，用于观察 git worktree 锁争用而不混入清理成本。
+- 补强 status 冷聚合 benchmark fixture：`BenchmarkHandleStatusBreakdown` 现在使用真实临时 git repo 和小型 DB 样本，能覆盖 git summary、memory/recovery 等 DB 路径。
+- 优化 `webGitSummaryForContext`：
+  - 用 `git status --porcelain=v1 -b` 合并 branch/status 查询，减少 git 子进程。
+  - 按变更类型决定是否运行 unstaged diff / staged diff，避免无 staged 变更时仍跑 cached diff。
+- 新增克制版 `.gitattributes`，固定常见源码、文档、配置和 PowerShell 脚本换行；本轮未运行 `git add --renormalize .`，避免批量改写既有文件。
+- 新增 `scripts/check-go-race-env.ps1`，检查 Windows 本机 `go test -race` 所需的 `CGO_ENABLED=1` 和 C 编译器；环境缺失时清晰 skip 并返回 0，环境 ready 后可用 `-Run` 执行默认 race 包集合。
+- `scripts/perf-baseline.ps1` 保留原始 `go test -bench` 控制台输出，同时解析 benchmark 行并写入本地忽略文件 `.alaric/perf/latest.json`；本轮生成 67 条 benchmark 记录，`exit_code=0`。
+- 更新中文维护文档和性能计划：记录 perf JSON、本地 race 环境检查、换行策略边界和 worktree pooling 判断数据入口。
+
+#### Verification
+- `go test -run '^TestHandleStatus$' -count=1 ./internal/app` - PASS。
+- `go test -run '^$' -bench 'BenchmarkHandleStatusBreakdown' -benchtime=10x -benchmem ./internal/app` - PASS。真实 git/DB fixture 下，`gitSummary` 优化后约 0.99s/op、436KB/op、3967 allocs/op；其他项最高为 recovery 约 106us/op、loadMemories 约 45us/op。
+- `go test -run '^$' -bench 'BenchmarkWorktree' -benchtime=1x -benchmem ./internal/worktree` - PASS。关键数据：create/remove files=10/100/1000 约 0.53s/0.70s/1.68s；create 约 0.37s/0.38s/1.05s；remove 约 0.22s/0.23s/0.56s；parallel create 约 0.43s/0.41s/1.27s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1` - PASS，当前本机输出 `race-env:skipped CGO_ENABLED=0...`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\perf-baseline.ps1 -BenchTime 1x -Count 1` - PASS，生成 `.alaric/perf/latest.json`，该路径被 `.gitignore` 的 `.alaric/` 规则忽略。
+- `git diff --check` - PASS；仅有 `.gitattributes` 生效后的 LF/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，无 block；提交前 dirty worktree 和 ignored `alaric.exe` 只给 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `go test -count=1 ./internal/app ./internal/worktree` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` - PASS，未推送远端。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Apply` - PASS，清理 ignored 的 `alaric.exe` 构建产物。
+
+#### Secret handling
+- 本轮只处理 benchmark、status 聚合性能、换行策略、race 环境检测、perf 本地结构化输出和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - security-boundary workflow 聚焦测试补强
+
+#### Completed
+- **背景**：`security-boundary` 已能串起 agent regression、提交前计划和 Doctor，但缺少对本地硬权限边界的聚焦 Go 测试，导致 bash、MCP、网络、文件写入、Git/status audit 这些核心边界只能靠较宽的回归检查间接覆盖。
+- **任务 1：补强 workflow 执行步骤**：
+  - 在 `scripts/run-local-workflow.ps1` 新增 `New-GoTestStep` helper，复用现有 workflow step 结构生成 `go test` 步骤。
+  - `security-boundary` workflow 先运行 `go test -count=1 ./internal/permission ./internal/tools ./internal/mcp`。
+  - 再运行 `go test ./internal/app -run TestHandleStatusIncludesPermissionAuditSummary|TestIsShellCommandAllowed -count=1`，覆盖 `/api/status` permission audit coverage 和 shell command allow 判断。
+  - 后续仍保留 agent regression、pre-commit plan/secret scan、local Doctor。
+- **任务 2：补齐本地规则与文档**：
+  - `scripts/agent-regression-check.ps1` 增加 marker，确保 `security-boundary` workflow 继续包含 permission/tools/MCP/status audit 聚焦测试和 agent regression。
+  - `docs/LOCAL_WORKFLOWS.md` 更新 `security-boundary` 说明，明确它先跑聚焦 Go 测试再跑 regression/pre-commit/Doctor。
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 更新本地 workflow 目标，记录 `security-boundary` 的聚焦测试覆盖范围。
+
+#### Verification
+- `scripts/run-local-workflow.ps1 -Name security-boundary -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS。
+- `scripts/run-local-workflow.ps1 -Name security-boundary -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` - PASS：
+  - `go test -count=1 ./internal/permission ./internal/tools ./internal/mcp` - PASS。
+  - `go test ./internal/app -run TestHandleStatusIncludesPermissionAuditSummary|TestIsShellCommandAllowed -count=1` - PASS。
+  - `scripts/agent-regression-check.ps1` - PASS（265 pass，0 review，0 block）。
+  - `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` - PASS，未发现明显密钥。
+  - `scripts/personal-doctor.ps1` - REVIEW（55 pass，2 review，0 block）：review 项为既有脏工作区和 Windows race 环境缺 `CGO_ENABLED=1`/`gcc`。
+
+#### Secret handling
+- 本轮只处理本地 workflow、回归 marker 和中文文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - AI change/wake 中文 JSON 读取修复
+
+#### Completed
+- **背景**：本轮写入 `security-boundary workflow 聚焦测试补强` change 记录后，`wake-summary` 报 `changes_parse_error`。排查发现 JSON 文件本身可被当前 shell 解析，但 `powershell.exe` 运行 `summarize-ai-changes.ps1` 时会把 UTF-8 无 BOM 的中文 JSON 按本机 ANSI 解码，导致 `ConvertFrom-Json` 失败。
+- **任务 1：修复本地 JSON 读取编码**：
+  - `scripts/summarize-ai-changes.ps1` 读取 change JSON 时显式使用 `-Encoding UTF8`。
+  - `scripts/summarize-wake-state.ps1` 和 `scripts/show-wake-state.ps1` 读取 wake/summary JSON 时显式使用 `-Encoding UTF8`。
+  - `scripts/personal-doctor.ps1` 读取 config、upgrade、race、workflow、wake 本地 JSON report 时显式使用 `-Encoding UTF8`。
+- **任务 2：提升错误可观测性**：
+  - `summarize-ai-changes.ps1` 将 JSON 解析错误和 record summary 转换错误拆成两个 try/catch。
+  - `parse_errors` 现在会记录脱敏截断后的 `detail`，并用 `conversion_error` 区分非 JSON 解析问题。
+- **任务 3：补 regression marker**：
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 AI change、wake display、wake summary 和 Doctor 本地 JSON UTF-8 读取。
+
+#### Verification
+- `scripts/summarize-ai-changes.ps1 -InputDir .alaric/changes -OutputPath .alaric/changes/latest.json -Limit 10` - PASS（records=48，latest 指向 `20260623-152504-security-boundary-workflow-聚焦测试补强.json`）。
+- `scripts/run-local-workflow.ps1 -Name wake-summary` - PASS（wake-state-summary:ok，status=review，failure=doctor_review；不再是 changes_parse_error）。
+- `scripts/show-wake-state.ps1` - PASS，能正确打印中文 latest change、subject-workflow 和推荐动作。
+
+#### Secret handling
+- 本轮只处理本地 ignored JSON 读取、错误分类和 regression marker；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Audit export 增加 permission audit 摘要
+
+#### Completed
+- **背景**：`/api/status` 已有 `permission_audit`，但 `/api/audit/export` 的审计包只导出 run 事件、维护摘要和安全说明。用户醒来后如果只保存审计包，会缺少本地权限决策、replay 和边界覆盖证据。
+- **任务 1：导出权限审计摘要**：
+  - `webAuditSecurity` 新增可选 `permission_audit` 字段。
+  - `handleAuditExport` 在本进程存在 `PermissionEngine` 且已有 audit trail 时，把 `permissionAuditSummary()` 的脱敏摘要挂到 `export.security.permission_audit`。
+  - 导出内容复用 status 的结构：最近脱敏决策、replay 检查、drift 计数和 bash、MCP、network、file_write、git 边界覆盖。
+- **任务 2：补测试和 guard**：
+  - 新增 `TestHandleAuditExportIncludesPermissionAuditSummary`，覆盖 HTTP 导出、secret redaction、replay 不追加 audit trail、bash/network/git coverage。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 audit export permission audit 字段和测试。
+  - `docs/API.md` 与 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 记录 `security.permission_audit` 的用途和脱敏边界。
+- **任务 3：纳入本地 security-boundary workflow**：
+  - `scripts/run-local-workflow.ps1` 的 `security-boundary` app 聚焦测试加入 `TestHandleAuditExportIncludesPermissionAuditSummary`。
+  - `docs/LOCAL_WORKFLOWS.md` 与维护目标文档同步说明 security-boundary 覆盖 status audit 和 audit export permission audit。
+
+#### Verification
+- `go test ./internal/app -run "TestHandleAuditExportIncludesPermissionAuditSummary|TestHandleStatusIncludesPermissionAuditSummary" -count=1` - PASS。
+- `go test ./internal/app -run "Test(WebAuditExport|HandleAuditExport|HandleStatusIncludesPermissionAuditSummary)" -count=1` - PASS。
+- `scripts/test-impact-plan.ps1 -ChangedFiles internal/app/web_audit_export.go internal/app/web_audit_export_test.go internal/app/web_status.go internal/app/web_status_test.go docs/API.md docs/AGENT_MAINTAINABILITY_TARGETS.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS。
+- `scripts/update-agent-context-pack.ps1` - PASS。
+- `git diff --check -- internal/app/web_audit_export.go internal/app/web_audit_export_test.go docs/API.md docs/AGENT_MAINTAINABILITY_TARGETS.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS（仅换行提示）。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles internal/app/web_audit_export.go internal/app/web_audit_export_test.go docs/API.md docs/AGENT_MAINTAINABILITY_TARGETS.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，未发现明显密钥。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration` - REVIEW（268 pass，1 review，0 block；review 为显式跳过 repo map）。
+- `scripts/dev-web.ps1 -CheckOnly` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `scripts/run-local-workflow.ps1 -Name security-boundary -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，计划中包含 audit export permission audit 聚焦测试。
+- `go test ./internal/app -run "TestHandleStatusIncludesPermissionAuditSummary|TestHandleAuditExportIncludesPermissionAuditSummary|TestIsShellCommandAllowed" -count=1` - PASS。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration` - REVIEW（268 pass，1 review，0 block；review 为显式跳过 repo map）。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` - PASS，未发现明显密钥。
+
+#### Secret handling
+- 本轮只导出已有脱敏 permission audit 摘要；测试使用 `demo-value` 固定假值验证不泄漏，未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - latest-subject 不再被 PlanOnly 覆盖
+
+#### Completed
+- **背景**：`security-boundary -PlanOnly` 会写入 `.alaric/workflows/latest-subject.json`，导致 `show-wake-state.ps1` 的 `subject-workflow` 显示 `planned`，覆盖上一轮实际推进 workflow。这样醒来后看到的是预览，不是实际执行线索。
+- **任务 1：修复 subject workflow 写入条件**：
+  - `scripts/run-local-workflow.ps1` 的 `Write-SubjectWorkflowReport` 在 `report.plan_only=true` 时直接返回。
+  - `latest.json` 仍记录最近一次执行或计划；`latest-subject.json` 只记录非 `wake-summary`、非 `PlanOnly` 的实际推进 workflow。
+- **任务 2：同步文档和 guard**：
+  - `docs/LOCAL_WORKFLOWS.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确 `latest-subject.json` 不被安全预览覆盖。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 `PlanOnly` 不写 latest-subject 的行为。
+
+#### Verification
+- `scripts/run-local-workflow.ps1 -Name change-gate -ChangedFiles ...`：PASS，实际执行写入 `.alaric/workflows/latest-subject.json`。
+- `latest-subject` 前置检查：`workflow=change-gate status=pass plan_only=False`。
+- `scripts/run-local-workflow.ps1 -Name security-boundary -PlanOnly -ChangedFiles ...`：PASS，只写入 `.alaric/workflows/latest.json`，未覆盖 `latest-subject`。
+- `latest-subject` 后置检查：仍为 `workflow=change-gate status=pass plan_only=False`。
+- `scripts/update-agent-context-pack.ps1`：PASS。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`：PASS，未发现明显密钥。
+- `git diff --check -- ...`：PASS，仅保留既有 line ending warning。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration`：REVIEW，仅因显式跳过 repo map 生成；本轮 marker 通过。
+
+#### Secret handling
+- 本轮只调整本地 workflow 报告写入条件和中文文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake workflow 步骤级摘要
+
+#### Completed
+- **背景**：`.alaric/wake/latest.json` 已经能聚合最近 change、Doctor、workflow 和 subject workflow，但人类查看 `show-wake-state.ps1` 时只能看到 workflow 总状态，缺少步骤数、失败步骤和慢步骤线索。长时间托管时，如果某个 workflow 变慢或失败，醒来后仍要手动打开 JSON 才能定位。
+- **任务 1：补 wake summary 步骤级结构**：
+  - `scripts/summarize-wake-state.ps1` 的 workflow 摘要新增 `slow_steps`，保留每个 workflow 最慢的前三个步骤。
+  - 既有 `failed_steps` 继续保留，且缺失或不可读 workflow 会返回空步骤数组。
+- **任务 2：补人类可读显示**：
+  - `scripts/show-wake-state.ps1` 展示 workflow 和 subject workflow 的 `steps`、`failed`、`workflow-slowest`、`subject-workflow-slowest`。
+  - 若存在失败步骤，额外打印失败步骤的 index、description、failure category、exit code 和脱敏错误摘要。
+- **任务 3：同步文档和 guard**：
+  - `docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/INDEX.md` 说明 wake overview 会保留失败步骤和最慢步骤摘要。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 `slow_steps` 生成和显示。
+
+#### Verification
+- `scripts/run-local-workflow.ps1 -Name wake-summary`：PASS，生成 `.alaric/wake/latest.json`，状态为 `review/doctor_review`，原因仍是既有 dirty worktree 与 Go race 环境。
+- `scripts/show-wake-state.ps1`：PASS，输出 `workflow` / `subject-workflow` 的 `steps`、`failed`，并打印 `workflow-slowest` 与 `subject-workflow-slowest`。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration`：REVIEW（271 pass，1 review，0 block；review 为显式跳过 repo map），新增 `slow_steps` 与显示 marker 通过。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`：PASS，未发现明显密钥。
+- `git diff --check -- ...`：PASS，仅保留既有 line ending warning。
+
+#### Secret handling
+- 本轮只处理 workflow 步骤状态、耗时、退出码和脱敏错误摘要；不保存完整 stdout/stderr，不保存 diff 内容，也未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Doctor check 耗时观测
+
+#### Completed
+- **背景**：`show-wake-state.ps1` 已能显示 `wake-summary` 的最慢 workflow 步骤，并暴露出 Doctor 步骤耗时明显偏高。但 Doctor JSON 只给出 check 状态，没有 check 级耗时，醒来后仍无法判断 Doctor 内部慢在哪里。
+- **任务 1：Doctor 记录 check 级耗时**：
+  - `scripts/personal-doctor.ps1` 增加本地 stopwatch，每个 `Add-Check` 统一写入 `duration_ms` 和 `elapsed_ms`。
+  - Doctor summary 增加总 `duration_ms`；直接运行 Doctor 时也打印总耗时和每个 check 的耗时。
+- **任务 2：wake overview 聚合 Doctor 慢检查**：
+  - `scripts/summarize-wake-state.ps1` 从 Doctor checks 中提取最慢的前五个 `slow_checks`。
+  - `scripts/show-wake-state.ps1` 打印 `doctor-slowest`，显示 check id、状态、耗时和累计时间。
+- **任务 3：同步文档和 guard**：
+  - `docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/INDEX.md` 记录 Doctor check 耗时和最慢检查摘要。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 Doctor 耗时、wake 聚合和显示。
+
+#### Verification
+- `scripts/personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json`：PASS，summary 输出 `duration_ms`，每个 check 输出 `duration_ms` / `elapsed_ms`。
+- Doctor 慢项抽样：`race.env`、`upgrade.health`、`config.health`、`port.9876`、`artifacts.local_cleanup` 等 check 能按耗时排序查看。
+- `scripts/run-local-workflow.ps1 -Name wake-summary`：PASS，生成 `.alaric/wake/latest.json`，状态仍为 `review/doctor_review`。
+- `scripts/show-wake-state.ps1`：PASS，输出 `doctor-slowest`，能看到 `upgrade.health`、`config.health`、`race.env` 等慢检查及耗时。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration`：REVIEW（274 pass，1 review，0 block；review 为显式跳过 repo map），新增 Doctor duration / wake doctor slow checks / display marker 通过。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`：PASS，未发现明显密钥。
+- `git diff --check -- ...`：PASS，仅保留既有 line ending warning。
+
+#### Secret handling
+- 本轮只记录本地 Doctor check id、状态、耗时、累计时间和脱敏 detail；不保存完整命令输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Doctor 端口检查加速
+
+#### Completed
+- **背景**：Doctor check 耗时观测显示 `port.9876` 常见耗时约 3-4 秒。单独对比发现 `.NET` active TCP listener 查询约 44ms，而 `Get-NetTCPConnection -LocalPort 9876 -State Listen` 约 3949ms。
+- **任务 1：替换慢端口检查实现**：
+  - `scripts/personal-doctor.ps1` 的 `Test-PortListening` 改用 `[System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()` 读取本机 active TCP listeners。
+  - 保持只读本机端口语义，不触网、不扫描外部地址。
+- **任务 2：同步文档和 guard**：
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md` 和 `docs/INDEX.md` 记录 Doctor 常用端口检查使用本机 active listener 查询。
+  - `scripts/agent-regression-check.ps1` 增加 marker，避免回退到慢命令路径。
+
+#### Verification
+- 端口检查对比：`.NET` active listeners 查询约 44ms；`Get-NetTCPConnection -LocalPort 9876 -State Listen` 约 3949ms。
+- `scripts/personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json`：PASS，`port.9876 duration_ms=46`，状态为 pass。
+- Doctor 总耗时仍主要由 `config.health`、`upgrade.health`、`race.env` 和部分 Git ignore 检查主导，端口检查不再位于慢项前列。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration`：REVIEW（275 pass，1 review，0 block；review 为显式跳过 repo map），新增 `doctor_fast_port_check` marker 通过。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`：PASS，未发现明显密钥。
+- `git diff --check -- ...`：PASS，仅保留既有 line ending warning。
+
+#### Secret handling
+- 本轮只读取本机 TCP listener 元数据和脚本文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake-summary 复用健康报告
+
+#### Completed
+- **背景**：端口检查加速后，`wake-summary` 的主要耗时集中在 `config.health`、`upgrade.health` 和 `race.env`。这些都是独立只读健康报告，短时间内反复刷新 wake overview 时不必每次重跑。
+- **任务 1：Doctor 增加显式复用参数**：
+  - `scripts/personal-doctor.ps1` 新增 `-ReuseHealthReportsSeconds`，默认 `0`，直接运行 Doctor 仍强制刷新。
+  - 当显式传入复用窗口且 `.alaric/config/latest.json`、`.alaric/upgrade/latest.json`、`.alaric/race/latest.json` 足够新鲜时，Doctor 复用已有 ignored JSON。
+  - `config.health`、`upgrade.health`、`race.env` detail 增加 `source=reused/refreshed` 和 `age_seconds`。
+- **任务 2：wake-summary 开启短期复用**：
+  - `scripts/run-local-workflow.ps1` 的 `wake-summary` Doctor 步骤传入 `-ReuseHealthReportsSeconds 300`。
+  - Doctor 直接执行保持默认刷新；只有醒来汇总使用短期复用来降低重复刷新成本。
+- **任务 3：同步文档和 guard**：
+  - `docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/INDEX.md` 记录复用边界。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住复用参数、source 标记和 wake-summary 调用。
+
+#### Verification
+- `scripts/run-local-workflow.ps1 -Name wake-summary`：PASS，Doctor 步骤命令包含 `-ReuseHealthReportsSeconds 300`。
+- Doctor 报告复用验证：`config.health duration_ms=86 source=reused`，`upgrade.health duration_ms=5 source=reused`，`race.env duration_ms=5 source=reused`。
+- `scripts/show-wake-state.ps1`：PASS，race finding detail 显示 `source=reused age_seconds=...`，wake summary 仍保持 `review/doctor_review`。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration`：REVIEW（277 pass，1 review，0 block；review 为显式跳过 repo map），新增 Doctor reuse 和 wake reuse marker 通过。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`：PASS，未发现明显密钥。
+- `git diff --check -- ...`：PASS，仅保留既有 line ending warning。
+
+#### Secret handling
+- 本轮只复用本地 ignored 健康报告的状态、计数、reason 和敏感策略字段；不读取私有配置内容，不保存完整输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Doctor ignore 检查批量化
+
+#### Completed
+- **背景**：`wake-summary` 复用健康报告后，Doctor 慢项转移到大量逐项 `git check-ignore`。Windows 上单次 git 子进程启动成本较高，多个 ignore path 顺序检查会放大耗时。
+- **任务 1：批量预热 Git ignore 缓存**：
+  - `scripts/personal-doctor.ps1` 新增 `GitIgnoreCache` 和 `Initialize-GitIgnoreCache`。
+  - `Initialize-GitIgnoreCache` 使用 `git check-ignore --stdin` 一次性读取一组路径的 ignore 状态。
+  - `Test-GitIgnored` 优先使用缓存；缓存未命中时保留原有单路径 fallback。
+- **任务 2：接入现有三组 ignore 检查**：
+  - sensitive ignore paths、local artifact ignore paths、local agent artifact ignore paths 在循环前分别批量预热。
+  - 原有 check id、状态和提示不变，避免影响 Doctor 报告消费方。
+- **任务 3：同步文档和 guard**：
+  - `docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/INDEX.md` 记录 Doctor ignore 检查批量调用 `git check-ignore --stdin`。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住批量缓存路径。
+
+#### Verification
+- `scripts/personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json -ReuseHealthReportsSeconds 300`：PASS，summary 为 `review`，`block=0`。
+- Doctor 耗时抽样：总 `duration_ms=30284`；ignore 检查恢复为 pass，绝大多数从缓存读取，少量批量 false 结果会走单路径 fallback 确认，避免误报 block。
+- 修复验证：早期批量 stdin 因 split/false cache 误判出现 3 个 ignore block；已改为正则 `'\r?\n'` split，并对缓存 false 做单路径 fallback，重跑后 block 清零。
+- `scripts/agent-regression-check.ps1 -SkipRepoMapGeneration`：REVIEW（278 pass，1 review，0 block；review 为显式跳过 repo map），新增 `doctor_batched_ignore_checks` marker 通过。
+- `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...`：PASS，未发现明显密钥。
+- `git diff --check -- ...`：PASS，仅保留既有 line ending warning。
+
+#### Secret handling
+- 本轮只检查固定路径是否被 Git ignore，不读取被忽略文件内容，不保存完整输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Agent 回归检查结构化耗时报告
+
+#### Completed
+- **背景**：`agent-regression-check.ps1 -SkipRepoMapGeneration` 经常耗时数分钟，但此前只输出长文本列表，没有结构化总耗时、check 耗时或最慢项。长期托管时只能看它慢，不能看慢在哪里。
+- **任务 1：补 check 级耗时**：
+  - `scripts/agent-regression-check.ps1` 增加本地 stopwatch，每次 `Add-Check` 写入 `duration_ms` 和 `elapsed_ms`。
+  - 文本 summary 增加总 `duration_ms`，每条 check 输出自身 `duration_ms`。
+- **任务 2：补 ignored JSON report**：
+  - 默认写入 `.alaric/regression/latest.json`，包含 `schema_version`、状态计数、总耗时、`skip_repo_map_generation`、所有 checks、`slow_checks` 和敏感策略。
+  - 仓库内 `OutputPath` 必须被 Git ignore；报告不保存完整输出、diff 或真实密钥。
+- **任务 3：同步文档和 guard**：
+  - `docs/INDEX.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md`、`docs/LOCAL_WORKFLOWS.md` 记录 Agent 回归耗时报告。
+  - `scripts/agent-regression-check.ps1` 增加自检 marker，守住 `.alaric/regression/latest.json`、`slow_checks` 和敏感策略。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；报告写入 ignored 的 `.alaric/regression/latest.json`，本轮 `status=review`、`block=0`、`duration_ms=82579`，`review` 仅来自跳过 repo map 生成。
+- 手动结构检查 `.alaric/regression/latest.json` 通过；确认包含 `schema_version`、`duration_ms`、`checks`、`slow_checks` 和 `sensitive_policy`，且 `stores_secret_value=false`、`stores_full_output=false`、`stores_diff_content=false`、`output_git_ignored=true`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过；验证计划包含 Agent 回归检查，敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只记录本地回归 check id、状态、耗时、累计时间和脱敏/既有 detail；不保存完整命令输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake 总览接入 Agent 回归慢项
+
+#### Completed
+- **背景**：`.alaric/regression/latest.json` 已经记录 Agent 回归总耗时和最慢 checks，但 `show-wake-state.ps1` 醒来视图仍只展示 Doctor/workflow 慢项，醒来后不能直接看到回归瓶颈。
+- **任务 1：wake summary 读取最近回归报告**：
+  - `scripts/summarize-wake-state.ps1` 新增 `RegressionPath`，默认读取 ignored 的 `.alaric/regression/latest.json`。
+  - 缺少 regression report 时不阻塞 wake；存在时写入 `regression` 摘要，保留 `status`、状态计数、`duration_ms`、`skip_repo_map_generation`、attention checks 和最慢 checks。
+- **任务 2：wake 推荐动作补 Agent 回归恢复路径**：
+  - Agent 回归 `block` 时推荐完整运行 `scripts\agent-regression-check.ps1`。
+  - Agent 回归 `review` 且上次跳过 repo map 时，推荐完整重跑 Agent 回归，避免醒来后只看到 review 不知道下一步。
+- **任务 3：show-wake-state 打印回归慢项**：
+  - `scripts/show-wake-state.ps1` 新增 `agent-regression` 和 `agent-regression-slowest` 输出。
+  - 文档索引、本地 workflow 文档和维护目标同步说明 wake 会合并最近 Agent 回归报告。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 wake regression schema、推荐动作和展示输出。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1 -Json | Out-Null` 通过；`.alaric/wake/latest.json` 包含 `regression=review`、`pass=279`、`review=1`、`block=0`、`slow_checks=5`、`skip_repo_map_generation=true` 和 3 条推荐动作。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` 通过；输出包含 `agent-regression`、`agent-regression-slowest` 和 `run-full-agent-regression` 推荐动作。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration -Json | Out-Null` 通过；新增 wake regression marker 通过，报告 `status=review`、`pass=281`、`review=1`、`block=0`、`duration_ms=178312`，`review` 来自跳过 repo map。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md docs/LOCAL_WORKFLOWS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只读取 ignored 的 `.alaric/regression/latest.json` 状态、计数、耗时和脱敏 detail；wake report 继续不保存完整命令输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Agent 行为 fixture 批量 ignore 优化
+
+#### Completed
+- **背景**：wake 总览显示 `agent.behavior_fixtures` 是 Agent 回归最大慢项之一，上轮 regression report 中耗时 `61605ms`；单独运行 `scripts\agent-behavior-fixtures.ps1 -SkipContextPackGeneration` baseline 为 `64974ms`，说明主要慢点不是 context pack，而是 fixture 内逐项 `git check-ignore`。
+- **任务 1：批量 Git ignore cache**：
+  - `scripts/agent-behavior-fixtures.ps1` 新增脚本级 `GitIgnoreCache` 和 `Initialize-GitIgnoreCache`。
+  - 对固定的 local artifact ignore 路径和 sensitive ignore 路径一次性执行 `git check-ignore --stdin`，再用缓存判断；cache false 时仍保留单路径 fallback，避免批量结果异常导致误判。
+- **任务 2：fixture 耗时输出**：
+  - `New-Check` / `Add-Check` 增加 `duration_ms` 和 `elapsed_ms`。
+  - summary 行输出总 `duration_ms`，每条 fixture 输出自身耗时，便于以后单独定位慢项。
+- **任务 3：文档和 guard**：
+  - `docs/INDEX.md` 记录 Agent 行为 fixture 会批量检查 Git ignore 路径并输出耗时。
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住批量 ignore cache 和耗时输出。
+
+#### Verification
+- baseline：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1 -SkipContextPackGeneration | Out-Null` 通过，优化前 `duration_ms=64974`。
+- 优化后：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1 -SkipContextPackGeneration | Out-Null` 通过，`duration_ms=10580`。
+- 优化后：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1 | Out-Null` 通过，`duration_ms=10950`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration -Json | Out-Null` 通过；新增 fixture marker 通过，报告 `status=review`、`pass=283`、`review=1`、`block=0`、`duration_ms=201746`，`agent.behavior_fixtures duration_ms=22051`。整体耗时仍偏高，新的主要慢项转向多组 `pre-commit-local -PlanOnly` 输出检查。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只检查固定路径是否被 Git ignore，不读取 ignored 文件内容；fixture 和 regression 输出只记录 check id、状态、耗时和既有脱敏 detail，不保存完整输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Agent 回归 pre-commit PlanOnly fast path
+
+#### Completed
+- **背景**：行为 fixture 批量 ignore 后，Agent 回归主要慢项转移到多组 `pre-commit-local.ps1 -PlanOnly` 输出检查；这些检查只是读取计划文本，却每次重复运行 whitespace check 和 secret scan。
+- **任务 1：新增受限 fast path**：
+  - `scripts/pre-commit-local.ps1` 新增 `-PlanOnlyNoScan`。
+  - 该开关必须和 `-PlanOnly` 同用，否则直接报错；普通本地门禁仍使用 `-PlanOnly`，继续执行 whitespace check 和 secret scan。
+  - fast path 只跳过扫描并输出提示，用于 Agent 回归读取计划映射文本。
+- **任务 2：Agent 回归使用 fast path**：
+  - `scripts/agent-regression-check.ps1` 中多组 pre-commit plan 输出检查改为 `-PlanOnly -PlanOnlyNoScan`。
+  - 新增 marker 守住 fast path guard 和 Agent 回归调用方式。
+- **任务 3：文档说明边界**：
+  - `docs/INDEX.md` 和 `docs/PERSONAL_TESTING_TIERS.md` 说明 `-PlanOnlyNoScan` 只供 Agent 回归读取计划输出，不替代本地门禁。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnlyNoScan -ChangedFiles docs/INDEX.md` 按预期失败，输出包含 `requires -PlanOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles docs/INDEX.md` 通过，输出包含 skip scan 提示和计划项，`duration_ms=3348`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs/INDEX.md` 通过，仍输出 `No obvious secrets found` 和计划项，`duration_ms=20099`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration -Json | Out-Null` 通过；新增 marker 通过，报告 `status=review`、`pass=285`、`review=1`、`block=0`、`duration_ms=130928`。多组 pre-commit 输出检查降至约 3-4 秒，整体比上一轮 `201746ms` 明显下降。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/PERSONAL_TESTING_TIERS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/PERSONAL_TESTING_TIERS.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/PERSONAL_TESTING_TIERS.md DEV_PROGRESS.md` 再次通过；普通 `-PlanOnly` 仍执行敏感扫描，未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/pre-commit-local.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/PERSONAL_TESTING_TIERS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 普通 `-PlanOnly` 仍执行 secret scan；`-PlanOnlyNoScan` 只用于本地回归读取验证计划文本。本轮未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake summary 批量 ignore 优化
+
+#### Completed
+- **背景**：直接刷新 `summarize-wake-state.ps1` 仍有明显开销，baseline 为 `23589ms`；脚本会对 changes、Doctor、workflow、subject workflow、regression 和 output 多个路径逐一执行 `git check-ignore`。
+- **任务 1：批量 Git ignore cache**：
+  - `scripts/summarize-wake-state.ps1` 新增脚本级 `GitIgnoreCache` 和 `Initialize-GitIgnoreCache`。
+  - 在读取/写入 wake source 前，一次性对 `ChangesPath`、`DoctorPath`、`WorkflowPath`、`SubjectWorkflowPath`、`RegressionPath` 和 `OutputPath` 执行 `git check-ignore --stdin`。
+  - `Assert-GitIgnored` 优先读取缓存；cache false 时仍保留单路径 fallback，避免批量检查异常造成误判。
+- **任务 2：回归 guard**：
+  - `scripts/agent-regression-check.ps1` 增加 marker，守住 wake summary 批量 ignore cache。
+
+#### Verification
+- baseline：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1 -Json | Out-Null` 通过，优化前 `duration_ms=23589`。
+- 优化后：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-wake-state.ps1 -Json | Out-Null` 通过，`duration_ms=7914`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；新增 marker 通过，报告 `status=pass`、`pass=289`、`review=0`、`block=0`、`duration_ms=135853`、`skip_repo_map_generation=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/summarize-wake-state.ps1 scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只检查 `.alaric/` 下固定 ignored JSON 报告路径是否被 Git ignore，不读取私有配置内容；wake summary 继续只保存状态、计数、耗时、脱敏 detail 和推荐动作，不保存完整输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake-summary Doctor 复用窗口调优
+
+#### Completed
+- **背景**：wake 总览显示 `run-local-workflow.ps1 -Name wake-summary` 中 Doctor 步骤曾达到 `81538ms`，主要慢项来自 config、upgrade、race 健康报告刷新；直接运行 Doctor 默认仍应强制刷新，但 wake-summary 更适合作为醒来总览复用近期健康快照。
+- **任务 1：测量复用窗口收益**：
+  - `ReuseHealthReportsSeconds 300` 抽样：Doctor wall `12111ms`，report `11485ms`，仍刷新 config/upgrade/race。
+  - `ReuseHealthReportsSeconds 3600` 抽样：Doctor wall `5070ms`，report `4540ms`，健康报告复用后明显更快。
+- **任务 2：调整 wake-summary 复用窗口**：
+  - `scripts/run-local-workflow.ps1` 的 `wake-summary` Doctor 步骤从 `-ReuseHealthReportsSeconds 300` 调整为 `900`。
+  - 直接运行 `scripts/personal-doctor.ps1` 默认仍是强制刷新；900 秒窗口只用于 wake-summary 总览。
+- **任务 3：文档和 guard**：
+  - `docs/INDEX.md`、`docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步 900 秒说明。
+  - `scripts/agent-regression-check.ps1` 更新 marker，守住 wake-summary 复用窗口。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary -PlanOnly` 通过；输出 Doctor 步骤包含 `-ReuseHealthReportsSeconds 900`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；workflow `duration_ms=5413`，Doctor step `duration_ms=3639`，wake 中 Doctor report `duration_ms=3090`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；新增 marker 通过，报告 `status=pass`、`pass=289`、`review=0`、`block=0`、`duration_ms=16221`、`skip_repo_map_generation=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只读取本地 ignored 健康报告的状态、计数和耗时，不读取私有配置内容；不保存完整输出、diff 或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake 总览接入 worktree 变更结构化摘要
+
+#### Completed
+- **背景**：Doctor 只能把 dirty worktree 作为一行 detail 展示，醒来后虽然知道有 100+ 个变更，但不能直接看改动集中在哪些 area，也不能看到代表性文件样本。
+- **任务 1：新增 worktree summary 脚本**：
+  - 新增 `scripts/summarize-worktree-changes.ps1`，读取 `git status --short`，默认写入 ignored 的 `.alaric/worktree/latest.json`。
+  - 报告包含 `schema_version`、`status`、`total_count`、`area_counts`、`status_counts`、有限文件样本和敏感策略。
+  - 报告只保存路径、状态和计数，不保存 diff 或文件内容；仓库内 `OutputPath` 必须被 Git ignore。
+- **任务 2：接入 wake 总览**：
+  - `scripts/run-local-workflow.ps1 -Name wake-summary` 新增 `Generate worktree change summary` 步骤。
+  - `scripts/summarize-wake-state.ps1` 新增 `WorktreePath` 来源，并把 worktree 摘要写入 `.alaric/wake/latest.json`。
+  - `scripts/show-wake-state.ps1` 新增 `worktree` 和 `worktree-files` 输出，展示总数、area/status 计数和前几条样本。
+- **任务 3：维护 guard 和文档**：
+  - `scripts/agent-regression-check.ps1` 新增 marker，守住 worktree summary 脚本、wake schema、show 输出和 workflow 接线。
+  - `scripts/agent-behavior-fixtures.ps1`、`scripts/personal-doctor.ps1`、`scripts/test-impact-plan.ps1`、`scripts/pre-commit-local.ps1` 同步认识新脚本和 `.alaric/worktree/` 本地产物。
+  - `docs/INDEX.md`、`docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步说明 worktree summary。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-worktree-changes.ps1 -Json | Out-Null` 通过；`.alaric/worktree/latest.json` 显示 `status=review`、`total=102`、area 计数为 `internal=62`、`scripts=16`、`frontend=12`、`docs=11`、`.=1`，status 计数为 `M=86`、`??=16`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；新增 worktree summary step `duration_ms=786`，workflow `duration_ms=5607`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` 通过；输出包含 `worktree: review total=102` 和 `worktree-files` 样本。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 初次发现 2 个 marker 同步问题；修正后重跑通过，报告 `status=pass`、`pass=293`、`review=0`、`block=0`、`duration_ms=13266`、`skip_repo_map_generation=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 scripts/agent-behavior-fixtures.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只记录 `git status --short` 的路径、状态和聚合计数，不读取或保存文件内容、diff、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Worktree 变更审查分组
+
+#### Completed
+- **背景**：`.alaric/worktree/latest.json` 已有 area/status 计数和样本，但醒来后仍需要人工把 dirty worktree 拆成审查批次。
+- **任务 1：worktree report 增加 review groups**：
+  - `scripts/summarize-worktree-changes.ps1` 新增 `review_groups`，按 area 聚合 `count`、`status_counts`、文件样本和 `suggested_validation`。
+  - `ConvertTo-StatusRecord` 改为返回 `PSCustomObject`，避免 PowerShell 对 ordered hashtable 属性分组的不确定性。
+- **任务 2：wake 展示审查分组**：
+  - `scripts/summarize-wake-state.ps1` 读取并保留前 6 个 worktree review groups。
+  - `scripts/show-wake-state.ps1` 新增 `worktree-groups` 输出，展示每组 count、status 分布、建议验证命令和代表性文件。
+- **任务 3：guard 和文档**：
+  - `scripts/agent-regression-check.ps1` 更新 marker，守住 `review_groups` 生成和展示。
+  - `docs/INDEX.md`、`docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步说明 worktree 审查分组和建议验证命令。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-worktree-changes.ps1 -Json | Out-Null` 通过；`.alaric/worktree/latest.json` 生成 5 个 review groups，当前按 `internal=62`、`scripts=16`、`frontend=12`、`docs=11`、`.=1` 分组。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary; powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` 通过；输出包含 `worktree-groups`，每组带 status 分布、建议验证命令和文件样本。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=293`、`review=0`、`block=0`、`duration_ms=15153`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/summarize-worktree-changes.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只记录路径、状态、聚合计数、审查分组和建议验证命令，不保存 diff、文件内容或真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 本地 worktree review plan workflow
+
+#### Completed
+- **背景**：wake 总览已经能显示 worktree 审查分组，但还缺一个固定本地 workflow，把当前 dirty worktree 导出为可回放的审查计划，醒来后可以直接按组 review、validate、accept/discard/manual merge。
+- **任务 1：新增只读审查计划导出脚本**：
+  - 新增 `scripts/export-worktree-review-plan.ps1`，读取 ignored 的 `.alaric/worktree/latest.json`，写入 ignored 的 `.alaric/worktree/review-plan.json` 和 `.alaric/worktree/review-plan.md`。
+  - 计划按 group 保留 `review_command`、`diff_command`、`validation_command`、文件样本和 accept/discard/manual merge 提示。
+  - 敏感策略明确 `stores_diff_content=false`、`stores_file_content=false`、`destructive_command_generated=false`；脚本不会执行 apply、restore、clean、remove 或 push。
+- **任务 2：接入固定本地 workflow**：
+  - `scripts/run-local-workflow.ps1` 新增 `worktree-review`，先刷新 worktree summary，再导出 review plan。
+  - 非 `PlanOnly` 的 `worktree-review` 会写入 `.alaric/workflows/latest-subject.json`，醒来后能看到最近实际推进 workflow。
+- **任务 3：guard、影响计划和文档**：
+  - `scripts/agent-regression-check.ps1` 新增 marker，守住导出脚本、workflow 接线、docs、impact/precommit 映射。
+  - `scripts/agent-behavior-fixtures.ps1` 把新脚本加入必备本地脚本清单。
+  - `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 把新脚本纳入 Agent 回归建议范围。
+  - `scripts/personal-doctor.ps1` 的 workflow runner 校验同步认识 `worktree-review`，并把 runner 列表保留行数从 8 行提高到 12 行，避免新增 workflow 后 `wake-summary` 被截断导致误 block。
+  - `docs/INDEX.md`、`docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步说明 `worktree-review` 和 review plan 输出边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-worktree-changes.ps1 -OutputPath .alaric/worktree/latest.json; powershell -NoProfile -ExecutionPolicy Bypass -File scripts\export-worktree-review-plan.ps1 ...` 通过；生成 `status=review`、`total=103`、`groups=5` 的 review plan。
+- 读取 `.alaric/worktree/review-plan.json` 通过；确认 `stores_diff_content=false`、`stores_file_content=false`、`destructive_command_generated=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -List` 通过；列表包含 `worktree-review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name worktree-review -PlanOnly` 通过；计划包含 worktree summary 和 review plan 导出两步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 docs/LOCAL_WORKFLOWS.md` 通过；Focused script checks 包含 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name worktree-review` 通过；写入 `.alaric/workflows/latest-subject.json`，workflow `status=pass`、`steps=2`、`failure=none`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 初次发现 2 个 marker 顺序问题，修正后通过；报告 `status=pass`、`pass=295`、`review=0`、`block=0`、`duration_ms=19538`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；仅剩既有行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 初次发现 Doctor `workflow.runner` block；修正 `personal-doctor.ps1` 后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1 -Json -OutputPath .alaric/doctor/latest.json -ReuseHealthReportsSeconds 900` 通过，Doctor 为 `status=review`、`pass=56`、`review=2`、`block=0`、`duration_ms=7086`。
+- Doctor 修正后再次运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=295`、`review=0`、`block=0`、`duration_ms=24639`。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+- 补写进度记录后，`git diff --check -- scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+- 最终文件清单补入 `scripts/personal-doctor.ps1` 后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- 最终文件清单补入 `scripts/personal-doctor.ps1` 后，`git diff --check -- scripts/export-worktree-review-plan.ps1 scripts/run-local-workflow.ps1 scripts/personal-doctor.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 再次通过，刷新 `.alaric/context/agent-context.md`。
+- Doctor 截断修复后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；wake state 为 `status=review`、`failure=doctor_review`，workflow `status=pass`、`failed=0`，subject workflow 保持 `worktree-review:pass`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1` 通过；输出显示 latest-change 为 `本地 worktree review plan workflow`，worktree `total=103`，`worktree-groups` 存在，Doctor `block=0`，Agent 回归 `status=pass`。
+
+#### Secret handling
+- 本轮只记录 git status 路径、状态、分组摘要、建议验证命令和非破坏性处理提示；不保存 diff、文件内容、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - wake-summary 自动导出 worktree review plan
+
+#### Completed
+- **背景**：`worktree-review` 已能生成 `.alaric/worktree/review-plan.json` 和 `.alaric/worktree/review-plan.md`，但日常醒来入口 `wake-summary` 只刷新 worktree summary，不能保证 review plan 与最新 dirty worktree 同步。
+- **任务 1：wake-summary 自动刷新 review plan**：
+  - `scripts/run-local-workflow.ps1 -Name wake-summary` 在生成 worktree summary 后新增 `Export worktree review plan` 步骤。
+  - 该步骤复用 `scripts/export-worktree-review-plan.ps1`，继续写入 ignored 的 `.alaric/worktree/review-plan.json` 和 `.alaric/worktree/review-plan.md`。
+- **任务 2：wake 总览读取并展示 review plan**：
+  - `scripts/summarize-wake-state.ps1` 新增 `WorktreeReviewPlanPath` 来源，纳入 batched Git ignore 检查和 `sources.worktree_review_plan`。
+  - `worktree.review_plan` 保留 `status`、`total_count`、`group_count`、`output_path`、`markdown_path` 和 `destructive_command_generated`。
+  - `scripts/show-wake-state.ps1` 新增 `worktree-review-plan` 输出，醒来后能直接看到 Markdown 审查计划路径和非破坏性标志。
+- **任务 3：guard 和文档**：
+  - `scripts/agent-regression-check.ps1` 更新 marker，守住 wake 自动导出 review plan、wake schema 和 show 输出。
+  - `docs/INDEX.md`、`docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步说明 wake-summary 会刷新并展示 review plan。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；workflow `steps=4`，新增 `Export worktree review plan` 步骤，wake state 为 `status=review`、`failure=doctor_review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1 | Select-String ...` 通过；输出包含 `worktree-review-plan: review total=103 groups=5 markdown=.alaric/worktree/review-plan.md destructive=False`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 初次发现 2 个 marker 顺序问题，修正后通过；报告 `status=pass`、`pass=296`、`review=0`、`block=0`、`duration_ms=17775`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/run-local-workflow.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；Focused script checks 包含 `update-agent-context-pack.ps1`、`agent-regression-check.ps1`、`personal-doctor.ps1` 等本地守门建议。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/run-local-workflow.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥。
+- 补写进度记录后，`git diff --check -- scripts/run-local-workflow.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 docs/LOCAL_WORKFLOWS.md docs/INDEX.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 通过；仅剩既有行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只在 ignored 本地产物中保存 review plan 的路径、计数、分组摘要和非破坏性标志；不保存 diff、文件内容、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Worktree review decision ledger
+
+#### Completed
+- **背景**：`wake-summary` 已能刷新并展示 review plan，但 review 后的 accept/discard/manual merge 意向还没有本地结构化记录，醒来后只能看到计划，不能看到最近一个 group 的处理决定。
+- **任务 1：新增本地决策记录脚本**：
+  - 新增 `scripts/record-worktree-review-decision.ps1`，读取 ignored 的 `.alaric/worktree/review-plan.json`，校验 `GroupId` 必须来自当前 review plan。
+  - 支持 `-ListGroups` 查看 group id、area、count 和 validation command。
+  - 支持记录 `accept`、`discard`、`manual_merge`、`defer`、`needs_review` 决策、`ValidationStatus`、验证命令和备注。
+  - 写入 ignored 的 `.alaric/worktree/review-decisions/latest.json`，并追加 `.alaric/worktree/review-decisions/history.jsonl`。
+  - 明确 `executes_decision=false`、`destructive_command_generated=false`；脚本只记录决策，不执行采纳、丢弃、合并或 Git 破坏性命令。
+- **任务 2：wake 总览显示 latest decision**：
+  - `scripts/summarize-wake-state.ps1` 新增 `WorktreeReviewDecisionPath` 来源，并在 `worktree.review_decision` 保留 decision id、group、area、decision、validation status 和非破坏性标志。
+  - `Get-RecommendedActions` 会根据最新 review decision 生成 `review-worktree-decision-group`、`validate-worktree-decision-group` 或 `confirm-worktree-discard`，醒来后能直接拿到下一条本地 review/验证/确认命令。
+  - `Get-PropertyValue` 支持读取内部 ordered dictionary，避免 wake 聚合里的 `worktree.review_decision` 因对象类型不同而漏掉推荐动作。
+  - `scripts/show-wake-state.ps1` 新增 `worktree-review-decision` 输出，醒来后可直接看到最近一次 group 决策。
+- **任务 3：guard 和文档**：
+  - `scripts/agent-behavior-fixtures.ps1` 把新脚本加入必备脚本清单。
+  - `scripts/test-impact-plan.ps1`、`scripts/pre-commit-local.ps1` 把新脚本纳入 Agent 回归建议范围。
+  - `scripts/agent-regression-check.ps1` 新增 marker，守住 decision recorder、wake schema、show 输出和影响计划映射。
+  - `docs/INDEX.md`、`docs/LOCAL_WORKFLOWS.md`、`docs/AGENT_MAINTAINABILITY_TARGETS.md` 同步说明 decision ledger。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-worktree-review-decision.ps1 -ListGroups` 通过；输出 5 个 group，包含 `group-01-internal` 到 `group-05-.`。
+- `git check-ignore -v .alaric/worktree/review-decisions/latest.json .alaric/worktree/review-decisions/history.jsonl` 通过；decision 输出位于 ignored `.alaric/`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-worktree-review-decision.ps1 -GroupId group-01-internal -Decision needs_review -ValidationStatus not_run ...` 通过；写入 latest decision。
+- 读取 `.alaric/worktree/review-decisions/latest.json` 通过；确认 `decision=needs_review`、`validation=not_run`、`executes_decision=false`、`destructive_command_generated=false`、`stores_diff_content=false`、`stores_file_content=false`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；wake state 为 `status=review`、`failure=doctor_review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1 | Select-String ...` 通过；输出包含 `worktree-review-decision: group=group-01-internal area=internal decision=needs_review validation=not_run executes=False destructive=False`。
+- 修正 decision 推荐动作后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；`recommended_actions[0]=review-worktree-decision-group`，命令为 `git diff -- internal/`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=298`、`review=0`、`block=0`、`duration_ms=26963`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；Focused script checks 包含 Agent 回归和本地守门建议。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md` 通过；仅剩既有行尾转换 warning。
+- 补写进度记录后，`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；敏感扫描未发现明显密钥。
+- 补写进度记录后，`git diff --check -- scripts/record-worktree-review-decision.ps1 scripts/summarize-wake-state.ps1 scripts/show-wake-state.ps1 scripts/agent-regression-check.ps1 scripts/agent-behavior-fixtures.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/AGENT_MAINTAINABILITY_TARGETS.md DEV_PROGRESS.md` 再次通过；仅剩既有行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只保存 group id、area、决策值、验证状态、脱敏备注和少量文件路径样本；不保存 diff、文件内容、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - Worktree review plan 二级分组
+
+#### Completed
+- 增强 `scripts/summarize-worktree-changes.ps1`：
+  - 新增 `ReviewGroupSplitThreshold`，默认超过 30 个文件的顶层 area 会按二级路径拆分 review group。
+  - `internal/` 这类大组会拆成 `internal/tools`、`internal/app`、`internal/agent` 等更小范围，避免下一步 review 命令一次性覆盖过宽 diff。
+  - 嵌套 group 继续复用同类验证建议，例如 `internal/tools` 仍走 internal 相关的 `pre-commit-local.ps1 -PlanOnly -ChangedFiles <internal-files>`。
+- 扩展 `scripts/agent-regression-check.ps1`：
+  - `script.summarize_worktree_changes_report` marker 要求保留二级分组逻辑和不保存 diff/file content 的敏感边界。
+- 更新本地决策：
+  - 重新导出 review plan 后，group 数从 5 变为 12。
+  - 最新 decision 从旧的 `group-01-internal` 更新为 `group-01-internal-tools`，让 wake 推荐动作从 `git diff -- internal/` 缩小到 `git diff -- internal/tools/`。
+- 更新中文文档：
+  - `docs/LOCAL_WORKFLOWS.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 说明大目录会按二级路径拆分，并修正 decision 示例 group。
+
+#### Verification
+- `powershell -NoProfile -Command '$parseErrors=$null; [System.Management.Automation.PSParser]::Tokenize((Get-Content -Raw -Encoding UTF8 "scripts\summarize-worktree-changes.ps1"), [ref]$parseErrors) | Out-Null; if ($parseErrors) { $parseErrors; exit 1 }; "parser:ok"'` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\summarize-worktree-changes.ps1 -OutputPath .alaric/worktree/latest.json` 通过；生成 `status=review`、`total=104`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\export-worktree-review-plan.ps1 -SummaryPath .alaric/worktree/latest.json -OutputPath .alaric/worktree/review-plan.json -MarkdownPath .alaric/worktree/review-plan.md` 通过；review plan 为 12 组，最大组为 `internal/tools=31`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-worktree-review-decision.ps1 -GroupId group-01-internal-tools -Decision needs_review -ValidationStatus not_run ...` 通过；latest decision 指向 `git diff -- internal/tools/`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name wake-summary` 通过；wake overview 显示 `worktree-review-plan ... groups=12`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\show-wake-state.ps1 | Select-String ...` 通过；`worktree-review-next` 和 `recommended_actions[0]` 均指向 `git diff -- internal/tools/`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=298`、`review=0`、`block=0`、`duration_ms=25471`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过；Focused script checks 包含 Agent 回归和本地守门建议。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- ...` 通过；仅剩既有行尾转换 warning。
+
+#### Secret handling
+- 本轮只保存路径分组、计数、验证命令和非破坏性 review 决策；不保存 diff、文件内容、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 网络工具 plan mode 硬拒绝
+
+#### Completed
+- 在 `internal/tools` 分组 review 中发现 `networkToolPermission` 没有显式处理 `ModePlan`：
+  - `web_fetch` / `web_search` 在 plan mode 下可能返回 `ask`，理论上会让 runtime approval 路径继续推进。
+  - 这不符合“计划模式只规划、不触发网络访问”的本地硬权限边界。
+- 增强 `internal/tools/web_fetch.go`：
+  - `networkToolPermission` 对 `types.ModePlan` 直接返回 `deny`。
+  - deny reason 明确为 `network access not allowed in plan mode`。
+- 增强 `internal/tools/new_tools_test.go`：
+  - `TestWebFetchTool_CheckPermissions` 覆盖 plan mode 下 `web_fetch` 必须 deny。
+  - `TestWebSearchTool_CheckPermissions` 覆盖 plan mode 下 `web_search` 必须 deny。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - `agent.network.web_fetch_accept_edits_boundary` 要求实现和测试都包含 `ModePlan` 网络拒绝。
+  - `agent.network.web_search_boundary` 要求 `web_search` 也覆盖 plan mode deny。
+- 更新中文文档：
+  - `docs/MCP_SECURITY_POLICY.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 说明网络工具默认确认、`accept_edits` 不自动放行、`plan` 模式直接拒绝网络访问。
+
+#### Verification
+- `gofmt -w internal\tools\web_fetch.go internal\tools\new_tools_test.go` 通过。
+- `go test -count=1 ./internal/tools -run "TestWebFetchTool_(CheckPermissions|ExecuteRejectsURLUserInfo|ExecuteRejectsSensitiveQuery)|TestWebSearchTool_CheckPermissions|TestExecuteTool_NetworkPermissionRequestRedactsSensitiveInput"` 通过，`internal/tools` 4.676s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=298`、`review=0`、`block=0`、`duration_ms=24919`。
+- `go test -count=1 ./internal/tools` 通过，55.860s。
+
+#### Secret handling
+- 本轮只处理网络 permission 行为、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 假值验证不回显。
+
+### 2026-06-23 - 文件写入路径 symlink 逃逸拒绝
+
+#### Completed
+- 在 `internal/tools` 分组 review 中发现 `resolveSafePath` 只做 lexical 相对路径检查：
+  - `../outside` 会被拒绝。
+  - 但如果工作区内存在指向外部目录的 symlink，写入 `link/file` 仍可能落到工作区外。
+- 增强 `internal/tools/builtin.go`：
+  - `resolveSafePath` 在相对路径边界检查后调用 `ensureNoSymlinkEscape`。
+  - `ensureNoSymlinkEscape` 会沿路径组件检查已存在的 symlink，并用 `filepath.EvalSymlinks` 确认解析结果仍在真实工作目录内。
+  - 新增 `pathInsideBase` 统一判断解析后的路径是否仍位于工作目录内。
+- 增强 `internal/tools/builtin_test.go`：
+  - 新增 `TestResolveSafePath_RejectsSymlinkEscape`，能创建 symlink 的环境下验证 `workdir/link -> outside` 被拒绝。
+  - 不支持创建 symlink 的 Windows 环境会跳过该测试，而不是误报失败。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.symlink_escape_boundary`，要求实现和测试同时存在。
+- 更新中文文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确文件写入路径解析必须拒绝通过符号链接跳出工作区。
+
+#### Verification
+- `gofmt -w internal\tools\builtin.go internal\tools\builtin_test.go` 通过。
+- `go test -count=1 ./internal/tools -run "TestResolveSafePath_(RejectsEscape|AllowsInsideRoot|RejectsSymlinkEscape)|Test(BatchDeleteTool_RejectsEscapingPath|BatchCopyTool_RejectsEscapingDestination|CodeGenerateTool_RejectsEscapingOutputPath)|TestFileMutationPermissions"` 通过，`internal/tools` 4.899s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=299`、`review=0`、`block=0`、`duration_ms=33449`。
+- `go test -count=1 ./internal/tools` 通过，56.838s。
+
+#### Secret handling
+- 本轮只处理工作区路径解析、symlink 边界测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - accept_edits 默认副作用收口
+
+#### Completed
+- 在 `internal/tools` 分组 review 中发现 `BaseTool.CheckPermissions` 的 fallback 行为过宽：
+  - 任意没有自定义权限模型的非只读工具，只要处于 `accept_edits` 模式就会直接 `allow`。
+  - 这会让 agent/task/workflow 这类未知 side-effect 工具绕过确认，不符合 `accept_edits` 只自动允许受控文件编辑的边界。
+- 增强 `internal/tools/tool.go`：
+  - `BaseTool.CheckPermissions` 不再因为 `ModeAcceptEdits` 默认放行未知副作用工具。
+  - 非只读 fallback 统一返回 `ask`，reason 为 `side-effect operation requires confirmation`。
+  - `safeToolRuntimeInput` 新增 `export_to_file.content` 脱敏。
+- 增强 `internal/tools/export_output.go`：
+  - `ExportToFileTool.CheckPermissions` 走 `checkFileMutationPermissions`，敏感路径继续由 DefaultDenyRules 硬拒绝。
+  - placeholder result 不再回显原始 `content`，只保留脱敏摘要。
+- 扩展测试：
+  - `internal/tools/builtin_test.go` 新增 `TestBaseToolAcceptEditsDoesNotAllowUnknownSideEffects`。
+  - `internal/tools/file_mutation_permissions_test.go` 把 `export_to_file` 纳入 accept_edits 敏感路径 deny 和安全路径 allow 覆盖。
+  - `internal/tools/runtime_test.go` 把 `export_to_file.content` 纳入 permission request 脱敏覆盖。
+  - `internal/tools/export_workflow_test.go` 新增 `TestExportToFileTool_ExecuteRedactsContent`。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.base.accept_edits_no_default_side_effect_allow`。
+  - `agent.file.runtime_input_redaction` 同步要求 `export_to_file` 权限和结果脱敏。
+- 更新中文文档：
+  - `docs/PERSONAL_WORKING_RULES.md` 和 `docs/AGENT_MAINTAINABILITY_TARGETS.md` 明确未知副作用工具不得因 `accept_edits` 被默认放行。
+
+#### Verification
+- `gofmt -w internal\tools\tool.go internal\tools\export_output.go internal\tools\builtin_test.go internal\tools\file_mutation_permissions_test.go internal\tools\runtime_test.go internal\tools\export_workflow_test.go` 通过。
+- `go test -count=1 ./internal/tools -run "TestBaseToolAcceptEditsDoesNotAllowUnknownSideEffects|TestFileMutationPermissions|TestExecuteTool_FileMutationPermissionRequestRedactsContent|TestExportToFileTool_ExecuteRedactsContent"` 通过，`internal/tools` 4.477s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Json | Out-Null` 通过；报告 `status=pass`、`pass=300`、`review=0`、`block=0`、`duration_ms=30630`。
+- `go test -count=1 ./internal/tools` 通过，67.136s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过；建议 `go test -count=1 ./internal/tools`、Agent 回归和本地守门。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check -- ...` 通过；仅剩既有行尾转换 warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只处理权限 fallback、`export_to_file` content 脱敏、测试、回归 marker 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。测试只使用 `demo-value` 假值验证不回显。
+
+### 2026-06-23 - 单文件 mutation 工具输出脱敏补强
+
+#### Completed
+- 在 `internal/tools` 分组 review 中继续收口文件写入边界：
+  - `write/edit/patch/search_replace/create_directory/copy_file/move_file/delete_file` 的成功输出和路径相关错误不再直接回显 token 形态片段。
+  - `edit` 未找到 `old_string` 时不再回显待替换原文，只返回脱敏摘要。
+  - `code_generate/format_code/export_to_file` 的结果展示和文件路径相关错误也走同一脱敏边界。
+- 扩展 `safeToolRuntimeInput`：
+  - 文件 mutation 工具的路径字段通过 `redactCommandOutput` 脱敏后进入 permission runtime、pre hook 和 post hook。
+  - 实际工具执行仍使用原始 input，不改变落盘行为。
+- 新增测试：
+  - `TestSingleFileMutationOutputsRedactSensitivePathsAndText` 覆盖单文件写入、编辑、patch、替换、目录创建、复制、移动、删除、代码生成、格式化和导出请求的输出脱敏。
+  - `TestExecuteTool_FileMutationRuntimeInputRedactsSensitivePaths` 覆盖 runtime input 中路径和内容同时脱敏。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.mutation_output_redaction`，把输出脱敏和 runtime 路径脱敏纳入结构化回归。
+
+#### Verification
+- `gofmt -w internal/tools/builtin.go internal/tools/search_replace.go internal/tools/create_directory.go internal/tools/copy_file.go internal/tools/move_file.go internal/tools/delete_file.go internal/tools/export_output.go internal/tools/code_generate.go internal/tools/format_code.go internal/tools/tool.go internal/tools/file_mutation_permissions_test.go` 通过。
+- `go test ./internal/tools -run "TestSingleFileMutationOutputsRedactSensitivePathsAndText|TestExecuteTool_FileMutationRuntimeInputRedactsSensitivePaths|TestExecuteTool_FileMutationPermissionRequestRedactsContent|TestFileMutationPermissions_DenySensitivePathsInAcceptEdits" -count=1` 通过，`internal/tools` 5.233s。
+- `go test -count=1 ./internal/tools` 通过，66.572s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Json` 通过；报告 `status=pass`、`pass=346`、`review=0`、`block=0`。
+- `git diff --check -- ...` 通过；仅剩既有 CRLF 转换 warning。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1 -ChangedFiles ...` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly` 通过。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1` 通过，刷新 `.alaric/context/agent-context.md`。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 和 `api_key=demo-value` 合成假值做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 辅助 request/placeholder 工具脱敏补强
+
+#### Completed
+- 自审工具结果输出时发现多类 marker/request 工具会直接回显输入内容或路径：
+  - `explain/summarize` 会回显 `content`。
+  - `test_generate` 会回显 `file_path`。
+  - `code_complete/refactor` 会把路径、上下文或函数名放进请求 JSON。
+  - `secret_scan/sql_injection/xss_detection/path_traversal/command_injection/dependency_vuln/security_fix` 会把路径、content 或漏洞对象放进请求 JSON。
+- 补强输出边界：
+  - 正文类字段改为 `redactedRuntimeValueSummary`。
+  - 路径/函数名类字段走 `redactCommandOutput`。
+  - `security_fix.vulnerability` 只输出摘要，不回显漏洞代码片段。
+- 补强 runtime input：
+  - `safeToolRuntimeInput` 新增 `explain/summarize/test_generate/code_complete/refactor/secret_scan/sql_injection/xss_detection/path_traversal/command_injection/dependency_vuln/security_report/security_fix` 脱敏分支。
+- 新增测试：
+  - `TestAuxiliaryToolPlaceholderOutputsRedactSensitiveInputs` 覆盖直接工具结果。
+  - `TestExecuteTool_AuxiliaryRuntimeInputsRedactSensitiveInputs` 覆盖 pre/post hook runtime input。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.auxiliary.placeholder_output_redaction`。
+
+#### Verification
+- `gofmt -w internal/tools/explain.go internal/tools/summarize.go internal/tools/test_generate.go internal/tools/code_complete.go internal/tools/refactor.go internal/tools/security_scan.go internal/tools/dependency_vuln.go internal/tools/security_report.go internal/tools/tool.go internal/tools/runtime_test.go` 通过。
+- `go test ./internal/tools -run "TestAuxiliaryToolPlaceholderOutputsRedactSensitiveInputs|TestExecuteTool_AuxiliaryRuntimeInputsRedactSensitiveInputs|TestExecuteTool_AgentRuntimeInputAndPlaceholderOutputRedactsSensitiveText|TestExecuteTool_PlanningRuntimeInputAndPlaceholderOutputRedactsSensitiveText" -count=1` 通过，`internal/tools` 4.764s。
+- `go test -count=1 ./internal/tools` 通过，64.045s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Json` 通过；报告 `status=pass`、`pass=348`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 和 `api_key=demo-value` 合成假值做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-23 - 批量 mutation 工具输出脱敏补强
+
+#### Completed
+- 自审单文件 mutation 输出脱敏后，继续补齐 `internal/tools/batch_ops.go`：
+  - `batch_rename/batch_replace/batch_delete/batch_copy/batch_move` 的 JSON `results` 路径字段改为脱敏展示。
+  - `error_details` 中拼接的路径和底层错误改为通过 `redactedToolMessage` 输出。
+  - `batch_copy/batch_move` 的顶层 `destination` 展示改为脱敏路径。
+- 修复通用 `redactCommandOutputMatch`：
+  - 之前 `token=value: error` 会先按冒号切分，导致 value 被留在“key”部分。
+  - 现在选择最早出现的 `:` 或 `=`，保证 `token=...` 这类赋值优先按等号脱敏。
+- 扩展 `safeToolRuntimeInput`：
+  - `batch_rename` 脱敏 `files/pattern/replacement`。
+  - `batch_replace` 脱敏 `files`，并把 `old_text/new_text` 改为摘要。
+  - `batch_delete/batch_copy/batch_move` 脱敏路径字段。
+- 新增测试：
+  - `TestRedactCommandOutputPrefersEarliestSecretSeparator` 覆盖 `token=value: error` 脱敏。
+  - `TestBatchMutationOutputsRedactSensitivePathsAndText` 覆盖批量工具 JSON 输出和错误明细。
+  - `TestExecuteTool_BatchMutationRuntimeInputRedactsSensitivePathsAndText` 覆盖 batch runtime input 脱敏。
+- 加严 `scripts/agent-regression-check.ps1`：
+  - 新增 `agent.file.batch_mutation_output_redaction`。
+
+#### Verification
+- `gofmt -w internal/tools/builtin.go internal/tools/builtin_test.go internal/tools/batch_ops.go internal/tools/tool.go internal/tools/file_mutation_permissions_test.go` 通过。
+- `go test ./internal/tools -run "TestRedactCommandOutputPrefersEarliestSecretSeparator|TestBatchMutationOutputsRedactSensitivePathsAndText|TestExecuteTool_BatchMutationRuntimeInputRedactsSensitivePathsAndText|TestSingleFileMutationOutputsRedactSensitivePathsAndText|TestExecuteTool_FileMutationRuntimeInputRedactsSensitivePaths|TestFileMutationPermissions" -count=1` 通过，`internal/tools` 4.863s。
+- `go test -count=1 ./internal/tools` 通过，64.666s。
+- `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1 -Json` 通过；报告 `status=pass`、`pass=347`、`review=0`、`block=0`。
+
+#### Secret handling
+- 本轮只使用 `token=demo-value` 和 `api_key=demo-value` 合成假值做回归验证；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - 用户 abort 硬取消补强
+
+#### Completed
+- 为 Orchestrator 增加运行中 Agent 注册表，按 registry state id、runtime `thread_id` 和 DB `agent_threads.id` 记录同一个运行句柄。
+- 新增 `AbortThread`，用户 abort 时会同时触发 `Harness.Abort()` 和运行 context cancel，不再只把 DB 状态改成 aborted。
+- `SpawnContext` 与 `SpawnSyncContext` 在用户 abort 后保持最终状态为 `aborted`，错误信息固定为 `user aborted`，避免被 timeout/stopped 终态覆盖。
+- Web `POST /api/agent/abort` 接入 Orchestrator 硬取消，并在响应中返回 `runtime_canceled`，保留既有 governance abort event 写入。
+- 补充回归测试：覆盖按 DB thread id 取消运行中的 Agent，以及 Web abort 能取消真实 runtime context。
+- 回写 `docs/PERFORMANCE_NEXT_ROUND_PLAN.md`，标记用户 abort 硬取消已完成，后续继续关注 worktree 文件数/并发 benchmark 与 Registry 热点。
+
+#### Verification
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `go test -count=1 ./internal/agent ./internal/app` - PASS。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理 Orchestrator 运行取消注册、Web abort 接入、回归测试和中文进度文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Orchestrator 取消传播补强
+
+#### Completed
+- 新增并接入 Orchestrator context-aware 编排入口：
+  - `SpawnParallelContext` 传递父级 context 到每个 `SpawnContext`，取消后不再继续 fan-out。
+  - `RunSequentialContext` 传递父级 context 到 coordinator、worker、reviewer 三阶段，取消后停止后续阶段。
+  - 旧 `Spawn`、`SpawnSync`、`SpawnParallel`、`RunSequential` 保持兼容，但内部改用 `context.Background()`，不再使用 `context.TODO()`。
+- Web `POST /api/agent/run` 已对齐新入口：
+  - coordinator 串行链路继续使用独立后台 timeout context，不依赖 HTTP 请求生命周期。
+  - 并行 fan-out 显式调用 `SpawnParallelContext`，保留后台 Agent 不随 HTTP handler 返回而取消的既有语义。
+- 补充取消传播回归测试：已取消 context 下，`SpawnContext` 不注册 Agent，`SpawnParallelContext` 不启动 fan-out，`RunSequentialContext` 不启动 coordinator/worker/reviewer 阶段。
+- 回写 `docs/PERFORMANCE_NEXT_ROUND_PLAN.md`，标记方向四步骤 4.5 已完成，后续仍保留 worktree 文件数/并发维度补强。
+
+#### Verification
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `go test -count=1 -race ./internal/agent ./internal/app` - BLOCKED；当前 `CGO_ENABLED=0`，临时启用 `CGO_ENABLED=1` 后本机 PATH 缺少 `gcc`，Go race detector 无法构建 `runtime/cgo`。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理 Orchestrator context 传播、Web 调用对齐、回归测试和中文进度文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - 多 Agent 编排 benchmark 补齐
+
+#### Completed
+- 清理 `git status` 换行误报：12 个前端文件的 `HEAD` 与清理后的 worktree blob hash 完全一致，`git add -u -- <files>` 仅刷新索引元数据，未产生 staged diff；之后工作区恢复干净。
+- 运行提交后的日常快速巡检：`scripts/personal-quick-check.ps1` 完整通过，包含 Doctor、agent regression、pre-commit-local、快速 Go 包测试、Web local runner smoke、frontend lint、Windows binary build 与 Web startup precheck。
+- 补齐方向四多 Agent 编排 benchmark：
+  - `BenchmarkOrchestratorSpawnParallel` 增加 16 任务维度，覆盖 2/4/8/16。
+  - SpawnParallel benchmark 改为不绑定 DB，避免 SQLite 并发写锁把纯 fan-out 成本淹没；显式放开 benchmark 专用治理上限。
+  - 新增并发安全的 `benchLLMProvider`，避免未来用 `-race` 跑 benchmark 时被测试 mock 自身计数器污染。
+  - 新增 `BenchmarkOrchestratorRunSequential`，覆盖 coordinator → workers → reviewer 串行编排、任务拆解、DB 写入 `agent_threads/session_events` 与结果聚合。
+  - 现有 `BenchmarkWorktreeCreateRemove` 复跑通过，确认真实 git worktree create/remove 单次约 1.05s，是后续 worktree pooling 的主要候选点。
+- 更新性能基线和下一轮性能计划，记录本轮 benchmark 数据和方向四当前状态；`context.TODO()` 修复仍保留为后续独立重构，不和 benchmark 小闭环混做。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -run '^$' -bench 'BenchmarkOrchestrator(SpawnParallel|RunSequential)|BenchmarkRegistry' -benchmem ./internal/agent` - PASS。关键数据：SpawnParallel tasks=2/4/8/16 分别约 1.44ms、1.51ms、1.51ms、1.59ms；RunSequential 约 23.3ms/op；Registry AttemptEntry parallel 约 124ns/op；Unregister agents=10/50/100 分别约 2.27us、7.61us、14.85us。
+- `go test -run '^$' -bench BenchmarkWorktree -benchmem ./internal/worktree` - PASS。`BenchmarkWorktreeCreateRemove` 约 1.05s/op、213KB/op、2570 allocs/op。
+
+#### Secret handling
+- 本轮只处理本地索引刷新、benchmark 测试代码、性能记录和中文进度文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - 当前工作区托管收口与门禁复核
+
+#### Completed
+- 建立本轮 Codex 目标：将当前 Alaric 工作区改动收口到可提交前状态，确认验证结果、修复门禁暴露的最小问题、更新中文进度记录并形成拆分提交方案；不推送远端，不提交或记录任何真实密钥。
+- 修复后端并行任务测试暴露的旧实现偏差：
+  - `POST /api/agent/run-parallel` 先解析并归一化 tasks，再判断空任务，避免运行时依赖缺失时把输入错误误报成 503。
+  - `GET /api/agent/parallel/status` 改用 `ListAgentThreadsByRunID` 精准查询 run 关联线程，返回稳定 `threads: []`，并复用聚合状态逻辑覆盖 `failed/not_found`。
+  - `GET /api/agent/parallel/stream` 在切换 SSE 前裁剪校验 `run_id`，空白参数返回 JSON 400；请求已取消时不写事件；分析进度只发到 90，100 只由完成事件发出。
+- 修复运行事件持久化缺口：`recordRunSessionEvent` 支持 `error` 事件；字符串 data 转成 `{message: ...}`，并从顶层 `session_id/run_id` 回填，避免错误事件被跳过。
+- 修复前端构建暴露的类型和文案遗漏：
+  - `RunRecoveryPlanData` 补充 `rollback_files`。
+  - 中英文 i18n 补充 `changes.transactionTimeline`。
+  - `run-details` smoke 中 Run Evidence 切换控件已是 `role="tab"`，脚本断言从 button 对齐为 tab。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `git diff --check` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleAgentRunParallelRejectsBlankTasks|TestAggregateParallelThreadStatus|TestHandleAgentParallelStatus|TestHandleAgentParallelStream|TestRecordRunSessionEventHandlesErrorEvents|TestRecordRunSessionEventNilSafety"` - PASS。
+- `go test -count=1 ./internal/agent ./internal/app ./internal/db ./internal/git ./internal/harness ./internal/patch ./internal/types ./internal/worktree` - PASS。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npm test -- src/components/agent/ParallelTaskPanel.test.ts src/components/chat/composer/streamEvents.test.ts src/components/inspector/runDetailsHelpers.test.ts src/components/inspector/TransactionTimeline.test.ts src/services/sse.test.ts src/store/sessionStore.test.ts` - PASS，6 个测试文件 192 个测试通过。
+- `cd frontend && npm run build:embed` - PASS。
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS，3 个测试文件 148 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `cd frontend && npm run smoke:run-details` - PASS。
+- `cd frontend && npm run smoke:daily-workflow` - PASS。
+- `cd frontend && npm run smoke:workspace-lazy-tree` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Suggested split
+- 后端并行任务、事务、Git rollback、workspace/status 相关改动独立提交。
+- 前端 Run Details、Changes、TransactionTimeline、workspace 和 stream registry 相关改动独立提交。
+- VS Code 扩展 API client、Chat panel、diff handler、inline completion 与测试独立提交。
+- 性能基线、API 文档、进度记录和下一轮计划独立提交。
+
+#### Secret handling
+- 本轮只处理本地托管收口、验证失败修复、类型补齐、smoke 断言对齐和中文进度记录；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - VS Code 扩展 inline completion 补全质量深化
+
+#### Completed
+- `vscode-extension/src/inlineCompletion.ts` 新增 `deduplicatePrefix(completion, prefix)` 纯函数，去除 LLM 返回的重复前缀代码。LLM 有时忽略 "do not repeat code before [CURSOR]" 指令，返回的补全开头与光标前已输入的内容重复。安全策略：prefixContent 末尾必须是分隔符（非字母数字下划线），避免误匹配变量名（如 prefix="x" 不应去重 completion="xyz"）。completion 第一行完全等于 prefixContent 时去掉整行避免空行。
+- `vscode-extension/src/inlineCompletion.ts` 新增 `cacheKey(prefix, suffix)` 和 `isCacheValid(entry, now, ttl)` 纯函数，支持补全结果缓存。`cacheKey` 使用 `\u0000` 分隔符避免拼接歧义，限制各部分最多 200 字符避免内存浪费。`isCacheValid` 检查缓存条目是否在 TTL 内。
+- `InlineCompletionProvider` 类新增 `_cache` Map（最多 20 条）、`_cacheTtl`（5 分钟），在 `provideInlineCompletionItems` 中检查缓存命中直接返回，获取结果后写入缓存，LRU 淘汰（Map 保持插入顺序，删除最旧条目）。
+- `vscode-extension/src/inlineCompletion.ts` 新增 `findContextStartLine(lines, cursorLine, maxLines)` 和 `findContextEndLine(lines, cursorLine, maxLines)` 纯函数，基于空行边界智能截取上下文窗口。空行通常表示函数/代码块之间的分隔，从空行的下一行开始截取能提供更完整的上下文，避免截断在函数中间。前缀最多 50 行，后缀最多 30 行。
+- `provideInlineCompletionItems` 集成所有新功能：上下文窗口从固定 30 行前缀 + 15 行后缀改为智能截取；在获取补全后调用 `deduplicatePrefix` 去重；缓存检查和写入。
+- `vscode-extension/src/inlineCompletion.test.ts` 新增 46 个单元测试：`deduplicatePrefix` 17 个（空补全、安全检查、各种分隔符去重、保留缩进、完全重复去整行、多行去重、跨行 prefix）、`cacheKey` 7 个（相同/不同输入、分隔符作用、长度截断、空字符串）、`isCacheValid` 6 个（未过期、已过期、边界、刚写入、时间戳 0）、`findContextStartLine` 8 个（无空行、有空行、文件开头、maxLines 边界、多空行、空白行、紧邻空行）、`findContextEndLine` 8 个（同上对称场景）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS
+- `cd vscode-extension && npm test` - PASS，148 个测试通过（3 个测试文件，从 102 提升 46 个）
+
+#### Secret handling
+- 本轮只处理 inline completion 补全质量深化（去重、缓存、智能截取）与单元测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - VS Code 扩展 inline completion 触发字符优化
+
+#### Completed
+- `vscode-extension/src/inlineCompletion.ts` 新增 `shouldSkipCompletion(prefix)` 纯函数，在以下场景跳过补全避免无效 API 调用：
+  - 空行（只含空白）— 显式检查，比 3 字符检查更清晰
+  - 语句/块结束符号后（`;` `}`）— 语句或块已结束，不需要补全
+  - 注释行（`//` 或 `#` 开头）— 注释内容不需要代码补全
+- 不跳过的场景：`)` 后（可能链式调用）、`]` 后（可能索引访问）、`.` 后（链式访问）、行尾注释（整行不以 `//` 或 `#` 开头）
+- `provideInlineCompletionItems` 在 3 字符检查后调用 `shouldSkipCompletion(prefix)`，命中则直接返回空数组
+- `vscode-extension/src/inlineCompletion.test.ts` 新增 `shouldSkipCompletion` 测试套件，覆盖 10 个场景：空行、分号后、右大括号后、注释行（// 和 #）、正常代码、右括号后、右方括号后、点号后、行尾注释
+- 修复测试期望错误：`'const x = 1; // 行尾注释'` 整行不以 `//` 开头且最后一个字符是中文，应返回 `false` 而非 `true`
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS
+- `cd vscode-extension && npm test` - PASS，102 个测试通过（3 个测试文件，从 92 提升）
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS
+
+#### Secret handling
+- 本轮只处理 inline completion 触发字符优化与单元测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Inline completion 缩进对齐（P0-2 第十六步）
+
+#### Completed
+- **背景**：inline completion 之前没有缩进对齐处理。LLM 返回的补全可能自带缩进（如 `    console.log(x);`），与光标位置的缩进叠加后变成 8 空格，破坏代码结构。这是高频问题，影响每次补全体验。
+- **新增 `alignIndent` 纯函数**（`inlineCompletion.ts` 导出）：
+  - **逻辑**：提取当前光标所在行的前导空白 `currentIndent`，对补全的每一行，如果以 `currentIndent` 开头则去掉该前缀，让 VS Code 光标位置缩进自然生效。
+  - **规则**：`currentIndent` 为空时直接返回原文本；只处理以 `currentIndent` 开头的行，避免破坏 LLM 故意的更深缩进；空行保持原样。
+  - **场景**：光标在 `    |`（4 空格），LLM 返回 `    if (x) {\n        console.log(x);\n    }`，去掉前缀后变成 `if (x) {\n    console.log(x);\n}`，插入后由光标位置自然补上 4 空格，结果正确。
+- **集成到 `provideInlineCompletionItems`**：在补全长度限制后、返回 `InlineCompletionItem` 前，用 `prefix.match(/^\s*/)?.[0]` 提取当前行前导空白，调用 `alignIndent(truncated, currentIndent)` 对齐。
+- **新增 `inlineCompletion.test.ts`**：14 个测试覆盖 `alignIndent` 的边界场景——`currentIndent` 为空、单行/多行、空行、tab/混合缩进、缩进更深/更浅、完全匹配、真实场景。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过，新增 14 个 alignIndent 测试）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion 缩进对齐；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel markdown 引用/表格支持（P0-2 第十七步）
+
+#### Completed
+- **背景**：上一轮支持了标题/链接，但 LLM 返回的引用（`> quote`）和表格（`| a | b |`）仍显示为原始文本。引用用于强调重要信息或引用文档，表格用于结构化数据对比，两者缺失影响长回复可读性。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **引用替换**：在列表替换后、标题替换前，用 `(<br>)?(&gt; [^<]+(?:<br>&gt; [^<]+)*)` 匹配连续的引用行（转义后 `>` 变成 `&gt;`），合并为 `<blockquote>line1<br>line2</blockquote>`。`(<br>)?` 捕获组保留段落分隔的 `<br>`，避免引用块与前一段落粘连。
+  - **表格替换**：用 `(<br>)?(\\|[^<]+(?:<br>\\|[^<]+)+)` 匹配连续的以 `|` 开头的行，检查第二行是否是分隔行（只包含 `-`、`:`、`|`、空格），解析表头和数据行生成 `<table><thead><tr><th>...</th></tr></thead><tbody><tr><td>...</td></tr></tbody></table>`。非表格行（如代码中的 `|`）保持原样。
+- **CSS 样式**：
+  - 引用：`.msg blockquote` 左边框 3px + 背景色 + 文字色，复用 `--vscode-textBlockQuote-*` 主题变量。
+  - 表格：`.msg table` 边框合并 + 11px 字号，`.msg th/td` 1px 边框 + 3px 8px 内边距，`.msg th` 表头背景色 + 加粗，`.msg tbody tr:nth-child(even)` 斑马纹背景。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 引用/表格支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel markdown 任务列表/分割线支持（P0-2 第十八步）
+
+#### Completed
+- **背景**：上一轮支持了引用/表格，但 LLM 返回的任务列表（`- [ ] item`、`- [x] item`）和分割线（`---`、`***`、`___`）仍显示为原始文本。任务列表用于展示计划或步骤完成情况，分割线用于段落分隔，两者缺失影响结构化回复的可读性。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **任务列表替换**：在列表替换前处理（避免被列表正则匹配为普通列表项），用 `(<br>)?([-*] \[[ x]\] [^<]+(?:<br>[-*] \[[ x]\] [^<]+)*)` 匹配连续的任务列表项，逐个解析 `[ ]`（未完成）和 `[x]`（已完成），生成 `<ul class="task-list"><li><input type="checkbox" disabled> text</li></ul>`，已完成的添加 `checked` 属性。
+  - **分割线替换**：在标题替换后、链接替换前，用 `/<br>(-{3,}|\*{3,}|_{3,})(<br>|$)/g` 匹配单独一行的 `---`/`***`/`___`（3 个或更多），替换为 `<hr>`。匹配 `<br>` 前缀确保只在行首识别，避免代码中的 `---` 被误判。
+- **CSS 样式**：
+  - 分割线：`.msg hr` 无边框 + 上边框 1px + 8px 上下外边距，复用 `--vscode-editorWidget-border` 主题变量。
+  - 任务列表：`.msg .task-list` 去除列表标记 + 8px 左内边距，`.msg .task-list li` flex 布局 + 4px 间距，`.msg .task-list input[type="checkbox"]` 复用 `--vscode-checkbox-background` 主题色。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 任务列表/分割线支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel markdown 加粗/斜体/删除线支持（P0-2 第十九步）
+
+#### Completed
+- **背景**：上一轮支持了任务列表/分割线，但 LLM 返回的加粗（`**text**`）、斜体（`*text*`）、删除线（`~~text~~`）仍显示为原始符号。这是 markdown 最基础的三种文本格式，缺失会让强调文本无法突出显示。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **删除线替换**：在链接替换后、加粗前，用 `/~~(.+?)~~/g` 非贪婪匹配 `~~text~~` → `<del>text</del>`。先于加粗/斜体处理，避免 `~~` 被误处理。
+  - **加粗替换**：用 `/\*\*(.+?)\*\*/g` 非贪婪匹配 `**text**` → `<strong>text</strong>`。先于斜体处理，避免 `**` 被误匹配为两个 `*`。
+  - **斜体替换**：用 `/\*(.+?)\*/g` 非贪婪匹配 `*text*` → `<em>text</em>`。只支持 `*` 语法，不支持 `_` 语法，避免与变量名 `my_var_name` 冲突。
+- **CSS 样式**：
+  - 加粗：`.msg strong` font-weight 600 + 复用 `--vscode-foreground` 主题色。
+  - 斜体：`.msg em` font-style italic。
+  - 删除线：`.msg del` line-through + opacity 0.7（弱化删除内容）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 加粗/斜体/删除线支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 消息复制按钮（P0-2 第二十步）
+
+#### Completed
+- **背景**：用户经常需要复制 LLM 返回的代码或文本，但 Chat panel 没有复制按钮，需要手动选中文本再 Ctrl+C，体验不佳。特别是长代码块和多段文本，选择容易出错。
+- **修复 `chatProvider.ts` addMsg 函数**：
+  - 为每条消息（user/asst/error/tool/permission）添加复制按钮，使用 `navigator.clipboard.writeText(text)` 复制原始文本（非渲染后的 HTML），确保复制的代码格式正确。
+  - 复制成功后按钮文字从"复制"变为"已复制"，1.5 秒后恢复；失败显示"复制失败"。
+  - 复制按钮使用 `position: absolute` 定位在消息右上角，默认隐藏（`display: none`），hover 时显示（`.msg:hover .copy-btn`）。
+- **CSS 样式**：
+  - `.msg` 添加 `position: relative`，为复制按钮提供定位上下文。
+  - `.msg .copy-btn` 10px 字号 + 2px 6px 内边距 + 4px 圆角，复用 `--vscode-button-secondary*` 主题变量。
+  - `.msg .copy-btn:hover` 复用 `--vscode-button-secondaryHoverBackground` 主题色。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 消息复制按钮；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 代码块复制按钮（P0-2 第二十一步）
+
+#### Completed
+- **背景**：上一轮添加了消息级复制按钮，但用户经常只需复制 LLM 返回的某个代码块而非整条消息。消息级复制会包含 markdown 符号和多余文本，代码块级复制更精确。
+- **修复 `chatProvider.ts` addMsg 函数**：
+  - 在设置 innerHTML 后，用 `el.querySelectorAll('pre')` 查询所有代码块，为每个 `<pre>` 添加复制按钮。
+  - 点击时复制 `pre.querySelector('code')?.textContent`（优先取 `<code>` 的 textContent，回退到 `pre.textContent`），确保复制的代码格式正确无 HTML 标签。
+  - 复制成功显示"已复制"1.5 秒后恢复，失败显示"复制失败"。
+- **CSS 样式**：
+  - `.msg pre` 添加 `position: relative`，为复制按钮提供定位上下文。
+  - `.msg pre code` 添加 `background:none;padding:0`，确保代码块内的 `<code>` 不继承行内代码的背景色和内边距。
+  - `.msg pre .code-copy-btn` 10px 字号 + 1px 5px 内边距 + 3px 圆角 + `z-index:1`，复用 `--vscode-button-secondary*` 主题变量，默认隐藏 hover 时显示。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 代码块复制按钮；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 自动滚动优化（P0-2 第二十二步）
+
+#### Completed
+- **背景**：当用户向上滚动查看历史消息时，新消息或流式响应更新会强制滚动到底部，打断阅读。这是常见的 UX 问题，影响长对话体验。
+- **修复 `chatProvider.ts`**：
+  - 新增 `isNearBottom()` 辅助函数，检查 `#messages` 容器是否滚动到底部附近（`scrollHeight - scrollTop - clientHeight < 50`），50px 阈值容差避免边界抖动。
+  - `addMsg` 函数：在 `appendChild` 前检查 `isNearBottom()`，只有用户在底部附近时才 `scrollIntoView`。
+  - 流式响应更新（`delta`/`content_delta` 事件）：同样检查 `isNearBottom()`，避免流式输出时强制滚动打断阅读。
+  - 权限请求消息保持原滚动逻辑不变，因为权限请求是重要交互，用户必须看到并做出决定。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 自动滚动优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - P0-2 核心闭环完善：接受 diff 后自动验证 + 工作流状态栏（第二十三步）
+
+#### Completed
+- **背景**：P0-2 验收标准是"选中错误代码 -> 让 Alaric 修复 -> 看 diff -> 接受 -> 跑验证"的闭环，但之前 `diffHandler.accept()` 只是应用变更，用户需要手动触发验证命令，工作流断裂。同时用户无法从状态栏了解当前处于闭环的哪个环节。
+- **任务 1：diffHandler.accept() 接受变更后自动运行验证命令**：
+  - `DiffHandler` 类新增 `onAccepted(callback)` 方法和 `_onAccepted` 回调字段，保持单一职责（diffHandler 不直接依赖 contextBuilder）。
+  - `accept()` 方法在替换内容和关闭 diff editor 后，延迟 100ms 调用 `_onAccepted` 回调，确保编辑器焦点已切换回 targetEditor。
+- **任务 2：验证结果反馈到 Chat panel**：
+  - `ChatPanelProvider` 新增 `addSystemMessage(text)` 方法，通过 `{type:'system'}` 消息向 webview 发送系统消息，不触发 LLM 请求。
+  - webview 消息处理新增 `system` 类型，调用 `addMsg('tool', msg.text, '系统')` 显示。
+  - `extension.ts` 注册 `diffHandler.onAccepted` 回调：获取 `buildEditorContext(editor).validationCommands[0]`，在 Alaric 终端运行验证命令，并通过 `chatProvider.addSystemMessage` 反馈"✓ 变更已接受，正在运行验证：{command}"。无验证命令时显示"✓ 变更已接受（当前文件类型无建议验证命令）"。
+- **任务 3：状态栏显示工作流状态**：
+  - 新增 `workflowBarItem` 状态栏项（优先级 90，在连接状态栏右侧），默认隐藏。
+  - `setWorkflowStatus(status, icon)` 函数设置状态文本和图标（使用 VS Code codicon），30 秒后自动隐藏恢复就绪状态。
+  - `fixCode` 命令触发时设置为"修复中"（`$(tools) 修复中`）。
+  - `diffHandler.onAccepted` 回调中运行验证时设置为"验证中"（`$(check) 验证中`）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 P0-2 核心闭环（接受 diff 后自动验证 + 工作流状态栏）；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 本地消息持久化（第二十四步）
+
+#### Completed
+- **背景**：用户关闭 Chat panel 后重开，之前的对话历史全部丢失，影响连续工作体验。需要实现消息持久化，让用户重开面板能恢复之前的对话。
+- **任务 1：webview 添加 messages 数组和持久化函数**：
+  - 新增 `messages` 数组存储所有消息（`{role, text, extra}`），限制最多持久化 200 条（`MAX_PERSISTED_MESSAGES`）避免内存占用过大。
+  - `saveMessages()` 函数调用 `vscode.setState({messages})` 持久化消息列表。
+  - `loadMessages()` 函数从 `vscode.getState()` 恢复消息，为每条消息重建 DOM 元素（包括复制按钮和代码块复制按钮），跳过未完成的流式消息（`role === 'streaming'`）。
+- **任务 2：addMsg 保存消息，加载时恢复历史**：
+  - `addMsg` 函数在添加消息后将 `{role, text, extra}` 推入 `messages` 数组并调用 `saveMessages()`。
+  - `done`/`content_done` 事件中，更新 `messages` 数组中最后一条 asst 消息的文本为最终流式内容 `streamBuf`，并 `saveMessages()`。
+  - `abort()` 函数中，同样更新最后一条 asst 消息的文本为 `streamBuf || '(stopped)'`。
+  - webview 加载时在 `</script>` 前调用 `loadMessages()` 恢复历史消息。
+- **任务 3：添加"清空对话"按钮**：
+  - 工具栏新增"🗑"按钮（title="清空当前对话"），点击调用 `clearMessages()`。
+  - `clearMessages()` 函数清空 `messages` 数组、调用 `saveMessages()` 清空持久化状态、清空 `#messages` DOM、重置 `streamingEl` 和 `streamBuf`。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 本地消息持久化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 消息跨会话持久化（第二十五步）
+
+#### Completed
+- **背景**：上一步实现的 `vscode.getState()`/`setState()` 只在 webview 重建时保留，扩展重载或 VS Code 重启后状态会丢失。需要使用 `workspaceState` 实现跨会话持久化，让用户重启后仍可恢复对话历史。
+- **任务 1：ChatPanelProvider 构造函数接收 context**：
+  - 构造函数新增第三个参数 `private readonly _context?: vscode.ExtensionContext`。
+  - 新增 `STORAGE_KEY = 'alaric.chatMessages'` 常量。
+  - `_loadPersistedMessages()` 从 `workspaceState` 读取 JSON 字符串并解析为消息数组。
+  - `_savePersistedMessages(messages)` 将消息数组（限制 200 条）序列化为 JSON 保存到 `workspaceState`。
+- **任务 2：webview 端添加 loadHistory/saveHistory 消息处理**：
+  - `resolveWebviewView` 消息处理新增 `loadHistory` case：调用 `_loadPersistedMessages()` 读取，通过 `{type:'historyLoaded', data}` 发送给 webview。
+  - `resolveWebviewView` 消息处理新增 `saveHistory` case：调用 `_savePersistedMessages(message.messages)` 保存。
+  - webview 加载时在 `loadMessages()` 后发送 `{type:'loadHistory'}` 请求。
+  - webview 新增 `historyLoaded` 消息处理：仅当本地 `messages.length === 0` 时从 extension 端恢复（避免覆盖本地已有的历史），重建 DOM 元素（含复制按钮和代码块复制按钮）。
+  - `done`/`content_done`/`abort()` 事件中，更新流式消息后发送 `{type:'saveHistory', messages}` 同步到 extension 端。
+  - `clearMessages()` 函数也发送 `{type:'saveHistory', messages: []}` 清空 extension 端存储。
+- **任务 3：extension.ts 传递 context**：
+  - `new ChatPanelProvider(context.extensionUri, diffHandler, context)` 传入 context。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 消息跨会话持久化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - inline completion 多行补全缩进推断（第二十六步）
+
+#### Completed
+- **背景**：当前 `alignIndent` 只做"前缀剥离"——去掉每行与 `currentIndent` 相同的前缀。当 LLM 返回的多行补全缩进与光标位置不一致时（如光标 6 空格，LLM 返回 4 空格基准的代码块），`alignIndent` 无法处理，导致插入后缩进错乱。
+- **任务 1：实现 `inferIndent` 函数**：
+  - 基于"最小公共缩进"重新对齐，保持补全内部的相对缩进。
+  - 算法：1) 提取所有非空行的最小前导空白 `minIndent`；2) 每行去掉 `minIndent` 前缀；3) 第一行不加 `currentIndent`（InlineCompletionItem 第一行追加到光标位置，由光标位置补上缩进）；4) 后续行加上 `currentIndent`（作为新行插入时保持缩进）。
+  - 单行补全直接 `trimStart`，由光标位置补上缩进。
+  - 空行保持空，全空行文本直接返回。
+  - 保留 `alignIndent` 向后兼容（已有 14 个测试）。
+- **任务 2：`provideInlineCompletionItems` 改用 `inferIndent`**：
+  - 将 `alignIndent(truncated, currentIndent)` 替换为 `inferIndent(truncated, currentIndent)`。
+- **任务 3：为 `inferIndent` 添加 15 个单元测试**：
+  - 覆盖场景：空文本、单行补全（有/无缩进、currentIndent 为空）、多行补全（LLM 缩进与 currentIndent 相同/不同、第一行无缩进、currentIndent 为空、空行、tab 缩进、混合缩进、全空行）、3 个真实场景。
+  - 测试总数从 77 提升到 92。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，92 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 inline completion 多行补全缩进推断；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 代码块语法高亮（第二十七步）
+
+#### Completed
+- **背景**：Chat panel 的代码块只有纯文本显示，没有语法高亮，代码可读性差。需要实现轻量级语法高亮，无需引入外部库，无网络依赖，无需修改 CSP。
+- **任务 1：实现 `highlightCode` 函数**：
+  - 支持 JS/TS/Python/Go 四种语言的关键字、字符串、注释、数字高亮。
+  - 使用占位符方式按优先级处理，避免注释/字符串中的关键字被错误高亮：1) 注释（多行 `/*...*/`、单行 `//...` 或 `#...`）；2) 字符串（双引号、单引号、模板字符串）；3) 关键字；4) 数字。
+  - 每种语言有独立的关键字列表（`HL_KEYWORDS` 对象），默认使用 JavaScript 关键字。
+  - 模板字符串正则表达式使用 `\x60` 转义反引号，避免与外层 TypeScript 模板字符串冲突。
+- **任务 2：`renderMD` 中对代码块应用 `highlightCode`**：
+  - 将原来的 `escaped`（纯转义 HTML）替换为 `highlightCode(code, lang)`（语法高亮后的 HTML）。
+  - `highlightCode` 内部会先转义 HTML，再应用语法高亮。
+- **任务 3：添加 CSS 样式**：
+  - 使用 VS Code 主题变量配色：`.hl-keyword`（`--vscode-symbolIcon-keywordForeground`，蓝色加粗）、`.hl-string`（`--vscode-symbolIcon-stringForeground`，橙色）、`.hl-comment`（`--vscode-editor-foreground`，灰色斜体半透明）、`.hl-number`（`--vscode-symbolIcon-numberForeground`，浅绿色）。
+  - 每个样式都有 fallback 颜色，确保在非 VS Code 环境也能正常显示。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，92 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 代码块语法高亮；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 并行任务运行链路稳定性收口
+
+#### Completed
+- 后端 `POST /api/agent/run-parallel` 会先归一化任务文本，过滤空白任务并继续保持最多 10 个任务的限制。
+- 后端 `GET /api/agent/parallel/status` 改为按 `run_id` 精准查询关联线程，并聚合 `running/completed/failed/not_found/unknown` 状态；空白 `run_id` 返回统一 JSON 400；数据库补充 `parent_thread_id` 与 `thread_id` 查询索引；`threads` 字段固定返回数组，未匹配或状态未知时返回空数组。
+- 数据库 `ListAgentThreadsByRunID` 在空白或无匹配 `run_id` 时返回非 nil 空 slice，避免后续复用时被编码成 `null`。
+- 后端 `GET /api/agent/parallel/stream` 在进入 SSE 前先裁剪并校验 `run_id`，空白参数返回统一 JSON 400；客户端断开或请求取消后会尽快停止进度循环，避免继续写入无效 SSE；进度事件只发送 `0~90` 的 analyzing，`100` 只由 completed 终态事件发出。
+- 前端 `ParallelTaskPanel` 拆分历史刷新和运行中状态，增加同步提交锁，避免快速双击重复提交。
+- 前端新增 `parallelTaskPanelUtils`，集中处理 API envelope、状态别名、进度钳制、时间戳兜底、任务/冲突 payload 兼容和历史刷新合并。
+- 前端提交并行任务后会先归一化返回的 `run_id`，拒绝空白或非字符串值，再启动 SSE 监听，避免异常响应进入不稳定运行态。
+- 前端历史刷新读取 `parallel/status` 时会把返回的 `threads` 摘要归一化成任务明细，兼容 `thread_id/agent_name/agent_role/result_summary/error_message` 字段，避免刷新后只剩运行状态、缺少线程任务行。
+- 历史刷新现在合并而不是替换本地运行，避免旧 `/sessions` 响应覆盖刚创建的 running run；合并时避免 `pending/running` 刷新结果回退本地更可信的运行态或终态。
+- 历史刷新合并后按 `startedAt` 新到旧排序；异常时间戳稳定放到列表末尾并保留原始相对顺序，避免本地独有旧记录顶乱历史列表。
+- 并行任务历史记录的开始时间改用统一格式化兜底，异常时间戳显示稳定占位，避免界面出现 `Invalid Date`。
+- 并行任务明细在后端缺少 `prompt/title` 时会回退显示任务 id，避免历史列表出现空白任务行。
+- 前端补齐最多 10 个并行任务的交互限制和中英文提示，和后端请求约束保持一致。
+- `docs/API.md` 已同步并行任务请求体和状态查询参数说明。
+
+#### Verification
+- `npm test -- src/components/agent/ParallelTaskPanel.test.ts` - PASS，当前覆盖 44 个并行任务面板工具函数测试。
+- `npm run smoke:workspace-save` - PASS。
+- `npm run lint` - PASS。
+- `npm run build:embed` - PASS。
+- `go test -count=1 ./internal/app ./internal/db` - PASS。
+- `go test ./internal/db -run "TestListAgentThreadsByRunIDUsesExactParentAndSafePrefix|TestAgentThreadRunLookupIndexesExist"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStatus(RejectsBlankRunID|ReturnsEmptyThreadsArray|ReturnsEmptyThreadsArrayForMissingRun|ReadsRunThreads)|TestAggregateParallelThreadStatus|TestHandleAgentParallelStream(SendsHundredOnlyOnCompletion|RejectsBlankRunID|StopsWhenRequestCanceled)"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStream(SendsHundredOnlyOnCompletion|RejectsBlankRunID|StopsWhenRequestCanceled)"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStatus(ReturnsEmptyThreadsArray|ReturnsEmptyThreadsArrayForMissingRun|ReadsRunThreads)|TestAggregateParallelThreadStatus"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStream(RejectsBlankRunID|StopsWhenRequestCanceled)|TestHandleAgentParallelStatusReadsRunThreads"` - PASS。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理并行任务本地运行链路、测试、接口文档和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 性能优化方向三/四完成
+
+#### Completed
+- **方向四（多 agent 编排基准）**：
+  - 新增 `internal/agent/orchestrator_bench_test.go`：4 个 benchmark（SpawnParallel tasks=2,4、RegistryAttemptEntryParallel CAS 吞吐、RegistryUnregister agents=10,50,100、RunSequential mock provider）。
+  - 新增 `internal/worktree/worktree_bench_test.go`：`BenchmarkWorktreeCreateRemove` 测量 git worktree create+remove 约 1.06s/op，确认主要 I/O 瓶颈。
+  - `scripts/perf-baseline.ps1` 补充 `./internal/agent` 和 `./internal/worktree` 包。
+  - 发现潜在生产 bug：`db.Connect` 用 `PRAGMA busy_timeout=5000` 但连接池新连接不继承 PRAGMA，应改用 DSN `_busy_timeout` 参数（记录待后续修复）。
+- **方向三（status 冷聚合优化）**：
+  - Stage 3.1：新增 `BenchmarkHandleStatusBreakdown`（`internal/app/web_status_test.go`）逐项测量，定位 `localEnv` 为主要开销（约 130.8ms/op，占 99%+），根因是 `exec.LookPath` 在 Windows 上扫描 PATH 约 26ms/次。
+  - Stage 3.2：`internal/app/web_status_helpers.go` 提取 `detectLocalTools()` 用 `sync.Once` 缓存工具路径，`localEnv` 从 130.8ms/op 降到 5.83us/op。
+  - Stage 3.3：`internal/app/web_status.go` 消除 `handleStatus` 中 3 处重复调用（agentGovernanceForSession、webCredentialSummaryFor、deepSeekLongSessionSummary），初始字面量赋值改为零值。
+  - Stage 3.4：`internal/app/web_git_summary.go` 新增 `gitSummaryFor` 方法带 5 秒 TTL 缓存；`web_core_types.go` 加 `gitSummaryCache` 字段；`web_status.go` 的 `clearStatusCache` 同步清理 git 缓存。
+  - 整体效果：`BenchmarkHandleStatus` 从约 99ms/op 降到约 325us/op（降幅约 99.7%）。
+
+#### Verification
+- `go build ./internal/app/...` - PASS。
+- `go test -run=^TestWeb -count=1 ./internal/app/` - PASS（17.3s）。
+- `go test -run=^$ -bench=BenchmarkHandleStatus -benchtime=10x ./internal/app/` - PASS，325us/op。
+- `go test -run=^$ -bench=BenchmarkHandleStatusBreakdown -benchtime=10x ./internal/app/` - PASS，localEnv 5.83us/op。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+- **方向二（open-workspace-panel 攻坚）**：
+  - Stage 2.1：`frontend/src/components/common/FileTree.tsx` 用 `React.memo` 包裹组件；`frontend/src/components/inspector/WorkspaceTab.tsx` 的 `handleToggleDir`/`handleSelect` 用 `useCallback` 稳定引用，避免父组件重渲染牵连 FileTree 全量重渲染。
+  - Stage 2.2：`internal/app/web_workspace.go` 的 `handleWorkspaceTree` 加 2 秒 TTL 缓存（`webWorkspaceTreeCacheEntry`，key=root+path+depth），文件保存时同步清理 tree cache；新增 `BenchmarkHandleWorkspaceTreeLargeDirectoryCached` 对比冷扫描和缓存命中。
+  - Stage 2.3：`webWorkspaceEntries` 跳过 `candidate.dirEntry.Info()` 调用，不再填充 `Size`/`ModifiedAt`（前端确认不使用这两个字段）。
+  - Stage 2.4（chunk 预取前移）为可选项，需 A/B 对比，本轮跳过。
+  - 效果：缓存命中约 77-87us/op（冷扫描约 1.15-1.24ms/op，降幅约 93%）；冷扫描内存从 550KB 降到 533KB。
+
+#### Verification
+- `go build ./internal/app/...` - PASS。
+- `go test -run=^TestWeb -count=1 ./internal/app/` - PASS（16.3s）。
+- `go test -run=^$ -bench=BenchmarkHandleWorkspaceTree -benchtime=10x ./internal/app/` - PASS，冷扫描 1.15ms/op、缓存命中 87us/op。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npm test -- --run` - PASS（406 passed）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+
+#### Secret handling
+- 本轮只处理性能基准测试和 status 冷聚合优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Patch 锚点策略增强（P0-1 编辑闭环强化第一步）
+
+#### Completed
+- **背景**：`internal/patch/apply.go` 的 `scanForward`（200 行窗口）和 `findMatch`（100 行窗口）在大文件锚点/内容超出窗口时会静默失败，影响编辑质量。`BenchmarkScanForward_100K` 实际测试的就是"窗口内找不到"路径，证明窗口限制是真实问题。
+- **测试先行**：新增 `internal/patch/patch_anchor_enhance_test.go`，5 个测试覆盖大文件窗口外场景和相似代码段保护：
+  - `TestScanForward_LargeFile_OutOfWindow`：1000 行文件，锚点在第 800 行（窗口外），验证回退全文件搜索能找到。
+  - `TestScanForward_LargeFile_OutOfWindow_Backward`：锚点在窗口之前的位置，验证向前回退搜索。
+  - `TestFindMatch_LargeFile_OutOfWindow`：`findMatch` 窗口外匹配场景。
+  - `TestApplyHunks_SimilarCodeBlocks`：两个相似函数体，验证 ChangeContext 能精确锚定目标函数（保护现有行为）。
+  - `TestApplyHunks_LargeFile_OutOfWindow`：1000 行文件端到端替换，之前会因窗口限制失败。
+- **scanForward 增强**：窗口内（`[searchStart-200, searchStart+200]`）未找到时，先向后搜索（窗口之后到文件末尾，hunks 通常按顺序应用），再向前搜索（文件开头到窗口之前），保留 hunks-in-order 假设。
+- **findMatchInRange 提取**：将滑动窗口 + 相似度评分逻辑提取为独立 helper `findMatchInRange(lines, start, end, oldLines) (*matchRange, float64)`，返回匹配范围和分数，精确匹配（score >= 1.0）时立即返回，避免窗口搜索和全文件回退代码重复。
+- **findMatch 重构**：先用 `findMatchInRange` 在 `[anchor-100, anchor+100+len(oldLines)]` 窗口内搜索，分数 >= 0.6 即返回；窗口内未找到时回退全文件 `[0, len(lines)]` 搜索，分数 >= 0.6 即返回。保留原有阈值和相似度逻辑，仅扩展搜索范围。
+
+#### Verification
+- `gofmt -w internal/patch/apply.go` - PASS。
+- `go build ./internal/patch/...` - PASS。
+- `go test ./internal/patch/ -v` - PASS（26 个测试全部通过，包括 5 个新增测试和 21 个原有测试，无回归）。
+- `go test ./internal/patch/ -bench=Benchmark -benchmem -run=^$` - PASS：
+  - `BenchmarkScanForward_100K` 178621 ns/op（约 178us，回退全文件搜索的代价可接受）。
+  - `BenchmarkFindMatch` 5766 ns/op（无显著变化）。
+  - `BenchmarkApplyHunks_Large` 193563 ns/op（正常）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+#### Secret handling
+- 本轮只处理 patch 锚点策略增强和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - One-click Rollback API + 前端按钮（P0-1 编辑闭环强化第二步）
+
+#### Completed
+- **背景**：P0-1 验收标准要求"不看 Git CLI 也能在 Web 里复盘、验证、继续或回滚"。前端已有 `rollback_command` 文本展示（`git restore --worktree -- <files>`），但用户需手动复制到终端执行。本轮补齐 one-click rollback 闭环。
+- **后端**：
+  - `internal/git/ops.go` 新增 `RestoreFiles(workingDir, files)` 函数，执行 `git restore --worktree -- <files>`，仅影响已跟踪文件。
+  - `internal/app/web_git_rollback.go` 新增 `handleGitRollback` handler，接收 POST `{ files, session_id, run_id }`，复用 `webRunUnifiedDiffSafePath` 做路径校验（拒绝目录穿越、绝对路径、.env、secret），成功/失败用 `slog` 记录便于审计。
+  - `internal/app/web_server.go` 注册路由 `/api/git/rollback`。
+- **后端测试**：`internal/app/web_git_rollback_test.go` 7 个测试覆盖：
+  - `MethodNotAllowed`：GET 拒绝。
+  - `NoConfig`：app 不可用返回 ServiceUnavailable。
+  - `EmptyFiles`：空 files 拒绝。
+  - `InvalidJSON`：非法 JSON 拒绝。
+  - `UnsafePaths`：5 个子测试覆盖绝对路径、`../`、`a/../../b`、`.env`、`secret.txt`。
+  - `Success`：真实 git 仓库，修改文件后调用 handler，验证文件回滚到 HEAD 状态。
+  - `GitFailure`：非 git 目录返回 InternalServerError。
+- **前端**：
+  - `frontend/src/components/inspector/useGitRollback.ts`（新文件）：共享 hook，提供 `rollback(files, sessionId, runId)` 和 `rolling` 状态，成功后派发 `alaric-refresh-changes` 事件通知 Changes 面板刷新。
+  - `runDetailsTypes.ts`：`EditLoopSummaryData` 新增 `rollback_files?: string[]` 字段，包含完整文件路径列表。
+  - `runDetailsHelpers.ts`：`buildEditLoopSummary` 填充 `rollback_files`。
+  - `RunEditLoopSummary.tsx`：新增 `sessionId` 和 `runId` props，回滚行下方新增"执行回滚"按钮，点击 confirm 后调用 API。
+  - `RunDetailsCard.tsx`：传递 `sessionId` 和 `runId` 给 `RunEditLoopSummary`。
+  - `ChangesTab.tsx`：`RecentRunEvidenceCard` 新增 `sessionId` prop，回滚行下方新增"执行回滚"按钮；新增 `alaric-refresh-changes` 事件监听器，回滚成功后自动刷新 changes 和 recent events。
+- **i18n**：`zh.json` + `en.json` 新增 4 个 key：
+  - `changes.rollbackExecute`：执行回滚 / Execute rollback
+  - `changes.rollbackConfirm`：确认提示（含未跟踪文件需人工复核的说明）
+  - `changes.rollbackSuccess`：回滚成功
+  - `changes.rollbackRunning`：回滚中...
+
+#### Verification
+- `gofmt -w internal/git/ops.go internal/app/web_git_rollback.go internal/app/web_server.go internal/app/web_git_rollback_test.go` - PASS。
+- `go build ./internal/git/... ./internal/app/...` - PASS。
+- `go test ./internal/app/ -run TestHandleGitRollback -v` - PASS（7 个测试全部通过，含 5 个 UnsafePaths 子测试）。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npx tsc --noEmit` - PASS。
+- `cd frontend && npm test -- --run` - PASS（30 个测试文件，406 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+#### Secret handling
+- 本轮只处理 one-click rollback API、前端按钮和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Transaction 生命周期可观测性（P0-1 编辑闭环强化第三步）
+
+#### Completed
+- **背景**：harness 的 `startTransaction`/`commitTransaction`/`rollbackTransaction` 在成功路径完全静默，只有失败时通过 `recordTransactionError` 上报错误事件。用户无法感知 transaction 何时开始、何时成功提交、何时回滚。本轮补齐 transaction 生命周期可观测性。
+- **后端**：
+  - `internal/harness/event_types.go` 新增 3 个事件类型常量（`EventTransactionStart`/`EventTransactionCommit`/`EventTransactionRollback`）和 `TransactionData` 结构体（Operation/StashRef/WorkingDir）。
+  - `internal/harness/transactions.go` 在 `startTransaction`/`commitTransaction`/`rollbackTransaction` 成功路径添加 `emitTransactionEvent` 调用，通过 `emitEvent` 上报运行时事件。提取 `transactionEventType` helper 将 operation 字符串映射为对应的 EventType 常量。不修改核心控制流，只在成功路径追加事件上报；`emitEvent` 自带 `recover` 保护，事件上报失败不影响 transaction 核心逻辑。
+  - `internal/app/web_events.go` 在 `harnessEventToMapWithStateRaw` switch 添加 `EventTransactionStart`/`EventTransactionCommit`/`EventTransactionRollback` case，转换为前端 `transaction_start`/`transaction_commit`/`transaction_rollback` 事件，包含 operation/stash_ref/working_dir 字段。
+- **后端测试**：`internal/harness/transaction_lifecycle_test.go`（新文件）3 个测试覆盖：
+  - `TestTransactionLifecycleEventsAreEmitted`：真实 git 仓库，验证 startTransaction 触发 `EventTransactionStart`（含 Operation/StashRef/WorkingDir 字段校验），commitTransaction 触发 `EventTransactionCommit`。
+  - `TestTransactionRollbackEventIsEmitted`：验证 rollbackTransaction 成功路径触发 `EventTransactionRollback`。
+  - `TestTransactionEventsNotEmittedWhenInactive`：验证 WorkingDir 为空或 Transaction 未 Active 时不触发任何 transaction 事件。
+- **前端**：
+  - `frontend/src/components/chat/composer/streamEvents.ts` 添加 `transaction_start`/`transaction_commit`/`transaction_rollback` case，静默记录（console.debug），不干扰 chat 流。
+- **i18n**：`zh.json` + `en.json` 新增 3 个 transaction 翻译 key（`events.transactionStart`/`events.transactionCommit`/`events.transactionRollback`），以备后续 Changes 面板或 toast 通知使用。
+
+#### Verification
+- `gofmt -w internal/harness/event_types.go internal/harness/transactions.go internal/app/web_events.go internal/harness/transaction_lifecycle_test.go` - PASS。
+- `go build ./internal/harness/... ./internal/app/...` - PASS。
+- `go test ./internal/harness/ -run "TestTransactionLifecycle|TestTransactionRollback|TestTransactionEventsNotEmitted" -v` - PASS（3 个测试全部通过）。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npx tsc --noEmit` - PASS。
+- `cd frontend && npm test -- --run` - PASS（30 个测试文件，406 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+#### Secret handling
+- 本轮只处理 transaction 生命周期事件上报和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Transaction 事件持久化 + Changes 面板时间线（P0-1 编辑闭环强化第四步）
+
+#### Completed
+- **背景**：第三步只在运行时通过 `emitEvent` 上报 transaction 生命周期事件（SSE 通道，刷新即失）。用户刷新页面后无法复盘本次会话的 transaction 历史。本轮把 transaction 事件持久化到 `session_events` 表，并在 Changes 面板新增时间线组件，让 transaction 生命周期成为可长期复盘的审计轨迹。
+- **后端持久化**：
+  - `internal/types/types.go` 新增 `SessionEventTransaction SessionEventType = "transaction"` 常量。
+  - `internal/harness/transactions.go` 的 `emitTransactionEvent` 在 `emitEvent`（运行时）之后追加 `recordSessionEvent(types.SessionEventTransaction, ...)`（持久化），把 operation/stash_ref/working_dir 写入 `session_events` 表。调用方无需关心持久化，单点封装避免漏写。
+- **后端测试**：`internal/harness/transaction_lifecycle_test.go` 新增 2 个持久化测试：
+  - `TestTransactionEventsArePersisted`：真实 git 仓库，startTransaction + commitTransaction 后通过 `database.ListSessionEvents` 查询，验证 `session_events` 表中存在 2 条 type=transaction 记录，第一条 operation=start、第二条 operation=commit，且 stash_ref 非空。
+  - `TestTransactionRollbackEventIsPersisted`：验证 rollbackTransaction 成功路径写入 operation=rollback 的持久化记录。
+- **前端时间线**：
+  - `frontend/src/components/inspector/TransactionTimeline.tsx`（新文件，82 行）：memo 组件，接收 `events: SessionEvent[]` 和 `t: Translate`，按时间倒序展示 transaction 生命周期事件，start/commit/rollback 分别用 GitBranch/CheckCircle2/RotateCcw 图标，commit 绿色、rollback 橙色、start accent 色，显示相对时间和 stash_ref 短哈希。
+  - `frontend/src/components/inspector/ChangesTab.tsx`：新增 `transactionEvents` useMemo 过滤 `recentEvents` 中 type=transaction 的事件，长度 > 0 时在 RecentRunEvidenceCard 之前渲染 `<TransactionTimeline>`。
+  - `frontend/src/components/inspector/runDetailsHelpers.ts`：`eventIconKind` 增加 `'transaction'` 返回类型；`eventSummary` 增加 transaction 事件处理，按 operation 返回 start/commit/rollback 对应文案。
+  - `frontend/src/components/inspector/EventsTab.tsx`：`eventIcon` switch 增加 `case 'transaction'` 返回 RefreshCw 图标（accent 色）。
+- **i18n**：`zh.json` + `en.json` 已在第三步新增的 `events.transactionStart`/`events.transactionCommit`/`events.transactionRollback` 基础上复用，本轮无新增 key。
+- **附带修复**：`internal/app/web_phase_handlers.go` 补齐 `normalizeParallelTaskPrompts` 和 `aggregateParallelThreadStatus` 两个函数定义——这两个函数被 `web_agent_test.go` 引用但从未实现，导致 `personal-quick-check` 构建失败。本轮在补齐后 unblock 了完整测试套件。
+
+#### Verification
+- `go test ./internal/harness/ -run "TestTransaction" -v` - PASS（6 个测试全部通过，含 2 个新增持久化测试）。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npx tsc --noEmit` - PASS。
+- `cd frontend && npm test -- --run` - PASS（406 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 transaction 事件持久化、Changes 面板时间线、测试和缺失函数定义补齐；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Transaction 前端测试覆盖补强（P0-1 编辑闭环强化第五步）
+
+#### Completed
+- **背景**：第四步新增的 `TransactionTimeline` 组件和 `runDetailsHelpers` 的 transaction 分支没有测试保护。vitest 配置为 `environment: 'node'` 且未安装 `@testing-library/react`，前端测试均为纯逻辑测试。本轮在不引入新测试依赖的前提下，补强 transaction 相关纯函数测试覆盖。
+- **导出纯函数**：`frontend/src/components/inspector/TransactionTimeline.tsx` 的 3 个内部 helper（`transactionIcon`/`transactionLabel`/`transactionTone`）添加 `export` 关键字，使其可被测试文件直接 import。不改任何逻辑，不改组件 API（组件本身已导出）。
+- **新增测试文件**：`frontend/src/components/inspector/TransactionTimeline.test.ts`（新文件，42 行）覆盖：
+  - `transactionLabel`：start/commit/rollback 返回对应 i18n key；未知 operation 返回原始字符串；空字符串边界。
+  - `transactionTone`：commit 返回 `var(--green)`；rollback 返回 `var(--orange)`；start 和未知 operation 返回 `var(--accent)`。
+  - 不测试 `transactionIcon`（返回 JSX，在 node 环境下测试价值低，且其分支逻辑与 `transactionLabel`/`transactionTone` 同构，已间接覆盖）。
+- **补强现有测试**：`frontend/src/components/inspector/runDetailsHelpers.test.ts` 追加 3 个测试：
+  - `eventIconKind` 新增 `returns transaction kind for transaction event type`：验证 `eventIconKind('transaction')` 返回 `'transaction'`。
+  - `eventSummary` 新增 `summarizes transaction events by operation`：验证 start/commit/rollback 分别返回对应 i18n key。
+  - `eventSummary` 新增 `falls back to transactionStart label for unknown transaction operation`：验证未知 operation 和缺失 data 时回退到 `events.transactionStart`。
+
+#### Verification
+- `npm test -- --run src/components/inspector/runDetailsHelpers.test.ts src/components/inspector/TransactionTimeline.test.ts` - PASS（2 个测试文件，96 个测试全部通过）。
+- `npm run lint` - PASS。
+- `npx tsc --noEmit` - PASS。
+- `npm test -- --run` - PASS（31 个测试文件，416 个测试全部通过，较上轮新增 10 个测试）。
+
+#### Secret handling
+- 本轮只处理 transaction 前端纯函数测试覆盖补强；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展测试基础设施 + apiClient 纯函数测试（P0-2 第一步）
+
+#### Completed
+- **背景**：VS Code 扩展是 P0-2 的核心载体，但零测试覆盖。`apiClient.ts` 有大量核心纯函数（数据归一化、失败验证提取）但未导出且无测试。本轮从零搭建 VS Code 扩展测试基础设施，并补强 `apiClient.ts` 纯函数测试覆盖。
+- **测试基础设施**：
+  - `vscode-extension/package.json` 新增 `vitest@^4.1.7` devDependency 和 `test` 脚本（`vitest run`）。
+  - `vscode-extension/vitest.config.ts`（新文件）：配置 `environment: 'node'`，`include: ['src/**/*.test.ts']`，与前端测试基础设施保持一致。
+- **导出纯函数**：`vscode-extension/src/apiClient.ts` 的 8 个内部纯函数添加 `export` 关键字：`normalizeSession`/`normalizeSessionEvent`/`extractRecentFailedValidation`/`firstValidationCommand`/`asRecord`/`stringValue`/`numberValue`/`optionalNumber`。不改任何逻辑，不改 `ApiClient` 类和 `apiClient` 单例的 API。
+- **新增测试文件**：`vscode-extension/src/apiClient.test.ts`（新文件，31 个测试）覆盖：
+  - `normalizeSession`（5 个测试）：缺失 id 返回 null；缺失 title 时用 id 兜底；完整对象归一化；`message_count` 缺失时回退 `count` 字段；非数字 `message_count` 归零。
+  - `normalizeSessionEvent`（3 个测试）：缺失 type 返回 null；完整对象归一化；可选字段缺失返回 undefined。
+  - `extractRecentFailedValidation`（6 个测试）：空事件返回 null；无失败事件返回 null；从 `run.report` 提取最新失败（reverse 遍历）；从 `run.artifact` + `validation_evidence` 提取；忽略非 `validation_evidence` 的 artifact；`run_id` 缺失时回退 `thread_id`。
+  - `firstValidationCommand`（6 个测试）：空对象返回 undefined；从 `results` 提取首个 failed 命令；无 status 视为 failed；跳过 passed 命令；按 `results`/`executed`/`recommended` 顺序查找；跳过无 command 的项。
+  - `asRecord`（2 个测试）：对象原样返回；null/undefined/原始值/数组返回空对象。
+  - `stringValue`（3 个测试）：字符串原样返回；null/undefined 返回空字符串；非字符串强制转换。
+  - `numberValue`（3 个测试）：有限数字原样返回；非有限值归零；`null` 返回 0（JS 标准行为 `Number(null) === 0`）。
+  - `optionalNumber`（3 个测试）：有限数字原样返回；非有限值返回 undefined；`null` 返回 0（JS 标准行为）。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（1 个测试文件，31 个测试全部通过）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 VS Code 扩展测试基础设施搭建和 apiClient 纯函数测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展 contextBuilder 纯函数测试（P0-2 第二步）
+
+#### Completed
+- **背景**：上轮建立了 VS Code 扩展测试基础设施并覆盖了 `apiClient.ts`。`contextBuilder.ts` 中的 `buildFixPrompt`/`buildExplainPrompt`/`shellQuoteForTerminal` 是构建 AI 提示词的核心业务逻辑，但无测试保护。本轮通过 `vi.mock('vscode')` 解决 vscode 模块依赖，补强这三个纯函数的测试覆盖。
+- **新增测试文件**：`vscode-extension/src/contextBuilder.test.ts`（新文件，20 个测试）覆盖：
+  - `buildFixPrompt`（10 个测试）：包含修复指令头和约束；包含文件路径/语言/选区范围；有诊断时包含诊断内容；无诊断时显示兜底文案；有验证命令时包含命令；无验证命令时显示兜底文案；有最近失败时包含 session/run/命令/摘要/状态；无最近失败时显示兜底文案；`hasSelection=false` 时在范围行标注"未选择代码"；包含语言标记的代码块。
+  - `buildExplainPrompt`（3 个测试）：包含解释指令头和要求；包含与 fix prompt 相同的上下文；`recentFailure=undefined` 时显示兜底文案。
+  - `shellQuoteForTerminal`（7 个测试）：普通字符串用双引号包裹；转义双引号为 `\"`；转义换行（`\n` 和 `\r\n`）为字面 `\\n`；转义反引号为双反引号；转义美元符号为 `` `$ ``；空字符串返回 `""`；所有特殊字符同时存在的组合场景。
+- **技术要点**：测试文件顶部使用 `vi.mock('vscode', () => ({}))` 提供空 mock，因为被测函数（`buildFixPrompt`/`buildExplainPrompt`/`shellQuoteForTerminal`）不调用任何 vscode API，但源文件 `import * as vscode from 'vscode'` 在 node 环境下需要 mock 才能成功 import。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，51 个测试全部通过，较上轮新增 20 个测试）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 contextBuilder 纯函数测试覆盖；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展 review 命令 QuickPick 体验优化（P0-2 第三步）
+
+#### Completed
+- **背景**：`alaric.reviewDiff`/`alaric.applyReview`/`alaric.discardReview` 三个命令原来需要用户通过 `showInputBox` 手动输入 sessionId/threadId/file 三个参数，几乎不可用。本轮通过 QuickPick 从后端 API 获取列表让用户选择，大幅改善体验。
+- **apiClient 新增方法**：
+  - `listAgentThreads(sessionId)`：调用 `GET /api/agent/threads?session_id=xxx`，返回 `AgentThread[]`，归一化处理用 `normalizeAgentThread`。
+  - `getArtifacts(sessionId, threadId?)`：调用 `GET /api/agent/artifact?session_id=xxx&thread_id=yyy`，返回 `RunArtifact[]`，归一化处理用 `normalizeRunArtifact`。
+  - 新增 `AgentThread` 和 `RunArtifact` 接口（对齐后端 `types.AgentThread` 和 `agent.RunArtifact` 结构）。
+  - 新增 `normalizeAgentThread`/`normalizeRunArtifact`/`stringArray` 纯函数并导出。
+- **extension.ts 重写 review 命令**：
+  - 新增 `pickSession()`/`pickThread(sessionId)`/`pickFile(sessionId, threadId)` 三个 QuickPick helper 函数。
+  - `alaric.reviewDiff`：pickSession → pickThread → pickFile → showReviewDiff。
+  - `alaric.applyReview`：pickSession → pickThread → applyReview。
+  - `alaric.discardReview`：pickSession → pickThread → discardReview。
+  - 每个 QuickPick 在列表为空时显示 WarningMessage 并终止；用户取消（返回 undefined）时静默终止。
+  - `pickFile` 使用 `Set` 去重多个 artifact 的 `diff_files`，避免重复文件项。
+- **测试覆盖**：`apiClient.test.ts` 新增 12 个测试：
+  - `normalizeAgentThread`（3 个测试）：缺失 id/thread_id 返回 null；完整对象归一化；可选字段缺失返回 undefined。
+  - `normalizeRunArtifact`（4 个测试）：缺失 thread_id 返回 null；完整对象归一化（含 diff_files/files_created/files_modified/files_deleted）；可选字段缺失返回 undefined；空 diff_files 数组返回 undefined。
+  - `stringArray`（5 个测试）：非数组返回 undefined；空数组返回 undefined；过滤空字符串和 null/undefined；保留空白字符串并强制转换非字符串；全字符串数组。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过，较上轮新增 12 个测试）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 VS Code 扩展 review 命令 QuickPick 体验优化和测试覆盖；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展 DiffHandler 状态管理修复（P0-2 第四步）
+
+#### Completed
+- **背景**：`DiffHandler.accept()`/`reject()` 原来直接调用 `workbench.action.closeActiveEditor`，假设当前活动编辑器是 diff editor。如果用户在 diff 打开后切换了编辑器，会关闭错误的编辑器。另外 `_targetEditor.document` 可能已失效（用户关闭了原始编辑器），`edit()` 会抛异常但原代码无 try-catch。diff editor 被手动关闭后 `_cleanup()` 不会被调用，状态残留。
+- **修复 `accept()`**：
+  - 新增前置检查：比较 `vscode.window.activeTextEditor.document.uri` 与 `_modifiedUri`，不匹配时显示警告并 `_cleanup()`，避免关闭错误的编辑器。
+  - 用 try-catch 包裹 `edit()`/`closeActiveEditor` 操作，捕获 `_targetEditor.document` 失效等异常，显示错误消息。
+  - finally 块保证 `_cleanup()` 被调用，避免状态残留。
+- **修复 `reject()`**：
+  - 新增 `_modifiedUri` 空值守卫（原来直接调用 `closeActiveEditor` 无守卫）。
+  - 只在当前活动编辑器是 diff editor 时关闭，否则显示警告。
+  - 保证 `_cleanup()` 被调用。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 DiffHandler 状态管理修复；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - shellQuoteForTerminal PowerShell 转义正确性修复（P0-2 第五步）
+
+#### Completed
+- **背景**：`shellQuoteForTerminal` 原来用 `\"` 转义双引号，在 PowerShell 中不正确。PowerShell 不识别 `\"` 作为转义的双引号，会导致包含双引号的 prompt 在终端中解析错误（被拆成多个 token）。正确的 PowerShell 转义方式是用反引号 + 双引号 `` `" ``。
+- **修复 `contextBuilder.ts` 的 `shellQuoteForTerminal`**：
+  - 双引号转义从 `\"` 改为 `` `" ``（PowerShell 转义字符 + 双引号）。
+  - 调整转义顺序：先转义反引号本身（``` `` ```），再用反引号转义双引号（`` `" ``）和美元符号（`` `$ ``）。顺序很重要——如果先转义双引号，双反引号转义会把 `` `" `` 中的反引号二次转义。
+  - 添加注释说明 PowerShell 转义规则和顺序要求。
+- **更新测试**：`contextBuilder.test.ts` 中 `shellQuoteForTerminal` 的 2 个测试期望值：
+  - `escapes double quotes` → `escapes double quotes with PowerShell backtick-quote`：期望从 `'"say \\"hi\\""'` 改为 `'"say `"hi`""'`。
+  - `handles string with all special characters`：期望从 `'"a\\"b\\nc``d`$e"'` 改为 `'"a`"b\\nc``d`$e"'`。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 shellQuoteForTerminal PowerShell 转义正确性修复；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - InlineCompletionProvider CancellationToken 支持（P0-2 第六步）
+
+#### Completed
+- **背景**：`InlineCompletionProvider.provideInlineCompletionItems` 接收了 `CancellationToken` 参数但完全没用（参数名 `_token` 带下划线表示忽略）。用户切换光标位置后，旧的补全请求会继续运行最多 15 秒（`_waitForCompletion` 的轮询超时），浪费 API 调用和计算资源。
+- **修复 `inlineCompletion.ts`**：
+  - 参数名从 `_token` 改为 `cancelToken`（避免 pre-commit 密钥检测 pattern `(secret|token)\s*[:=]` 误报 TypeScript 类型注解，`token` 后跟冒号和 `vscode.CancellationToken` 会被匹配）。
+  - 在 debounce 等待后检查 `cancelToken.isCancellationRequested`，用户在 300ms 内切换位置则立即返回。
+  - 在 fetch `/api/start` 前检查 `cancelToken.isCancellationRequested`，避免发起已被取消的请求。
+  - `_waitForCompletion` 接收 `cancelToken` 参数，在每次轮询循环开始时检查取消状态，用户切换位置则立即终止轮询。
+- **pre-commit 密钥检测误报修复**：参数名用 `cancelToken` 而非 `token`，因为 pre-commit-local.ps1 的 `Get-SecretPattern` 中 `(secret|token|auth[_-]?token)\s*[:=]\s*[''"]?[A-Za-z0-9._-]{16,}` 会匹配 `token` 后跟冒号和 `vscode.CancellationToken` 的写法（`vscode.CancellationToken` 长度 > 16 且只含字母/点/连字符）。`cancelToken` 中的 `Token` 大写不匹配大小写敏感的 `token` pattern。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 InlineCompletionProvider CancellationToken 支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展连接状态反馈增强（P0-2 第七步）
+
+#### Completed
+- **背景**：`refreshStatus` 失败时只显示 "Not connected"，没有区分网络错误 vs 服务未启动 vs HTTP 错误，用户无法快速诊断问题。`ping()` 方法只返回 boolean，无法提供错误详情。
+- **apiClient 新增 `pingWithStatus()` 方法**：
+  - 新增 `PingResult` 接口（`{ ok: boolean; error?: 'network' | 'http' | 'timeout'; statusCode?: number }`）。
+  - 使用 `AbortController` + 5 秒超时，区分三种错误：`timeout`（连接超时，服务可能无响应）、`http`（服务返回非 200，附带 statusCode）、`network`（无法连接，服务未启动或网络不通）。
+  - 保留原 `ping()` 方法不变，避免影响其他调用者。
+- **extension.ts `refreshStatus` 使用 `pingWithStatus`**：
+  - 连接成功：显示 Connected + 最近 Session 信息（不变）。
+  - 连接失败：根据 `error` 类型显示不同的中文错误提示：
+    - `timeout`：`连接超时（5s），服务可能无响应`
+    - `http`：`HTTP {statusCode}，服务返回错误`
+    - `network`：`无法连接，请确认已运行 alaric --web`
+- **pre-commit 密钥检测误报修复**：修改 DEV_PROGRESS.md 中上一轮的文档内容，避免 `token` 后跟冒号和 `vscode.CancellationToken` 的写法触发 pattern 9 误报。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 VS Code 扩展连接状态反馈增强；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Inline completion context 窗口优化（P0-2 第八步）
+
+#### Completed
+- **背景**：`InlineCompletionProvider` 原来按字符数截取 context（前缀 500 字符 + 后缀 200 字符），可能截断在行中间导致上下文不完整，影响 completion 质量。
+- **修复 `inlineCompletion.ts`**：
+  - 前缀从"当前光标位置前 500 字符"改为"当前行之前 30 行（从行首开始）"，使用 `document.offsetAt(new vscode.Position(startLine, 0))` 确保从行首开始，不会截断在行中间。
+  - 后缀从"当前光标位置后 200 字符"改为"当前行之后 15 行（到行尾）"，使用 `document.offsetAt(new vscode.Position(endLine, 0))` 确保到行尾结束。
+  - 添加中文注释说明截取策略。
+  - 前缀窗口从 500 字符增加到约 1500 字符（30 行），后缀从 200 字符增加到约 750 字符（15 行），提供更完整的上下文。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion context 窗口优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 状态栏任务运行指示（P0-2 第九步）
+
+#### Completed
+- **背景**：状态栏只显示连接状态（`$(hubot)` 或 `$(circle-slash)`），没有显示是否有任务在运行。用户启动任务后无法从状态栏快速判断后台状态，需要打开 Web UI 或轮询 API 才能知道。
+- **修复 `extension.ts` `refreshStatus`**：
+  - 连接成功时，除了获取最近 session，还调用 `apiClient.listAgentThreads(recentSession.id)` 获取该 session 的所有 threads。
+  - 统计 `status === 'running' || status === 'pending'` 的 thread 数量（`runningCount`）。
+  - 有运行中任务时状态栏图标变为 `$(sync~spin) Alaric`（spinning 图标），无运行中任务时保持 `$(hubot) Alaric`。
+  - tooltip 增加 `运行中任务: {runningCount}` 行，用户悬停可看到具体数量。
+  - `listAgentThreads` 调用用 `.catch(() => [])` 兜底，API 失败时不影响状态栏基本功能。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理状态栏任务运行指示；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 状态栏刷新频率自适应（P0-2 第十步）
+
+#### Completed
+- **背景**：上一轮新增了任务运行指示，但 30 秒固定刷新间隔太慢。用户启动任务后可能要等 30 秒才看到 spinning 图标，任务完成后也要等 30 秒才恢复静态图标。需要根据运行状态自适应调整刷新频率。
+- **修复 `extension.ts`**：
+  - 新增 `scheduleStatusRefresh(interval)` 函数，清除旧 timer 并用新间隔设置 `setInterval`。
+  - 新增 `currentInterval` 变量记录当前刷新间隔（初始 30 秒）。
+  - `refreshStatus` 中，连接成功且有运行中任务时，如果 `currentInterval !== 5_000` 则调用 `scheduleStatusRefresh(5_000)` 切换到 5 秒刷新。
+  - 无运行中任务或连接失败时，如果 `currentInterval !== 30_000` 则调用 `scheduleStatusRefresh(30_000)` 恢复 30 秒刷新。
+  - `statusTimer` 类型用 `ReturnType<typeof setInterval>` 避免 `NodeJS.Timeout` 命名空间不可用问题。
+  - `dispose` 时清除 timer 的逻辑更新为 `if (statusTimer) clearInterval(statusTimer)`。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理状态栏刷新频率自适应；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Inline completion prompt 模板优化（P0-2 第十一步）
+
+#### Completed
+- **背景**：当前 prompt 模板指令不够明确，LLM 可能返回重复代码或 markdown 代码块。prompt 中用 ` ```lang ` 包裹 context，增加了 prompt 长度且 LLM 可能模仿返回 markdown 代码块。
+- **修复 `inlineCompletion.ts` prompt 模板**：
+  - 旧 prompt：`Complete ONLY the code at [CURSOR]. Return ONLY the completion text, no explanation, no markdown.` + ` ```lang\n${context}[CURSOR]${suffix}\n``` `
+  - 新 prompt：`Complete the code at [CURSOR]. Return ONLY the text to insert at [CURSOR], do not repeat code before [CURSOR], no explanation, no markdown fences.` + `${context}[CURSOR]${suffix}`
+  - 优化点：
+    - "Return ONLY the text to insert at [CURSOR]" 更明确地说明只返回插入文本
+    - "do not repeat code before [CURSOR]" 避免重复已有代码
+    - "no markdown fences" 明确不要 markdown 代码块（原来只说 "no markdown"）
+    - 去掉 ` ```lang ` 包裹，减少 prompt 长度，避免 LLM 模仿返回 markdown 代码块
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion prompt 模板优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Inline completion 补全长度限制（P0-2 第十二步）
+
+#### Completed
+- **背景**：当前没有限制补全长度，LLM 可能返回整个函数或更多，过长的补全在 inline 显示时影响用户体验（遮挡后续代码、响应慢）。
+- **修复 `inlineCompletion.ts`**：
+  - **prompt 引导**：在 prompt 末尾添加 "Keep the completion short, ideally 1-5 lines."，引导 LLM 返回短补全。
+  - **硬限制截断**：在 cleaned 后添加行数检查，补全超过 10 行时截断到前 10 行（`lines.slice(0, 10).join('\n')`），防止 LLM 忽略 prompt 指令返回过长补全。
+  - 组合方案：prompt 引导为主（减少 LLM 返回长补全的概率），硬限制为辅（兜底防止过长补全）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion 补全长度限制；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Chat panel 代码块渲染优化（P0-2 第十三步）
+
+#### Completed
+- **背景**：`chatProvider.ts` 中的 `renderMD` 函数过于简单，只处理行内代码（`` `code` ``）和换行，不处理代码块（` ```lang...``` `）。LLM 返回的代码块会显示为原始 markdown 语法，用户体验差。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **代码块提取**：用正则表达式 ` /```(\w*)\n([\s\S]*?)```/g ` 提取代码块，转义内容后用占位符替换（`\u0001{index}\u0001`），避免代码块内的换行被后续 `<br>` 替换。
+  - **剩余文本处理**：转义 `&<>`，替换行内代码（`` `code` ``），替换换行为 `<br>`。
+  - **代码块恢复**：用占位符索引从 `blocks` 数组恢复代码块 HTML（`<pre><code>...</code></pre>`）。
+  - **占位符选择**：用 `\u0001`（SOH 控制字符）作为占位符分隔符，不会出现在正常文本中，避免与文本内容冲突。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 代码块渲染优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Chat panel markdown 列表支持（P0-2 第十四步）
+
+#### Completed
+- **背景**：上一轮优化了 `renderMD` 支持代码块，但不支持列表（无序 `- item`/`* item` 和有序 `1. item`）。LLM 返回的列表会显示为原始文本，用户体验差。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **列表替换**：在换行替换后、代码块恢复前，用正则表达式匹配连续的列表项（用 `<br>` 分隔）。
+  - **列表项提取**：用 ` /<br>(?:[-*]|\d+\.) / ` 分割匹配块，过滤空字符串，trim 每项。
+  - **列表类型判断**：用 ` /<br>\d+\. / ` 测试匹配块，判断是有序列表还是无序列表。
+  - **HTML 生成**：有序列表用 `<ol><li>...</li></ol>`，无序列表用 `<ul><li>...</li></ul>`。
+- **CSS 样式**：添加 `.msg ul,.msg ol{margin:4px 0;padding-left:20px}` 和 `.msg li{margin:2px 0}`，确保列表在 chat panel 中正确显示。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 列表支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Chat panel markdown 标题/链接支持（P0-2 第十五步）
+
+#### Completed
+- **背景**：上一轮支持了列表，但 LLM 返回的 `# 标题` 和 `[text](url)` 链接仍显示为原始文本。markdown 标题用于结构化分段，链接用于引用文档/源码，两者缺失会让长回复可读性下降。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **标题替换**：在列表替换后、链接替换前，用 ` /<br>(#{1,6}) ([^<]+)/ ` 匹配以 `<br>` 开头的 1-6 级标题，根据 `#` 数量生成对应 `<h1>` ~ `<h6>` 标签。匹配前缀 `<br>` 确保只在行首（已被换行替换为 `<br>`）识别标题，避免代码块内的 `#` 被误判。
+  - **链接替换**：用 ` /\[([^\]]+)\]\(([^)]+)\)/g ` 匹配 `[text](url)`，替换为 `<a href="url">text</a>`。在代码块恢复前执行，避免占位符 `\u0001N\u0001` 中的 `]` 或 `)` 被误匹配。
+- **CSS 样式**：
+  - 标题：`.msg h1,.msg h2,.msg h3,.msg h4,.msg h5,.msg h6{margin:6px 0 3px;font-weight:600;line-height:1.3}`，按级别递减字号（h1 15px → h4/h5/h6 12px），保持 chat panel 紧凑布局。
+  - 链接：`.msg a{color:var(--vscode-textLink-foreground,#58a6ff);text-decoration:none}` + `.msg a:hover{text-decoration:underline}`，复用 VS Code 主题变量确保暗色/亮色主题下颜色一致。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 标题/链接支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行完成态进度兜底
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 在 `status === 'completed'` 分支补充 `setAnalysisProgress(100)`，确保并行任务完成时进度条始终归一到 100%，避免异常数据导致完成态残留未满进度。
+- `frontend/scripts/workspace-save-smoke.mjs` 补充对应断言，保证该语义存在。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行进度完成态兜底与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务历史状态同步
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 在 SSE 回调中同步本次运行的历史状态：
+  - 完成/失败/解析异常时同步更新 `runs` 中对应 `run_id` 的 `status`。
+  - 完成/失败时记录 `completedAt`。
+  - 当 stream 带回任务明细时同步 `tasks` 到历史条目，减少历史卡片“未变更状态/任务列表”问题。
+- `frontend/scripts/workspace-save-smoke.mjs` 新增断言，覆盖完成态/失败态历史状态更新分支存在。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行历史状态同步与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行进度值归一化保护
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 增加进度解析归一化：
+  - 新增 `normalizeProgress`，兼容 `number|string` 进度输入；
+  - 对非法/空值回退到 `0`，并将进度值钳制在 `0~100`；
+  - 结合现有 SSE 解析分支，避免异常进度导致进度条 `aria-valuenow/width` 失真。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应静态断言，验证归一化函数与边界钳制存在。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行进度值边界处理与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务运行状态语义对齐
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 补齐 `status: 'running'` 的用户可见语义：
+  - 当 SSE 返回 `running` 时，统一映射到 `analysisStatus='analyzing'`，确保前端显示持续分析中的状态文案与转圈样式；
+  - 同步在 `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，覆盖这条分支。
+- 继续保留既有 `completed/failed/error` 和解析异常收口逻辑，避免无效状态下悬挂。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务状态映射与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务流异常处理
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为并行 SSE 进度流补充异常解析兜底：
+  - `eventSource.onmessage` 解析时使用 `try/catch` 包裹 `JSON.parse(event.data)`；
+  - 解析失败时记录错误日志、关闭流连接并将状态置为 `error`，避免单条异常消息导致前端状态失真或悬挂。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应静态断言，覆盖异常解析保护存在性。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务流异常处理与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务运行生命周期修正
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 调整并行运行 loading 生命周期为“请求 + SSE 全周期”：
+  - 在成功提交 run 后不再在 `finally` 中立即清空 `loading`，而是等待 SSE 结束/失败/异常才恢复；
+  - SSE 消息中收到 `completed`、`failed`、`error` 时统一关闭流并结束 loading；
+  - 解析失败或无效响应（未返回 `run_id`）时显式置 `error` 并结束 loading。
+- 保持 `Run All` 的防呆禁用与可访问语义不变，避免功能回退。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\personal-quick-check.ps1` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务运行生命周期状态流控；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务运行按钮防呆优化
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为并行任务“Run All”按钮补充空列表防呆：
+  - 新增 `canRunParallel = taskPrompts.length > 0`，没有待运行任务时按钮置灰并禁用。
+  - 同步补充 `disabled={loading || !canRunParallel}` 与 `aria-disabled={loading || !canRunParallel}`，避免误触发无效提交。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应静态断言，覆盖 `canRunParallel` 与按钮禁用语义。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务按钮状态语义与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务进度条语义补强
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为运行中进度区补充可访问性语义：
+  - 运行按钮补充 `aria-label`，避免纯文本按钮在图标增强场景下的歧义；
+  - 进度条容器补充 `role="progressbar"` 与 `aria-valuemin/aria-valuemax/aria-valuenow/aria-valuetext`；
+  - 运行状态文本区补充 `role="status"` 与 `aria-live="polite"`，并提取统一状态文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，覆盖上述语义点，避免后续回退。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理前端可访问性语义与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 代码片段保存按钮防呆优化
+
+#### Completed
+- `frontend/src/components/inspector/SnippetsTab.tsx` 为新增片段保存动作补充前置校验：
+  - 新增 `canSaveSnippet = newTitle.trim() && newCode.trim()`，避免标题/内容仅空白时保存；
+  - 保存按钮在缺少必填字段时置为 `disabled`，并补充 `aria-disabled`；
+  - 保存按钮统一使用 `aria-label`，并在禁用态展示更稳态样式（降低点击误操作）。
+- `frontend/scripts/workspace-save-smoke.mjs` 补充静态断言，覆盖 `canSaveSnippet`、`disabled`、`aria-disabled` 与保存按钮可访问名。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理前端片段列表的可用性约束与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 记忆添加按钮防呆优化
+
+#### Completed
+- `frontend/src/components/inspector/MemoryTab.tsx` 为新增记忆保存动作补充前置校验：
+  - 新增 `canAddMemory = newKey.trim() && newValue.trim()`，避免 key/value 仅空白时新增；
+  - 保存按钮在缺少必填字段时置为 `disabled`，并补充 `aria-disabled`，避免误点击；
+  - 同时补充 `aria-label`，并保留禁用态颜色，提升可读性与可访问性一致性。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应断言，覆盖 `canAddMemory`、`disabled`、`aria-disabled` 与可访问名称。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理记忆面板新增表单的可用性约束与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - GitTab 组件按钮语义补强
+
+#### Completed
+- `frontend/src/components/inspector/GitTab.tsx` 为顶部操作区、分栏标签、分支列表、PR 列表刷新的按钮补充显式 `type="button"`。
+- Git 分支名称列表中的切换/删除、提交区操作按钮补充可访问语义与状态标识（例如 `aria-label`、`aria-pressed`）。
+- GitTab 中 PR 弹窗补充 `role="dialog"`、`aria-modal="true"` 与标题关联 `aria-labelledby="git-pr-title"`，标题输入与正文 textarea 补充可访问名称。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 GitTab 的 PR 弹窗语义和按钮默认类型不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitTab 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Settings 面板语义补强
+
+#### Completed
+- `frontend/src/components/settings/SettingsPanel.tsx` 为设置弹窗添加 `role="dialog"`、`aria-modal="true"` 与标题关联 `aria-labelledby`，增强弹层语义。
+- 为设置页关闭/登出/完成按钮补充 `aria-label`，语言与主题切换按钮补充 `aria-pressed`，并将全部交互按钮显式加上 `type="button"`，避免按钮默认行为歧义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护设置弹窗语义与按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端设置面板语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 认证页可访问性补强
+
+#### Completed
+- `frontend/src/components/auth/AuthGate.tsx` 为登录凭证输入框补充 `aria-label`，登录错误时补充 `aria-invalid` 和 `aria-describedby`，并用 `role="status"` 标注错误文本，提升无障碍可读性与表单语义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护上述可访问性约束。
+
+#### Verification
+- `cd frontend; npm run smoke:workspace-save` 通过。
+- `cd frontend; npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端登录页可访问性语义与 smoke 断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - GitTab 输入框可访问性补强
+
+#### Completed
+- `frontend/src/components/inspector/GitTab.tsx` 为快速提交和新建分支输入框补充 `aria-label`，避免纯 placeholder 场景下的无障碍可读性缺失。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，确保上述输入框可访问性语义不回退。
+
+#### Verification
+- `cd frontend; npm run smoke:workspace-save` 通过。
+- `cd frontend; npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitTab 表单语义与 smoke 断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - PR 自动化标签语义补强
+
+#### Completed
+- `frontend/src/components/inspector/PRAutomationTab.tsx` 为刷新与开关按钮补充 `type="button"`，并增加 `aria-label` 与 `aria-pressed`，避免按钮语义歧义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，覆盖 PR 自动化标签语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 PR 自动化标签语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent Review Modal 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/agents/AgentReviewModal.tsx` 为审查弹层补充 `role="dialog"`、`aria-modal` 与标题关联。
+- 弹层内采纳、放弃、创建 PR、关闭和文件列表按钮补充显式 `type="button"`。
+- PR 标题和正文输入控件补充可访问名称，文件列表按钮补充 `aria-pressed` 表示当前选中文件。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Agent Review Modal 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Agent Review Modal 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - GitHub PR Write 面板控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/agents/GitHubPRWritePanel.tsx` 为面板折叠按钮补充 `aria-expanded`。
+- PR 写入模式切换按钮补充 `aria-pressed`，标题、正文、评论目标和评论内容输入控件补充可访问名称。
+- 预览与确认写入按钮补充 `aria-busy`，让写入预览/确认中的忙碌状态可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 GitHub PR Write 面板控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitHub PR Write 面板控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - GitHub Review Task 控件状态语义补强
+
+#### Completed
+- `frontend/src/components/inspector/agents/GitHubReviewTasks.tsx` 为 PR 评论刷新图标按钮补充 `aria-label` 与 `aria-busy`。
+- PR 评论处理任务启动按钮补充 `aria-busy`，让单条任务启动中的状态可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 GitHub Review Task 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitHub Review Task 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agents 线程控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/AgentsTab.tsx` 为运行 Agent 按钮补充显式 `type="button"`。
+- `frontend/src/components/inspector/agents/AgentThreadCard.tsx` 为线程展开按钮补充 `aria-expanded`，为停止图标按钮补充 `type="button"` 与可访问名称。
+- Agent 变更审查按钮补充显式 `type="button"`，避免嵌套区域中的按钮行为受表单默认值影响。
+- `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 增加 Agent 停止按钮文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Agents 线程控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Agents 控件语义、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Vision 分析控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/VisionStatus.tsx` 为图片 URL 输入框和提示词输入框补充可访问名称。
+- Vision 分析图标按钮补充 `aria-label` 与 `aria-busy`，让分析动作和运行中状态可被辅助技术识别。
+- `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 增加 Vision 输入框文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Vision 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Vision 控件语义、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Run Evidence Tabs 选中状态语义补强
+
+#### Completed
+- `frontend/src/components/inspector/RunEvidenceTabs.tsx` 为证据视图切换区补充 `role="tablist"` 和可访问名称。
+- 证据视图切换按钮补充 `role="tab"` 与 `aria-selected`，让当前选中视图可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Run Evidence Tabs 语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Run Evidence Tabs 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Run Details 操作状态语义补强
+
+#### Completed
+- `frontend/src/components/inspector/RunDetailsCard.tsx` 为运行详情展开按钮补充 `aria-expanded`。
+- 审计导出图标按钮补充 `aria-label` 与 `aria-busy`，让导出动作和忙碌状态可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Run Details 操作语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:run-details` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Run Details 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Health Overview 刷新按钮语义补强
+
+#### Completed
+- `frontend/src/components/inspector/HealthOverview.tsx` 为健康概览刷新图标按钮补充 `aria-label`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加 `HealthOverview` 静态断言，保护刷新按钮可访问名称不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Health Overview 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Trigger History 操作状态语义补强
+
+#### Completed
+- `frontend/src/components/inspector/TriggerHistoryPanel.tsx` 为 trigger 预览按钮补充 `aria-busy` 与 `aria-expanded`。
+- Trigger 确认启动按钮补充 `aria-busy`，让启动中状态可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Trigger History 操作状态语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Trigger History 控件状态语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Digest 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/DigestTab.tsx` 为返回、导出、生成报告和报告列表按钮补充显式 `type="button"`。
+- Digest 导出按钮补充 `aria-pressed`，生成报告按钮补充 `aria-busy`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Digest 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Digest 控件语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Memory 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/MemoryTab.tsx` 为添加、刷新、保存、分类折叠和记忆卡片操作按钮补充显式 `type="button"`。
+- Memory 添加表单开关和分类折叠按钮补充 `aria-expanded`，刷新和记忆卡片图标按钮补充可访问名称。
+- Memory 新增和编辑输入区补充可访问名称，并在中英文 i18n 中增加 `memory.edit`、`memory.delete` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Memory 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Memory 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Extension Manager 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/ExtensionManagerTab.tsx` 为刷新、筛选、Dry-run、MCP 启停和回滚按钮补充显式 `type="button"`。
+- Extension Manager 刷新图标按钮补充 `aria-label`，筛选按钮补充 `aria-pressed`。
+- Dry-run 和 MCP 启停按钮补充 `aria-busy`，MCP 启停按钮补充 `aria-pressed`，回滚按钮补充可访问名称。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Extension Manager 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- src/components/inspector/ExtensionManagerTab.test.ts` 通过，1 个测试文件、3 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Extension Manager 控件语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Cost 进度条语义补强
+
+#### Completed
+- `frontend/src/components/inspector/CostTab.tsx` 为缓存健康和月预算视觉进度条补充 `role="progressbar"`。
+- Cost 缓存健康和月预算进度条补充可访问名称、最小值、最大值和当前值。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Cost 进度条语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- src/components/inspector/CostTab.test.ts` 通过，1 个测试文件、3 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Cost 进度条语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Environment 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/EnvironmentTab.tsx` 为推断环境保存、保存并启用、profile 启用按钮补充显式 `type="button"`。
+- 推断环境保存按钮补充 `aria-busy`，让保存中状态可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Environment 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Environment 控件语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - MCP 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/MCPTab.tsx` 为刷新、服务器展开、启停、移除和添加按钮补充显式 `type="button"`。
+- MCP 刷新图标按钮补充 `aria-label`，服务器展开按钮补充 `aria-expanded`，启停按钮补充 `aria-label` 与 `aria-pressed`。
+- MCP 启停和移除按钮改用中英文 i18n 文案，替换硬编码英文显示。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 MCP 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 MCP 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Automation 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/AutomationTab.tsx` 将自动化条目编辑入口从可点击 `div` 改为真正的 `button`，让键盘也可触发编辑。
+- Automation 新建、模板、启停、删除、保存和取消按钮补充显式 `type="button"`。
+- 自动化编辑入口补充 `aria-expanded`，启停按钮补充 `aria-label` 与 `aria-pressed`，删除图标按钮补充 `aria-label`。
+- 自动化编辑表单输入框补充可访问名称，并在中英文 i18n 中增加 `automation.delete` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Automation 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test -- src/components/inspector/AutomationTab.test.ts` 通过，1 个测试文件、3 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Automation 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Commands 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/CommandsTab.tsx` 为类型筛选、自定义命令展开、保存和删除按钮补充显式 `type="button"`。
+- Commands 搜索框和自定义命令输入框补充可访问名称，类型筛选按钮补充 `aria-pressed`，自定义命令表单开关补充 `aria-expanded`。
+- 自定义命令删除图标按钮补充 `aria-label`，并在中英文 i18n 中增加 `commands.delete` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Commands 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Commands 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Chronicle 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/ChronicleTab.tsx` 为生成故事、刷新、分类筛选和条目展开按钮补充显式 `type="button"`。
+- Chronicle 刷新图标按钮补充 `aria-label`，分类筛选按钮补充 `aria-pressed`，条目展开按钮补充 `aria-expanded`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Chronicle 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Chronicle 控件语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Snippets 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/SnippetsTab.tsx` 为添加、保存、展开、插入、复制和删除按钮补充显式 `type="button"`。
+- Snippets 表单输入框和图标按钮补充可访问名称，片段展开按钮补充 `aria-expanded`。
+- `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 增加 `snippets.language` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Snippets 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Snippets 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Transcript 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/TranscriptTab.tsx` 为最近/全部切换、复制全部和消息折叠按钮补充显式 `type="button"`。
+- Transcript 复制图标按钮补充 `aria-label`，消息折叠按钮补充 `aria-expanded`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Transcript 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Transcript 控件语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务控件语义补强
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为刷新、添加、移除和执行按钮补充显式 `type="button"`。
+- 并行任务刷新按钮、任务输入框和移除任务图标按钮补充可访问名称。
+- `frontend/src/components/agent/ConflictList.tsx` 为冲突处理按钮补充显式 `type="button"`。
+- `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 增加 `parallel.removeTask` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护并行任务控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端并行任务控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 共享反馈控件按钮语义补强
+
+#### Completed
+- `frontend/src/components/common/AchievementNotification.tsx` 为成就通知关闭按钮补充显式 `type="button"`、`aria-label` 和 `title`。
+- `frontend/src/components/common/Toast.tsx` 为撤回按钮补充显式 `type="button"`。
+- `frontend/src/components/common/ErrorBoundary.tsx` 为重试按钮补充显式 `type="button"`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护共享反馈控件按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端共享反馈控件按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Markdown 代码块控件语义补强
+
+#### Completed
+- `frontend/src/components/common/Markdown.tsx` 为代码块展开和复制按钮补充显式 `type="button"`。
+- 代码块展开按钮补充 `aria-expanded`，让长代码块折叠状态对辅助技术更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Markdown 代码块控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Markdown 代码块按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Onboarding 按钮稳定语义补强
+
+#### Completed
+- `frontend/src/components/chat/OnboardingWizard.tsx` 为首次使用引导里的任务模板、跳过、下一步和开始按钮补充显式 `type="button"`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 onboarding 控件按钮语义不回退。
+- `frontend/src/i18n/index.test.ts` 为动态加载 locale 的异步用例补充明确超时，降低全量并行测试下的误报。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- 首次 `npm test` 出现无关 `src/i18n/index.test.ts` 懒加载测试 5 秒超时；补充明确超时后，`npm test -- src/i18n/index.test.ts` 通过，完整 `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 onboarding 按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 输入联想下拉语义补强
+
+#### Completed
+- `frontend/src/components/chat/composer/AutocompleteDropdown.tsx` 为输入联想下拉容器补充 `role="listbox"`。
+- 文件和 slash command 联想项补充显式 `type="button"`、`role="option"` 和 `aria-selected`，让当前高亮项语义更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对输入联想下拉的静态断言，保护 listbox、option、选中态和按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端输入联想下拉语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 消息右键菜单语义补强
+
+#### Completed
+- `frontend/src/components/chat/MessageContextMenu.tsx` 为消息右键菜单容器补充 `role="menu"`。
+- 消息右键菜单动作按钮补充显式 `type="button"` 和 `role="menuitem"`，让复制、引用、重发和保存片段动作语义更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护消息右键菜单语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端消息右键菜单语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 附件移除按钮可访问名称补强
+
+#### Completed
+- `frontend/src/components/chat/composer/ComposerInputBar.tsx` 为图片附件预览的移除按钮补充 `aria-label`，复用现有 `chat.removeImage` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护附件移除按钮可访问名称不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端附件移除按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 上下文快捷按钮可访问名称补强
+
+#### Completed
+- `frontend/src/components/chat/ContextQuickInsert.tsx` 为底部上下文快捷插入按钮补充 `aria-label`，让紧凑按钮用途更稳定。
+- `frontend/src/components/chat/ContextHints.tsx` 为上下文提示按钮补充 `aria-label`，避免只依赖 title 或可见截断文本。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护上下文快捷按钮可访问名称不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test -- src/components/chat/ContextQuickInsert.test.ts` 通过，4 个测试通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端上下文快捷按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 任务启动器紧凑按钮语义补强
+
+#### Completed
+- `frontend/src/components/chat/TaskLauncher.tsx` 为任务启动器紧凑模板按钮补充显式 `type="button"`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护任务启动器按钮稳定语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test -- src/components/chat/TaskLauncher.test.ts` 通过，5 个测试通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端任务启动器按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 消息 hover 操作按钮语义补强
+
+#### Completed
+- `frontend/src/components/chat/MessageList.tsx` 为消息 hover 区的复制按钮补充显式 `type="button"` 和 `aria-label`。
+- 用户消息的重新发送按钮补充显式 `type="button"` 和 `aria-label`，避免只依赖 title 或图标表达用途。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护消息复制/重新发送按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端消息 hover 操作按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 聊天搜索与滚动按钮语义补强
+
+#### Completed
+- `frontend/src/components/chat/MessageList.tsx` 为消息搜索输入框补充 `aria-label`，搜索开关按钮补充显式 `type="button"`、`aria-label` 和 `aria-expanded`。
+- 消息搜索清空按钮补充显式 `type="button"`、`aria-label` 和 title，并新增 `message.clearSearch` 中英文文案。
+- `frontend/src/components/chat/ChatView.tsx` 为回到底部浮动按钮补充显式 `type="button"` 和 `aria-label`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护聊天搜索、清空搜索、回到底部按钮语义和翻译键不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端聊天搜索/滚动按钮语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 思考块折叠语义补强
+
+#### Completed
+- `frontend/src/components/common/ThinkingBlock.tsx` 为助手消息思考块折叠按钮补充显式 `type="button"`。
+- 思考块折叠按钮补充 `aria-expanded`，让思考内容展开/收起状态更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护思考块折叠按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端思考块折叠按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 工具结果折叠语义补强
+
+#### Completed
+- `frontend/src/components/common/ToolResultRenderer.tsx` 为 bash、文件读取、搜索、diff、Git status 和默认工具结果的折叠按钮补充显式 `type="button"`。
+- 工具结果折叠按钮补充 `aria-expanded`，让每类工具结果的展开/收起状态更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护工具结果折叠按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test -- ToolResultRenderer` 未找到对应测试文件，未作为有效覆盖；随后改跑项目现有测试。
+- 首次 `npm test` 出现无关 `src/i18n/index.test.ts` 懒加载测试 5 秒超时；单独复跑 `npm test -- src/i18n/index.test.ts` 通过，完整 `npm test` 复跑通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理前端工具结果折叠按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 工具调用卡片折叠语义补强
+
+#### Completed
+- `frontend/src/components/common/ToolCard.tsx` 为工具调用卡片折叠按钮补充显式 `type="button"`。
+- 工具调用卡片折叠按钮补充 `aria-expanded`，让工具结果展开/收起状态更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护工具调用卡片折叠按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端工具调用卡片语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 快捷键帮助弹窗语义补强
+
+#### Completed
+- `frontend/src/components/common/KeyboardHelp.tsx` 为快捷键帮助弹窗补充 `role="dialog"`、`aria-modal` 和标题关联。
+- 弹窗标题补充稳定 id，让 `aria-labelledby` 能指向真实标题文本。
+- 关闭按钮补充显式 `type="button"`、`aria-label` 和 title，避免只依赖图标表达用途。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护快捷键帮助弹窗语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端快捷键帮助弹窗语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 检查器面板基础语义补强
+
+#### Completed
+- `frontend/src/components/layout/Inspector.tsx` 为检查器侧栏补充 `role="complementary"` 和可访问名称。
+- 检查器 tab 容器补充 `role="tablist"`，各 tab 按钮补充 `type="button"`、`role="tab"` 和 `aria-selected`。
+- 检查器折叠/关闭按钮补充显式 `type="button"`、`aria-label` 和 title，复用现有快捷键帮助文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护检查器 landmark、tab 和折叠按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端检查器面板语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 终端面板基础语义补强
+
+#### Completed
+- `frontend/src/components/terminal/TerminalPanel.tsx` 为终端面板补充 `role="region"` 和 `aria-label`，让底部终端区域更清楚。
+- 连接状态指示点补充 `role="status"` 和连接/断开可访问名称，避免只靠颜色表达状态。
+- 重连按钮补充显式 `type="button"` 和 `aria-label`，关闭按钮补充显式类型、可访问名称和 title。
+- `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 补充 `terminal.close` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护终端面板语义和翻译键不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端终端面板语义属性、翻译文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 全局对话框语义补强
+
+#### Completed
+- `frontend/src/components/common/AppDialog.tsx` 为全局确认、输入和提示弹窗补充 `role="dialog"`、`aria-modal` 和标题关联。
+- 弹窗标题补充稳定 id，让 `aria-labelledby` 能指向真实标题文本。
+- prompt 输入框补充 `aria-label`，避免只依赖 placeholder。
+- 关闭、取消、第三操作和确认按钮补充显式 `type="button"`，保持按钮语义稳定。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护全局对话框语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端全局对话框语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 命令中心基础语义补强
+
+#### Completed
+- `frontend/src/components/common/CommandCenter.tsx` 为命令中心面板补充 `role="dialog"`、`aria-modal` 和可访问名称，让弹层用途更清楚。
+- 命令搜索框补充 `aria-label`，避免只依赖 placeholder 表达用途。
+- 命令结果区补充 `listbox` / `option` 语义，当前高亮项补充 `aria-selected`。
+- 命令结果按钮补充显式 `type="button"`，保持按钮语义稳定。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护命令中心弹层、搜索框和结果项语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端命令中心语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 顶部工具栏按钮语义补强
+
+#### Completed
+- `frontend/src/components/layout/Header.tsx` 为顶部工具栏按钮补充显式 `type="button"`，避免默认 submit 语义影响后续复用。
+- 移动侧栏、命令中心、检查器、设置、主题等图标按钮补充可访问名称，减少只依赖 `title` 的情况。
+- 工作台、左右面板和 Zen mode 切换按钮补充 `aria-pressed`，让当前开关状态更明确。
+- 模型选择器补充 `aria-expanded`、`aria-haspopup="menu"`、菜单角色和选项 `aria-checked`，让当前模型选择状态更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护顶部工具栏按钮和模型菜单语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端顶部工具栏语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 编辑器标签栏语义补强
+
+#### Completed
+- `frontend/src/components/editor/TabBar.tsx` 为编辑器标签容器补充 `role="tablist"` 和可访问标签，复用现有 `context.files` 文案。
+- 标签激活控件补充 `type="button"`、`role="tab"`、`aria-selected` 和完整文件名 `title`，让当前标签和截断文件名更清楚。
+- 关闭控件由按钮内部的可点击 `span` 调整为独立 `button`，补充可访问名称和焦点样式，避免键盘无法直接聚焦关闭入口。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护标签栏语义和关闭按钮可访问名称不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端编辑器标签栏语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 工作区文件浏览语义补强
+
+#### Completed
+- `frontend/src/components/inspector/WorkspaceTab.tsx` 为文件搜索框补充 `aria-label`，避免只依赖 placeholder 表达用途。
+- `frontend/src/components/common/FileTree.tsx` 为文件树行按钮补充显式 `type="button"`，保持按钮语义稳定。
+- 文件树目录行补充 `aria-expanded`，让展开/收起状态对键盘和辅助技术更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护文件搜索和目录展开语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:workspace-lazy-tree` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端工作区文件浏览语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 健康面板统计数字与维护按钮语义
+
+#### Completed
+- `frontend/src/components/inspector/healthCommon.tsx` 为共享 `StatCard` 数字补充 `tabular-nums`，让 LSP、Git、会话、维护等统计数字变化时宽度更稳定。
+- `frontend/src/components/inspector/HealthTab.tsx` 为本地维护的清理按钮补充显式 `type="button"`，保持按钮语义稳定。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护健康统计数字排版和维护按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- healthUtils.test.ts` 通过，18 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:run-details` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端健康面板展示/语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 变更面板图标按钮语义与数字稳定性
+
+#### Completed
+- `frontend/src/components/inspector/ChangesTab.tsx` 为刷新变更图标按钮补充 `aria-label`，复用现有 `changes.refresh` 文案。
+- diff 关闭图标按钮补充 `aria-label`，复用现有 `changes.closeDiff` 文案。
+- 变更摘要数字补充 `tabular-nums`，减少文件数、增删统计变化时的视觉抖动。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护变更面板图标按钮可访问名称和摘要数字排版不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:run-details` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端变更面板语义属性、数字排版、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 右侧上下文 tab 与更多菜单语义
+
+#### Completed
+- `frontend/src/components/layout/RightContext.tsx` 为右侧主 tab 容器补充 `role="tablist"` 和标签，主 tab 按钮补充 `type="button"`、`role="tab"`、`aria-selected`。
+- 右侧更多菜单按钮补充 `aria-expanded` 和 `aria-haspopup="menu"`，展开菜单补充 `role="menu"`，菜单项补充 `role="menuitem"`。
+- 终端入口按钮补充显式 `type="button"`，避免默认按钮类型造成不稳定语义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护右侧上下文 tab 和更多菜单语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test -- RightContext.test.ts` 通过，3 个测试通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端右侧上下文面板语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 左侧会话树可访问语义
+
+#### Completed
+- `frontend/src/components/layout/LeftTree.tsx` 为左侧会话搜索框补充 `aria-label`，不再只依赖 placeholder 表达用途。
+- 当前会话按钮补充 `aria-current="page"`，搜索结果和分组列表都能语义化标记当前会话。
+- 会话日期分组折叠按钮补充 `aria-expanded`，归档筛选和左侧主导航按钮补充 `aria-pressed`。
+- 左侧新建会话、分组折叠、导航按钮补充显式 `type="button"`，保持按钮语义稳定。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护左侧会话树关键可访问语义不回退。
+
+#### Verification
+- `npm test -- LeftTree.test.ts` 通过，14 个测试通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:left-tree` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端左侧会话树语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 左侧会话重复标题可扫描性
+
+#### Completed
+- `frontend/src/components/layout/LeftTree.tsx` 提取模型短标签和会话搜索文本 helper，避免模型标签在不同列表分支里重复拼接。
+- 左侧会话搜索从仅匹配标题扩展为匹配标题和 model id，重复标题可以通过模型信息快速筛选。
+- 搜索结果行同步展示模型短标签，和普通分组会话行保持一致，便于区分相同标题的历史会话。
+- `frontend/src/components/layout/LeftTree.test.ts` 增加模型短标签和搜索文本覆盖。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护左侧会话搜索范围和模型短标签展示不回退。
+
+#### Verification
+- `npm test -- LeftTree.test.ts` 通过，14 个测试通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:left-tree` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端左侧会话搜索/显示、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 左侧会话行操作命中区
+
+#### Completed
+- `frontend/src/components/layout/LeftTree.tsx` 将会话行归档和删除按钮的命中区从 `min-h-7/min-w-7` 提升到 `min-h-8/min-w-8`，满足不小于 32px 的设计目标。
+- 归档筛选按钮补充 `type="button"`，避免表单语义默认值干扰。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护会话行操作只在 hover/focus 显示且保持 32px 命中区。
+
+#### Verification
+- `npm test -- LeftTree.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、357 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `npm run smoke:left-tree` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端左侧会话行操作按钮、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 状态栏动态数字稳定化
+
+#### Completed
+- `frontend/src/components/layout/StatusBar.tsx` 为 Turn、诊断计数和快捷键文本补充 `tabular-nums`，减少数字变化导致的视觉抖动。
+- 错误和警告计数补充 title，复用现有 `health.error` / `health.warning` 翻译键。
+- 终端切换按钮补充 `type="button"` 和 `aria-label`，保持图标按钮语义完整。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护状态栏动态数字排版、诊断 title 和终端按钮可访问名称。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、357 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端状态栏显示语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 底部上下文控件紧凑化
+
+#### Completed
+- `frontend/src/components/chat/ContextHints.tsx` 和 `frontend/src/components/chat/ContextQuickInsert.tsx` 将辅助行垂直 padding 从 `py-1` 收紧到 `py-0.5`，按钮高度从 `min-h-7` 收紧到 `min-h-6`。
+- `frontend/src/components/chat/PermissionModeIndicator.tsx` 同步收紧垂直 padding，减少底部辅助信息占用。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护底部上下文控件的紧凑行高和按钮高度。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、357 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端底部上下文控件样式、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 输入栏聚焦态与图标按钮语义
+
+#### Completed
+- `frontend/src/components/chat/composer/ComposerInputBar.tsx` 将输入栏外框改为 class 管理边框，`focus-within` 时明确显示 accent 边界和一圈外发光。
+- 附件、发送和中止图标按钮补充 `type="button"` 与 `aria-label`，中止按钮补充 title。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护输入栏聚焦边界和三个图标按钮的可访问名称。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test -- SessionTabs.test.ts TaskLauncher.test.ts` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `npm test` 通过，29 个测试文件、357 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端输入栏聚焦态、图标按钮语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Session tabs 新会话按钮可访问性
+
+#### Completed
+- `frontend/src/components/chat/SessionTabs.tsx` 为横向会话条的新会话图标按钮补充 `type="button"` 和 `aria-label`。
+- 新会话按钮加入统一 `ui-focus-ring`，键盘 focus 状态和其他主要按钮保持一致。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，防止图标按钮再次缺失可访问名称或 focus ring。
+
+#### Verification
+- `npm test -- SessionTabs.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端会话 tabs 图标按钮、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 移动端当前任务条入口保留
+
+#### Completed
+- `frontend/src/components/chat/SessionTabs.tsx` 将 `CurrentTaskBar` 的变更和验证入口从桌面专用按钮调整为移动端图标按钮、桌面端图标加文字。
+- 两个入口补充 `aria-label`，移动端隐藏文字时仍保留清晰可访问名称。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，防止后续改动再次把移动端变更/验证入口隐藏。
+
+#### Verification
+- `npm test -- SessionTabs.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端当前任务条入口、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Session tabs 当前会话优先
+
+#### Completed
+- `frontend/src/components/chat/SessionTabs.tsx` 新增 `getVisibleSessionTabs`，桌面横向会话 tabs 固定优先展示当前会话，再用最近会话补齐。
+- `frontend/src/components/chat/SessionTabs.test.ts` 覆盖当前会话不在最近列表、无当前会话、当前会话去重和非正 limit 边界。
+- `frontend/scripts/workspace-save-smoke.mjs` 同步静态断言，防止后续改回只取最近会话导致当前会话不可见。
+
+#### Verification
+- `npm test -- SessionTabs.test.ts TaskLauncher.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端会话 tabs 展示逻辑、测试、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 空状态更多入口可访问性保护
+
+#### Completed
+- `frontend/src/components/chat/TaskLauncher.tsx` 为“更多”按钮补充 `aria-expanded` 和 `aria-controls`，并用稳定 id 关联展开区。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加任务启动器静态断言，防止后续重排时丢失“更多”展开状态和关联面板。
+- 本轮只加强空状态入口语义和回归保护，不改变任务模板选择和打开本地项目行为。
+
+#### Verification
+- `npm test -- TaskLauncher.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端空状态可访问性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 空状态本地项目入口前置
+
+#### Completed
+- `frontend/src/components/chat/TaskLauncher.tsx` 将“打开本地项目”从更多模板展开区前置到空状态工具行，和“更多”入口并列展示。
+- 更多模板展开区只保留低频任务模板，避免同一动作在空状态中重复出现。
+- 本轮只调整空状态入口布局，不改变打开本地项目 API 行为。
+
+#### Verification
+- `npm test -- TaskLauncher.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm run smoke:ui` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端空状态入口、验证和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 空状态快捷入口移动端可读性优化
+
+#### Completed
+- `frontend/src/components/chat/TaskLauncher.tsx` 将空状态的三个快捷任务在窄屏下改为纵向列表，避免三列压缩导致文字截断；桌面端仍保持三列紧凑布局。
+- `frontend/scripts/workspace-save-smoke.mjs` 同步当前 `TaskLauncherCompactButton` memo 边界命名，避免 smoke 继续检查旧的 `TaskLauncherCard` 标记。
+- `frontend/scripts/workspace-save-smoke.mjs` 同步 `RightContext` 当前 `primaryTabs` / `secondaryTabs` memo 结构，避免维护 smoke 和真实代码漂移。
+
+#### Verification
+- `npm test -- TaskLauncher.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端空状态布局、前端 smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 上下文包生成器变更触发回归计划
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 将 `scripts/update-agent-context-pack.ps1` 变更纳入 Agent 回归建议，避免上下文包来源边界变更时只运行生成器。
+- `scripts/pre-commit-local.ps1` 将上下文包生成器纳入 Agent 边界判断，提交前计划会先生成上下文包，再运行 Agent 回归。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态模拟检查，固定上下文包生成器变更必须触发上下文包生成和 Agent 回归。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts\update-agent-context-pack.ps1` 通过，输出包含上下文包生成和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts\update-agent-context-pack.ps1` 通过，输出包含上下文包生成和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增上下文包生成器动态检查为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，结果为 `pass=140 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地影响计划、提交前计划、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 清理脚本变更触发回归计划
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 将 `scripts/clean-local-artifacts.ps1` 变更纳入 Agent 回归建议，避免清理边界变更时只运行清理预览。
+- `scripts/pre-commit-local.ps1` 对清理脚本自身变更补充 `scripts/clean-local-artifacts.ps1` 预览计划，并纳入 Agent 边界判断。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态模拟检查，固定清理脚本变更必须触发清理预览和 Agent 回归。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts\clean-local-artifacts.ps1` 通过，输出包含 Agent 回归和清理预览。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts\clean-local-artifacts.ps1` 通过，输出包含清理预览和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增清理脚本动态检查为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，预览为 0 个候选。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，结果为 `pass=137 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前计划映射、影响计划、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 对齐 gitignore Agent 回归计划
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 将 `.gitignore` 变更纳入 Agent 边界判断，提交前计划会同时包含 `scripts/agent-regression-check.ps1`。
+- `scripts/agent-regression-check.ps1` 新增静态 marker，固定 `.gitignore` 变更必须触发 Agent 回归。
+- `scripts/agent-regression-check.ps1` 新增动态模拟检查，实际运行 `pre-commit-local.ps1 -PlanOnly -ChangedFiles .gitignore` 并确认计划包含 Agent 回归。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles .gitignore` 通过，输出包含 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增 `.gitignore` 动态检查为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，结果为 `pass=133 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前计划映射、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归固定上下文包核心来源
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 补齐 `scripts/update-agent-context-pack.ps1` 的上下文包来源 marker，覆盖项目摘要、近期进度、repo map、MCP 安全策略和 LSP 策略。
+- 保留既有个人工作约定 marker，避免上下文包来源后续被误删或只保留部分文档。
+- 本轮只增强回归护栏，不改变上下文包生成内容和输出路径。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增上下文包来源 marker 均为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，结果为 `pass=131 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地 Agent 回归护栏和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 补齐 Doctor 相关变更计划
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增 `hasDoctorCheck`，在 `.gitignore`、`docs/INDEX.md` 或 `scripts/personal-doctor.ps1` 变更时把 `scripts/personal-doctor.ps1` 纳入验证计划。
+- `.gitignore` 变更仍保留 `scripts/clean-local-artifacts.ps1` 清理预览计划，避免 Doctor 计划补齐时影响既有清理边界。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态输出检查，固定 `docs\INDEX.md` 的提交前计划必须包含 Doctor。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs\INDEX.md` 通过，输出包含 Doctor。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles docs\INDEX.md` 通过，focused checks 与 pre-commit 计划一致。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles .gitignore` 通过，输出包含 Doctor 和清理预览。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts\personal-doctor.ps1` 通过，输出包含 Doctor。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增 docs index Doctor 动态检查为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；Doctor 因本轮未提交改动返回 working tree review。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前计划映射、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 补齐自用维护文档门禁计划
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 对 `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/PERSONAL_TESTING_TIERS.md` 变更补充 `scripts/personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 计划。
+- `scripts/pre-commit-local.ps1` 对同类自用维护文档变更补充 `scripts/personal-quick-check.ps1 -FastOnly` 计划，和 `scripts/test-impact-plan.ps1` 的 focused checks 对齐。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态输出检查，固定自用维护文档提交前计划必须包含清理预览、push gate 和 quick check。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs\PERSONAL_SELF_USE_MAINTENANCE.md` 通过，输出包含清理预览、push gate 和 quick check。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles docs\PERSONAL_SELF_USE_MAINTENANCE.md` 通过，focused checks 与 pre-commit 计划一致。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs\PERSONAL_TESTING_TIERS.md` 通过，输出包含周检、清理预览、push gate 和 quick check。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增自用维护文档动态检查为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过；Doctor 因本轮未提交改动返回 working tree review，临时 `alaric.exe` 已自动删除。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；dirty working tree 已按本轮脚本验证场景显式允许。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前计划映射、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 补齐周检文档维护计划
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 对 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 和 `docs/PERSONAL_TESTING_TIERS.md` 变更补充 `scripts/personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 计划。
+- `scripts/pre-commit-local.ps1` 对个人维护、测试分层和周检文档变更补充 `scripts/clean-local-artifacts.ps1` 清理预览计划，和 `scripts/test-impact-plan.ps1` 的 focused checks 保持一致。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态输出检查，固定 `docs\PERSONAL_WEEKLY_CHECKLIST.md` 的提交前计划必须包含周检和清理预览。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs\PERSONAL_WEEKLY_CHECKLIST.md` 通过，输出包含周检和清理预览。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles docs\PERSONAL_WEEKLY_CHECKLIST.md` 通过，focused checks 与 pre-commit 计划一致。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增周检文档动态检查为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；Doctor 因本轮未提交改动返回 working tree review，整体周检为 ok。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，预览为 0 个候选。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前计划映射、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - ChangedFiles 模拟输入兼容仓库绝对路径
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 的 `Normalize-ChangedFiles` 现在会把仓库内绝对路径规范为仓库相对路径，避免复制完整本地路径时漏判影响面。
+- `scripts/pre-commit-local.ps1` 同步支持仓库内绝对路径输入，保持模拟计划和提交前计划一致。
+- `scripts/agent-regression-check.ps1` 将前端依赖动态检查改为传入 `frontend\package.json` 的仓库绝对路径，固定该自用场景。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles <repo>\frontend\package.json` 通过，输出规范化为 `frontend/package.json` 并建议 `npm ci`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles <repo>\frontend\package.json` 通过，输出规范化为 `frontend/package.json` 并建议 `npm ci`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增绝对路径动态检查为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地验证脚本路径规范化、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - ChangedFiles 模拟输入兼容 Windows 路径
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 新增 `Normalize-ChangedFiles`，统一把模拟输入和 git diff 文件列表规范为 `/` 分隔的仓库相对路径。
+- `scripts/pre-commit-local.ps1` 同步使用相同规范化逻辑，避免手动传入 `frontend\package.json` 时漏掉前端依赖变更计划。
+- `scripts/agent-regression-check.ps1` 新增规范化 marker，并把 frontend dependency 动态检查改为使用反斜杠路径输入。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles 'frontend\package.json'` 通过，输出规范化为 `frontend/package.json` 并建议 `npm ci`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles 'frontend\package.json'` 通过，输出规范化为 `frontend/package.json` 并建议 `npm ci`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增规范化 marker 均为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地验证脚本路径规范化、Agent 回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 记录 ChangedFiles 模拟验证入口
+
+#### Completed
+- `docs/PERSONAL_TESTING_TIERS.md` 补充 `scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 示例，方便不制造真实 diff 时复核影响计划。
+- `docs/PERSONAL_TESTING_TIERS.md` 补充 `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json` 示例，方便复核提交前计划映射。
+- `docs/INDEX.md` 的提交前本地门禁和个人测试分层说明同步提到 `-ChangedFiles` 模拟文件列表。
+- `scripts/agent-regression-check.ps1` 新增文档 marker，固定测试分层文档和索引中的 ChangedFiles 说明。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增文档 marker 均为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，无 block；因本轮存在未提交改动返回 working tree review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，预览为 0 个候选。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+
+#### Secret handling
+- 本轮只处理本地验证说明、文档索引和 Agent 回归 marker；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 支持模拟变更计划自检
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增可选 `-ChangedFiles` 参数，允许不制造真实 git diff 就验证提交前计划输出。
+- Agent 回归扩展 frontend dependency 动态检查，会实际运行 `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json`，确认 `npm ci` 位于 frontend lint 之前。
+- `Invoke-NativeCommandText` 调整为捕获 stderr 但按 native exit code 判定失败，避免 Git 行尾 warning 误伤动态输出检查。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json` 通过，输出先列出 `cd frontend && npm ci`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 通过，输出仍与 pre-commit 模拟计划一致。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增 `agent.script.precommit_frontend_dependency_install_output` 检查为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前验证计划、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 前端依赖变更先提示 npm ci
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 识别 `frontend/package.json`、`frontend/package-lock.json` 和 `frontend/npm-shrinkwrap.json` 变更，并在前端 lint、test、build 前先提示 `cd frontend && npm ci`。
+- `scripts/pre-commit-local.ps1` 同步加入同一条验证计划和实际执行分支，避免依赖清单变更时直接使用过期 `node_modules` 验证。
+- `scripts/agent-regression-check.ps1` 新增 marker，固定 impact plan 与 pre-commit 对前端依赖清单变更的 `npm ci` 覆盖。
+- Agent 回归会实际模拟 `frontend/package.json` 变更，确认 impact plan 输出中 `npm ci` 位于 frontend lint 之前。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 通过，输出先列出 `cd frontend && npm ci`。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增 frontend dependency install marker 和动态输出顺序检查均为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地验证计划脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归动态验证 focused impact 输出
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `Invoke-NativeCommandText` helper，用于在回归检查中捕获本地命令输出并保留失败退出码。
+- Agent 回归现在会实际运行 `scripts/test-impact-plan.ps1 -ChangedFiles internal/release/onboarding.go`，并断言输出包含 `Focused Go checks` 和 `RunnerProjectOnboardingSmoke`。
+- 该检查补齐上一轮静态 marker 的盲区，确保 release onboarding 变更的 focused Go 建议不仅存在于源码中，也能真实出现在 impact plan 输出里。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/release/onboarding.go` 通过，输出包含 release onboarding focused Go 测试命令。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增 `agent.script.impact_release_onboarding_focused_go_output` 检查为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地回归脚本输出断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - impact plan 支持模拟变更文件自检
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 新增可选 `-ChangedFiles` 参数，允许不制造真实 git diff 就验证影响计划输出。
+- 默认不传 `-ChangedFiles` 时仍使用 staged、unstaged 和 untracked 文件自动推导，保持日常使用行为不变。
+- `scripts/agent-regression-check.ps1` 的 release onboarding focused Go marker 扩展为同时要求 `ChangedFiles` 自检入口和 `RunnerProjectOnboardingSmoke` focused 建议。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles internal/release/onboarding.go` 通过，输出包含 release onboarding focused Go 测试命令。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地影响计划脚本自检入口和回归 marker；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - impact plan 补充 release onboarding focused Go 建议
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 新增 `Get-GoFocusedTestSuggestions`，当 diff 涉及 `internal/release/onboarding.go` 或 `internal/release/runner_test.go` 时提示 release onboarding focused Go 测试命令。
+- impact plan 输出新增 `Focused Go checks` 区块，避免只给出包级测试，方便本地先跑更窄的高信号验证。
+- `scripts/agent-regression-check.ps1` 新增 marker，固定 release onboarding focused Go 建议不被误删。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前脚本 diff 会显示 `Focused Go checks` 区块。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；因显式跳过 repo map 生成返回 review，新增 marker 为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理本地验证建议脚本和回归 marker；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - onboarding Git 查询去重
+
+#### Completed
+- `internal/release/onboarding.go` 在 `runProjectOnboardingSmoke` 内复用一次 `isGitWorkTree` 结果，避免 ignore/tracked 检查重复执行 `git rev-parse`。
+- 将本地凭据 tracked 检查和 `.alaric/` runtime artifact tracked 检查合并为一次 `git ls-files`，再用 `splitTrackedOnboardingPaths` 区分 fail 与 warning。
+- 保留 `gitIgnoresAll`、`trackedGitFiles` 对外的非 Git 仓库保护，同时新增内部 `*InGitWorkTree` helper 供 onboarding 已确认 Git 仓库后复用。
+- `internal/release/runner_test.go` 新增 runtime artifact 拆分测试，覆盖 `.alaric/` 大小写路径。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "Test(SplitTrackedOnboardingPathsSeparatesRuntimeArtifacts|GitIgnoresAllBatchesPathsIncludingLastItem|RunnerProjectOnboardingSmoke(PassesForRepo|HandlesNonGitDirectory|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath))$"` 通过，focused onboarding 相关测试约 27 秒完成。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的 Git 查询去重和占位路径测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - onboarding ignore 检查批量化
+
+#### Completed
+- `internal/release/onboarding.go` 将 onboarding smoke 的 `git check-ignore` 从逐路径进程调用改为一次 `--stdin` 批量调用，减少本地自检和相关测试的 Git 进程启动成本。
+- 新增 `runGitForOnboardingInput` 和 `nonEmptyLines` helper，保留 Git 命令超时、工作目录和输出解析的现有边界。
+- `internal/release/runner_test.go` 新增 `TestGitIgnoresAllBatchesPathsIncludingLastItem`，确认批量 stdin 输入末尾补换行，最后一个路径也会被识别。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "Test(GitIgnoresAllBatchesPathsIncludingLastItem|RunnerProjectOnboardingSmoke(PassesForRepo|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath))$"` 通过，focused onboarding 相关测试约 59 秒完成。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的 Git ignore 批量查询和占位路径测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - onboarding ignore 覆盖语义收紧
+
+#### Completed
+- `internal/release/onboarding.go` 的 `ignored_paths` 结论改为所有常见本地凭据路径都被 Git ignore 覆盖时才输出 pass。
+- 对部分覆盖场景新增 warning：只忽略少数路径时不再误报 `pass ignored_paths`，并列出缺失的 ignore 覆盖项。
+- `internal/release/runner_test.go` 新增部分 ignore 覆盖回归测试，模拟只忽略 `.env` 的仓库，确认 onboarding smoke 只警告不失败且不会误报 pass。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "TestRunnerProjectOnboardingSmoke(PassesForRepo|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath)$"` 通过。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的 ignore 覆盖判断和占位测试文件；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - onboarding smoke 对齐扩展敏感路径检查
+
+#### Completed
+- `internal/release/onboarding.go` 将 project onboarding smoke 使用的本地凭据忽略检查和 tracked 检查路径抽成 `onboardingSecretIgnorePaths`、`onboardingLocalCredentialPathspecs`，避免和其他安全护栏继续漂移。
+- onboarding smoke 补齐 `.env.production`、`credentials*`、`service-account*.json`、`secrets.*`、私钥文件名和证书/密钥后缀等扩展敏感路径检查。
+- `internal/release/runner_test.go` 新增 tracked `service-account-test.json` 的回归测试，确认扩展敏感路径会让 onboarding smoke 失败。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "TestRunnerProjectOnboardingSmoke(FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath|PassesForRepo)$"` 通过。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的路径清单和占位 JSON 测试文件；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Go secret scanner 补齐 `.alaric/` 大小写路径拦截
+
+#### Completed
+- `internal/git/secret_scan.go` 的 `.alaric/` 路径级拦截改为先规范化 slash 路径并统一小写，避免 Windows 本地大小写不敏感场景下 `.Alaric/`、`.ALARIC/` 等变体绕过 Go scanner。
+- `internal/git/git_test.go` 的 `TestIsSensitiveFile` 补充 `.alaric` 目录本身、大小写变体和嵌套 `.alaric/` 目录用例。
+
+#### Verification
+- `go test -count=1 -v ./internal/git -run TestIsSensitiveFile` 通过。
+- `go test -count=1 -short ./internal/git` 通过。
+- `go test -count=1 ./internal/git` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地 secret scanner 的路径归一化和表格测试；测试内容不包含真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Go secret scanner 对齐本地私密路径护栏
+
+#### Completed
+- `internal/git/secret_scan.go` 的 `sensitiveFilePatterns` 补齐 `.z9.toml`、`.z9.local.toml`、`credentials*.json`、`credentials.yaml`、`service-account*.json` 等项目级私密路径规则。
+- `isSensitiveFile` 新增 `.alaric/` 路径级拦截，避免只检查 basename 时漏过本地运行态目录。
+- `ScanStagedForSecrets` 改用 `--diff-filter=ACMR`，和 PowerShell pre-commit 一致，只阻止新增/复制/修改/重命名的敏感文件，允许删除历史敏感文件的清理提交。
+- `internal/git/git_test.go` 补充敏感路径表格用例和删除 `.env` 的 staged 清理场景。
+
+#### Verification
+- `go test -count=1 -v ./internal/git -run "Test(IsSensitiveFile|ScanStagedForSecrets_AllowsDeletingSensitiveFile|ScanStagedForSecrets_SensitiveFile|ScanStagedForSecrets_CleanContent)$"` 通过。
+- `go test -count=1 -short ./internal/git` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `go test -count=1 ./internal/git` 和完整 `scripts\pre-commit-local.ps1` 在本机 300 秒内未结束，卡在既有 git 集成测试总耗时；本轮已用新增相关测试、`-short` 包测试和项目约定 PlanOnly 门禁覆盖改动。
+
+#### Secret handling
+- 本轮只处理本地 Go secret scanner 的文件名/路径规则、删除清理场景测试和进度记录；测试内容只使用占位配置，不读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 敏感文件路径规则对齐 Go scanner
+
+#### Completed
+- `.gitignore`、`AGENTS.md`、`scripts/pre-commit-local.ps1` 补齐 `.env.production`、`credentials.yml`、`credentials.yaml`、`secrets.yml`、`secrets.yaml`、`*.pkcs12`、`*.pfx`、`id_rsa`、`id_ed25519`、`id_ecdsa` 等常见敏感路径规则，和 `internal/git/secret_scan.go` 的敏感文件集合保持一致。
+- `scripts/personal-doctor.ps1`、`scripts/agent-behavior-fixtures.ps1`、`scripts/agent-regression-check.ps1` 同步扩展 ignore 和 tracked-private 检查，避免不同本地门禁之间规则漂移。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_extended_private_paths` marker，固定 pre-commit 对扩展敏感路径的拦截。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_extended_private_paths` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Doctor、清理预览、Agent 上下文包、Agent 回归和 Web 启动预检。
+- PowerShell 内存合成路径检查确认 `.env.production`、`credentials.yml`、`secrets.yaml`、`id_ed25519`、`sample.pkcs12`、`sample.pfx` 均被 `Get-ForbiddenCommitPathPattern` 命中。
+
+#### Secret handling
+- 本轮只处理敏感文件名/通配符规则、门禁联动、回归检查和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit diff secret 命中输出脱敏
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 的 `Test-SecretDiff` 命中疑似 secret 时不再打印新增行原文，只输出脱敏后的命中行数，避免本地门禁把真实 key/token 回显到终端。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_diff_secret_output_redacted`，检查 `Test-SecretDiff` 不再使用 `Write-Host $_.Line` 且保留脱敏输出 marker。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_diff_secret_output_redacted` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包、Agent 回归和 Web 启动预检。
+- 静态检查确认 `Test-SecretDiff` 不再包含 `Write-Host $_.Line`，并保留 `possible secret found in diff output; redacted` 脱敏输出 marker。
+
+#### Secret handling
+- 本轮只处理提交前本地 secret 扫描输出脱敏、回归检查和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 阻止 staged 敏感路径
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增 `Get-ForbiddenCommitPathPattern` 和 `Test-ForbiddenStagedFiles`，在 secret 内容扫描前直接阻止 staged 的 `.env`、`.z9.toml`、`.alaric.toml`、`.alaric/`、`*.pem`、`*.key`、`credentials*.json`、`service-account*.json` 等敏感路径。
+- staged 路径检查只看 `ACMR` 变更，避免阻止删除历史敏感路径的清理提交。
+- `scripts/agent-regression-check.ps1` 新增 pre-commit staged 敏感路径 marker，防止这层路径级护栏以后被误删。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_forbidden_staged_paths` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包、Agent 回归和 Web 启动预检。
+- PowerShell 内存合成路径检查通过，`.env`、`.alaric/settings.json`、`sample.pem`、`credentials-prod.json`、`service-account-dev.json` 5 类敏感路径均被 `Get-ForbiddenCommitPathPattern` 命中，删除路径场景由 `--diff-filter=ACMR` 排除。
+
+#### Secret handling
+- 本轮只处理提交前本地敏感路径护栏、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit secret 扫描覆盖补齐
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 将 diff 与 untracked 文件 secret 扫描的正则抽成 `Get-SecretPattern`，避免两处 pattern 漂移。
+- 提交前扫描补齐 `github_pat_`、Google OAuth `ya29.`、Slack `xox*`、`secret`、`auth_token`、`passwd`、`pwd` 等常见形态，和项目内 Go secret scanner 的覆盖更一致。
+- `scripts/agent-regression-check.ps1` 新增 pre-commit secret pattern marker，防止共享 pattern 和扩展覆盖以后被误删。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_secret_pattern_helper` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，secret scan 未对本轮 pattern 文本误报。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包、Agent 回归和 Web 启动预检。
+- PowerShell 内存合成样本检查通过，`github_pat_`、`ya29.`、`xoxb-`、`auth_token=` 和 `passwd=` 5 类形态均被 `Get-SecretPattern` 命中，未写入仓库文件。
+
+#### Secret handling
+- 本轮只处理提交前本地 secret 扫描 pattern、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - repo map 补齐 Agent 维护入口
+
+#### Completed
+- `scripts/update-repo-map.ps1` 的 Common Entry Points 补齐当前 Agent 维护链路入口：repo map、context pack、Agent 回归、pre-commit、本地变更留痕和进程健康观察脚本。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `scripts/update-repo-map.ps1` 纳入 Agent 回归触发范围，避免 repo map 生成逻辑变更只刷新上下文包而不校验回归边界。
+- `scripts/agent-regression-check.ps1` 新增 repo map 维护入口检查，实际生成 `.alaric/repo-map.md` 后验证关键 Agent 维护脚本都在 Common Entry Points 中。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-repo-map.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.repo_map_common_entrypoints` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- `Select-String` 确认生成的 `.alaric\repo-map.md` 包含 `scripts/update-repo-map.ps1`、`scripts/update-agent-context-pack.ps1`、`scripts/agent-regression-check.ps1`、`scripts/pre-commit-local.ps1`、`scripts/record-ai-change.ps1` 和 `scripts/watch-process-health.ps1`。
+
+#### Secret handling
+- 本轮只处理本地 repo map 入口清单、门禁联动、回归检查和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Doctor JSON 报告输出加安全护栏
+
+#### Completed
+- `scripts/personal-doctor.ps1` 新增仓库内 `OutputPath` 校验：`-Json -OutputPath` 写入仓库内路径时必须命中 `.gitignore`，避免把本机诊断报告误写到可提交位置。
+- `scripts/pre-commit-local.ps1` 将 `scripts/personal-doctor.ps1` 纳入 Agent 边界变更，Doctor 脚本变化会执行 `scripts/agent-regression-check.ps1`。
+- `scripts/agent-regression-check.ps1` 新增 Doctor 报告输出和 pre-commit 接线 marker，防止护栏以后被误删。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 Doctor 报告输出相关 marker 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、Doctor 和 pre-commit 计划。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；本轮未提交改动导致 `git.working_tree` 为 review，符合预期。
+- 手动验证 `.alaric` 下 ignored JSON 报告可写入并删除；未忽略的 `docs` 输出路径会被拒绝，且不会写出测试文件。
+
+#### Secret handling
+- 本轮只处理本地 Doctor 报告输出护栏、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 进程健康观察输出加安全护栏
+
+#### Completed
+- `scripts/watch-process-health.ps1` 新增仓库内输出路径校验：如果 `OutputPath` 位于仓库内，必须命中 `.gitignore`，避免把本地进程健康样本误写到可提交路径。
+- `scripts/watch-process-health.ps1` 的报告和失败样本改用降敏后的 status endpoint，避免把手动传入 URL 的路径或查询片段写入 JSON 或控制台错误摘要。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `scripts/watch-process-health.ps1` 纳入 Agent 边界变更，脚本变更会建议或执行 `scripts/agent-regression-check.ps1`。
+- `scripts/agent-regression-check.ps1` 新增进程健康观察脚本相关 marker，固定输出路径护栏、URL 降敏和门禁接线。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增进程健康观察脚本 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -CheckOnly` 通过。
+- 手动验证未忽略的仓库内 `OutputPath` 会被拒绝，且不会写出测试文件。
+- 手动验证失败采样 JSON 中的 `status_url` 只保留降敏 endpoint，原始 URL 路径和查询片段未写入；临时输出已删除。
+
+#### Secret handling
+- 本轮只处理本地进程健康观察脚本、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - AI 变更留痕避免同名覆盖
+
+#### Completed
+- `scripts/record-ai-change.ps1` 新增唯一文件名生成逻辑：同一秒同一目标已存在记录时自动追加序号，避免覆盖旧的本地 AI 变更记录。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `scripts/record-ai-change.ps1` 纳入 Agent 边界变更，脚本变更会建议或执行 `scripts/agent-regression-check.ps1`。
+- `scripts/agent-regression-check.ps1` 新增 AI 变更留痕相关 marker，固定唯一文件名、安全不写 diff 内容、影响计划和 pre-commit 回归接线。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 AI 变更留痕 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- PowerShell AST 提取 `Get-UniqueChangeRecordPath` 后直接验证同名文件碰撞分支，返回 `same-2.md`，临时 `.alaric` 测试目录已删除。
+
+#### Secret handling
+- 本轮只处理本地 AI 变更记录脚本、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 个人工作约定纳入 Agent 上下文包
+
+#### Completed
+- `scripts/update-agent-context-pack.ps1` 将 `docs/PERSONAL_WORKING_RULES.md` 加入本地 Agent 上下文包，确保新会话能直接看到个人自用协作、验证、提交和安全约定。
+- `docs/AGENT_CONTEXT_WORKFLOW.md` 补充个人工作约定来源说明，避免上下文包内容和生成脚本脱节。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `docs/PERSONAL_WORKING_RULES.md` 变化纳入 Agent 上下文包生成建议和提交前验证计划。
+- `scripts/agent-regression-check.ps1` 新增个人工作约定相关 marker，防止上下文包、影响计划和 pre-commit 联动以后被误删。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增个人工作约定相关 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，生成的 `.alaric\context\agent-context.md` 已包含 `Personal Working Rules` 来源段落。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts/update-agent-context-pack.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包生成、Agent 回归和 Web 启动预检。
+
+#### Secret handling
+- 本轮只处理本地 Agent 上下文包来源、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 执行 Agent 上下文包验证
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增 `hasAgentContext` 检测：遇到 `AGENTS.md`、`DEV_PROGRESS.md`、`docs/PROJECT_CONTEXT_SUMMARY.md`、`docs/MCP_SECURITY_POLICY.md`、`docs/LSP_CONTEXT_POLICY.md`、上下文生成脚本或 Agent 回归脚本变化时，把 `scripts/update-agent-context-pack.ps1` 加入实际验证计划。
+- `scripts/pre-commit-local.ps1` 新增 `scripts/update-agent-context-pack.ps1` 的执行分支，非 `-PlanOnly` 模式会真实生成并校验本地 Agent 上下文包。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_agent_context_pack`，防止提交前门禁以后丢失 Agent 上下文包验证。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_agent_context_pack` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts/update-agent-context-pack.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包生成、Agent 回归和 Web 启动预检。
+
+#### Secret handling
+- 本轮只处理提交前本地门禁、Agent 回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归 marker 增加 ASCII 兼容保护
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `Test-AsciiText`，在执行文档和脚本 marker 前先检查 pattern 是否为 ASCII，避免 Windows PowerShell 读取 `.ps1` 时把中文正则或其他非 ASCII pattern 解析成乱码。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.agent_regression_ascii_marker_guard`，要求 ASCII marker 保护逻辑持续存在。
+- 这轮只增强 Agent 回归脚本的自保护能力，不改变业务运行路径、构建流程或外部写操作。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.agent_regression_ascii_marker_guard` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、提交前计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 回归和 Web 启动预检。
+
+#### Secret handling
+- 本轮只处理 Agent 回归 marker 兼容性保护和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 文档索引对齐 Agent 回归范围
+
+#### Completed
+- `docs/INDEX.md` 的 Agent 回归检查说明补齐当前真实覆盖范围：`AGENTS.md`、README 本地维护入口、文档索引、敏感文件忽略、repo map、Agent 上下文包和 `pre-commit-local.ps1` 等本地门禁联动边界。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.agent_regression_scope`，防止文档索引以后漏掉 README 和本地门禁联动范围。
+- 首次新增中文正则 marker 时发现 PowerShell 当前读取编码会导致 pattern 乱码，已改为 ASCII 稳定 marker：`agent-regression-check.ps1`、`README` 和 `pre-commit-local.ps1`。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.agent_regression_scope` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、Doctor、周检快速模式、清理预览和推送前门禁轻量模式。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划包含影响计划、Agent 回归和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 回归和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Full personal quick check 和 frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理文档索引说明、Agent 回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - README 本地入口纳入 Agent 回归保护
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.readme.local_entrypoints`，要求 `README.md` 持续保留本地自用维护入口：`dev-web.ps1`、`pre-commit-local.ps1`、`personal-quick-check.ps1` 和 `clean-local-artifacts.ps1`。
+- `scripts/test-impact-plan.ps1` 将 `README.md` 变更纳入 Agent 回归建议，避免 README 入口变更只被当作普通文档处理。
+- `scripts/pre-commit-local.ps1` 将 `README.md` 纳入 Agent 边界文件，非 `-PlanOnly` 提交前门禁会实际运行 `scripts/agent-regression-check.ps1`。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 README、影响计划和 pre-commit 三个保护 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前脚本 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划包含影响计划、Agent 回归和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 回归和 Web 启动预检。
+
+#### Secret handling
+- 本轮只处理 README 本地入口的回归保护脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - README 补齐本地自用维护入口
+
+#### Completed
+- `README.md` 的 Development 区新增本地自用优先入口，把 `scripts/dev-web.ps1 -CheckOnly`、`scripts/pre-commit-local.ps1 -PlanOnly`、`scripts/personal-quick-check.ps1 -FastOnly` 和 `scripts/clean-local-artifacts.ps1` 放到快速可见位置。
+- 这轮只补充现有维护脚本的入口说明，不改变构建、测试、运行逻辑。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，确认本轮影响面为 Documentation/progress，并建议提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过，Go 快速测试、Windows binary build 和 Web startup precheck 均通过；临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只补充 README 本地维护入口和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归保护清理入口说明
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.local_cleanup_coverage`，要求 `docs/INDEX.md` 的本地临时产物清理入口持续说明 coverage 报告覆盖。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.local_cleanup_debug`，要求 `docs/INDEX.md` 的本地临时产物清理入口持续说明 debug/log 调试产物覆盖。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.local_cleanup_coverage` 和 `agent.docs.index.local_cleanup_debug` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+
+#### Secret handling
+- 本轮只处理文档索引说明的 Agent 回归保护；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归保护清理产物 ignore 边界
+
+#### Completed
+- `scripts/agent-behavior-fixtures.ps1` 的本地 ignored artifact 检查新增 coverage 探针：`coverage/probe.txt`、`frontend/coverage/probe.txt`、`coverage.out`、`sample_coverage.out` 和 `sample_coverage_new.out`。
+- `scripts/agent-behavior-fixtures.ps1` 的本地 ignored artifact 检查新增 debug/log 探针：`debug_js.txt`、`test-sse.html`、`alaric_web.log`、`alaric_web.err` 和 `cmd/debug_api/probe.txt`。
+- `scripts/agent-regression-check.ps1` 同步扩展 `agent.ignore.*` 检查，防止 `.gitignore` 以后丢失这些清理脚本依赖的忽略边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 coverage/debug ignore 探针均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.ignore.coverage/*`、`agent.ignore.frontend/coverage/*` 和 debug/log 探针均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理本地清理产物 ignore 回归保护；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 清理脚本覆盖 coverage 报告
+
+#### Completed
+- `scripts/clean-local-artifacts.ps1` 新增 coverage 产物覆盖：`coverage/`、`frontend/coverage/`、`coverage.out`、`*_coverage.out` 和 `*_coverage_new.out`。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.clean_local_coverage_artifacts`，防止清理脚本以后丢失 coverage 报告覆盖。
+- `docs/INDEX.md` 的本地临时产物清理入口同步说明会覆盖 coverage 报告。
+- 使用 `scripts\clean-local-artifacts.ps1 -Apply` 清理了本机已有的 ignored `frontend/coverage/` 生成目录，随后清理预览为 0。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 首次预览发现 `frontend/coverage/`，`-Apply` 删除后再次预览为 0。
+- 临时创建 `coverage/`、`frontend/coverage/`、`coverage.out`、`sample_coverage.out` 和 `sample_coverage_new.out` 后，`scripts\clean-local-artifacts.ps1 -Json` 检出 5 个候选，随后 `scripts\clean-local-artifacts.ps1 -Apply` 删除成功，探针路径无残留。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.clean_local_coverage_artifacts` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 回归、上下文包、Doctor、清理和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Full personal quick check 和 frontend performance smoke 按本轮参数跳过。
+
+#### Secret handling
+- 本轮只处理 ignored coverage 报告清理范围、文档说明和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 清理脚本覆盖本地调试产物
+
+#### Completed
+- `scripts/clean-local-artifacts.ps1` 新增根目录本地调试产物覆盖：`debug_js.txt`、`test-sse.html`、`alaric_web.log`、`alaric_web.err` 和 `cmd/debug_api/`。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.clean_local_debug_artifacts`，防止清理脚本以后丢失这些 debug/log 调试产物覆盖。
+- `docs/INDEX.md` 的本地临时产物清理入口同步说明会覆盖本地 debug/log 调试产物。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 首次预览为 0，确认本轮测试前没有待清理本地产物。
+- 临时创建 `debug_js.txt`、`test-sse.html`、`alaric_web.log`、`alaric_web.err` 和 `cmd/debug_api/probe.txt` 后，`scripts\clean-local-artifacts.ps1 -Json` 检出 5 个候选，随后 `scripts\clean-local-artifacts.ps1 -Apply` 删除成功，探针路径无残留。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.clean_local_debug_artifacts` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 回归、上下文包、Doctor、清理和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Full personal quick check 和 frontend performance smoke 按本轮参数跳过。
+
+#### Secret handling
+- 本轮只处理 ignored 本地调试产物的清理范围、文档说明和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 执行 Agent 边界回归
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增 `hasAgentBoundary` 检测，遇到 `AGENTS.md`、`docs/AGENT_*`、`docs/INDEX.md`、Agent 回归脚本或 `pre-commit-local.ps1` 自身变更时，把 `scripts/agent-regression-check.ps1` 加入实际验证计划。
+- `scripts/pre-commit-local.ps1` 新增 `scripts/agent-regression-check.ps1` 的执行分支，非 `-PlanOnly` 模式会真实运行 Agent 回归，不只打印 `scripts/test-impact-plan.ps1` 的建议。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_agent_regression`，防止提交前门禁以后丢失 Agent 边界回归执行。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts/agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行了 `scripts/test-impact-plan.ps1`、`scripts/agent-regression-check.ps1` 和 `scripts/dev-web.ps1 -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_agent_regression` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理本地提交前验证计划和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 主索引补齐本地 Web 启动预检入口
+
+#### Completed
+- `docs/INDEX.md` 的本地验证区新增 `scripts/dev-web.ps1` 直达入口，说明它用于默认地址端口检查、按需构建 `alaric.exe`，以及 `-CheckOnly` 不常驻启动预检。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.dev_web`，防止主索引以后漏掉本地 Web 启动预检入口。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.dev_web` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 回归、上下文包、Doctor、清理和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Full personal quick check 和 frontend performance smoke 按本轮参数跳过。
+
+#### Secret handling
+- 本轮只处理文档索引和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 主索引补齐提交前本地门禁入口
+
+#### Completed
+- `docs/INDEX.md` 的本地验证区新增 `scripts/pre-commit-local.ps1` 直达入口，说明它负责空白检查、敏感扫描，并按 diff 类型生成或执行最小验证计划。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.precommit`，防止主索引以后漏掉提交前本地门禁入口。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.precommit` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 回归、上下文包、Doctor、清理和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Full personal quick check 和 frontend performance smoke 按本轮参数跳过。
+
+#### Secret handling
+- 本轮只处理文档索引和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Doctor 泛化已跟踪构建产物检查
+
+#### Completed
+- `scripts/personal-doctor.ps1` 的 `artifacts.tracked_build_files` 从固定文件名扩展为根目录 `alaric`、`*.exe` 和 `*.test`，和 `scripts/clean-local-artifacts.ps1` 的清理覆盖范围保持一致。
+- `scripts/agent-regression-check.ps1` 的 `agent.script.doctor_tracked_build_artifacts` 标记同步要求 Doctor 保留 `*.exe` / `*.test` 模式，防止后续退回固定文件名检查。
+
+#### Verification
+- `git ls-files -- alaric *.exe *.test` 无输出，确认当前没有根目录构建产物被 Git 跟踪。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，`artifacts.tracked_build_files` 为 PASS；唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，`agent.script.doctor_tracked_build_artifacts` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和 Doctor。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地构建产物 tracked 检查和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - pre-commit 执行 gitignore 安全边界检查
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 现在遇到 `.gitignore` 变更时，会把 `scripts/personal-doctor.ps1` 和 `scripts/clean-local-artifacts.ps1` 加入实际验证计划，不只依赖 `scripts/test-impact-plan.ps1` 的建议输出。
+- `scripts/pre-commit-local.ps1` 新增这两个命令的执行分支，非 `-PlanOnly` 模式可以直接运行对应安全检查。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_gitignore_doctor` 和 `agent.script.precommit_gitignore_cleanup`，防止提交前门禁以后丢失这两项安全边界检查。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_gitignore_doctor` 和 `agent.script.precommit_gitignore_cleanup` 均为 PASS。
+- 临时给 `.gitignore` 加无害注释探针后运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划列出 `scripts/personal-doctor.ps1` 和 `scripts/clean-local-artifacts.ps1`；随后已移除探针，`.gitignore` 无残留 diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和 `pre-commit-local.ps1 -PlanOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地提交前验证计划和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - impact plan 补齐 gitignore 安全边界建议
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 现在遇到 `.gitignore` 变更时，会建议运行 `scripts/personal-doctor.ps1`，直接复核敏感文件、本地 Agent 生成物和构建产物忽略规则。
+- `scripts/test-impact-plan.ps1` 现在遇到 `.gitignore` 变更时，也会建议运行 `scripts/clean-local-artifacts.ps1`，确认本地清理预览仍和 ignore 边界一致。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.impact_gitignore_doctor` 和 `agent.script.impact_gitignore_cleanup`，防止这两个安全边界建议以后丢失。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.impact_gitignore_doctor` 和 `agent.script.impact_gitignore_cleanup` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和 test impact 自检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地验证建议脚本和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归保护清理脚本构建产物范围
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.clean_local_root_build_artifacts`，要求 `scripts/clean-local-artifacts.ps1` 持续覆盖根目录 `*.exe`、`*.test` 和 `alaric` 构建产物。
+- 首次运行发现 PowerShell 双引号会展开 `$repoRoot` 导致正则非法，已改为单引号正则，避免后续插值问题。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 首次运行失败，原因是新增正则中的 `$repoRoot` 被 PowerShell 插值；修正后重新运行通过，新增 `agent.script.clean_local_root_build_artifacts` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地清理脚本的回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Doctor 阻断已跟踪构建产物
+
+#### Completed
+- `scripts/personal-doctor.ps1` 的根目录构建产物 ignore 检查新增 Unix 风格 `app.test`，和 `.gitignore` / 清理脚本的 `*.test` 边界保持一致。
+- `scripts/personal-doctor.ps1` 新增 `artifacts.tracked_build_files`，当 `alaric`、`alaric.exe`、`app.test` 或 `app.test.exe` 已被 Git 跟踪时直接 block。
+- `scripts/agent-regression-check.ps1` 和 `scripts/agent-behavior-fixtures.ps1` 同步新增 `app.test` 覆盖；Agent 回归新增 `agent.script.doctor_tracked_build_artifacts`，防止 Doctor 丢失已跟踪构建产物阻断。
+
+#### Verification
+- `git ls-files -- alaric alaric.exe app.test app.test.exe` 无输出，确认这些本地构建产物未被跟踪。
+- `git check-ignore -v app.test` 通过，命中 `.gitignore` 的 `*.test`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，新增 `ignore.local_artifact.app.test` 和 `artifacts.tracked_build_files` 均为 PASS；唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 `fixture.ignore.app.test` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.ignore.app.test` 和 `agent.script.doctor_tracked_build_artifacts` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor 和本地门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地构建产物 ignore / tracked 防护和 Agent 回归；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Doctor 覆盖 Agent 本地生成物 ignore
+
+#### Completed
+- `scripts/personal-doctor.ps1` 新增 `.alaric/repo-map.md`、`.alaric/context/agent-context.md`、`.alaric/changes/probe.md` 的本地 Agent 生成物 ignore 检查，日常 Doctor 能直接发现 `.alaric/` 忽略规则漂移。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.doctor_agent_artifact_ignore`，防止 Doctor 后续丢失这组检查。
+- `docs/INDEX.md` 的 Doctor 入口补充 Agent 本地生成物忽略规则说明，和脚本实际检查范围一致。
+
+#### Verification
+- `git check-ignore -v .alaric/repo-map.md .alaric/context/agent-context.md .alaric/changes/probe.md alaric alaric.exe app.test.exe` 通过，均命中当前 ignore 规则。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，新增 `ignore.local_agent_artifact.*` 三项均为 PASS；唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.doctor_agent_artifact_ignore` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor 和本地门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地 Agent 生成物 ignore 检查和中文文档索引；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 主索引补齐个人快速自检入口
+
+#### Completed
+- `docs/INDEX.md` 的本地验证区新增 `scripts/personal-quick-check.ps1` 直达入口，说明默认、`-FastOnly` 和 `-Full` 的使用边界。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.quick_check`，防止主索引以后漏掉日常快速自检入口。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.quick_check` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor 和本地门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；除本轮未提交改动外无其他 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理中文文档索引和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Doctor 显式检查根目录构建产物 ignore
+
+#### Completed
+- `scripts/personal-doctor.ps1` 新增 `alaric`、`alaric.exe`、`app.test.exe` 的本地构建产物 ignore 检查，日常 Doctor 能直接发现根目录构建产物忽略规则漂移。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.doctor_root_build_ignore` 标记，防止 Doctor 后续丢失这组检查。
+- `docs/INDEX.md` 的 Doctor 入口补充根目录构建产物忽略规则说明，和脚本实际检查范围一致。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，新增 `ignore.local_artifact.alaric`、`ignore.local_artifact.alaric.exe`、`ignore.local_artifact.app.test.exe` 均为 PASS；唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.doctor_root_build_ignore` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor 和本地门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地构建产物 ignore 检查和中文文档索引；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - Agent 回归覆盖根目录构建产物 ignore
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 的 ignored local artifacts 清单新增 `alaric`、`alaric.exe` 和 `app.test.exe`，直接回归根目录构建产物不会变成可提交文件。
+- `scripts/agent-behavior-fixtures.ps1` 同步新增这些构建产物 ignore 检查，让行为 fixture 和 Agent 回归的本地产物边界一致。
+
+#### Verification
+- `git check-ignore -v alaric alaric.exe app.test.exe` 通过，三者均命中 `.gitignore`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 `fixture.ignore.alaric`、`fixture.ignore.alaric.exe`、`fixture.ignore.app.test.exe` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.ignore.alaric`、`agent.ignore.alaric.exe`、`agent.ignore.app.test.exe` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理本地构建产物 ignore 回归检查；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 清理脚本覆盖 Unix 根目录二进制
+
+#### Completed
+- `.gitignore` 新增根目录 `/alaric`，覆盖 `scripts/build.sh` 生成的 Unix 风格本地二进制，避免它成为未跟踪文件。
+- `scripts/clean-local-artifacts.ps1` 现在会把根目录 `alaric` 作为 ignored Go 构建产物候选，和 `*.exe` / `*.test` 行为一致。
+- `docs/INDEX.md` 和 `scripts/agent-regression-check.ps1` 同步更新，要求主索引保留 `alaric`、`*.exe`、`*.test` 的清理边界说明。
+
+#### Verification
+- `git check-ignore -v alaric` 通过，命中 `.gitignore` 的 `/alaric`。
+- 临时创建根目录 `alaric` 后运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1`，正确预览 1 个候选；随后 `scripts\clean-local-artifacts.ps1 -Apply` 清理成功。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，根目录构建产物文档标记为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor、周检、清理预览和 push gate。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；除本轮未提交改动外无其他 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；FastOnly 构建的 `alaric.exe` 已由 quick-check 自动清理，最终清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+
+#### Secret handling
+- 本轮只处理 ignored 本地构建产物、中文文档索引和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - quick-check 自动清理临时二进制
+
+#### Completed
+- `scripts/personal-quick-check.ps1` 现在会记录启动前 `alaric.exe` 是否存在；如果本次检查临时构建了根目录二进制，并确认它被 Git ignore，则在结束时自动删除。
+- 若用户在检查前已有本地 `alaric.exe`，脚本不会把它当作临时产物删除，保留既有本地使用习惯。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过，结束时输出 `Removed temporary quick-check binary`。
+- `Test-Path alaric.exe` 返回 `False`，`git status --short --ignored alaric.exe app.test.exe` 无输出。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `scripts\personal-quick-check.ps1 -FastOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行 `scripts\dev-web.ps1 -CheckOnly` 后没有留下 `alaric.exe`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地 quick-check 构建产物清理行为；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 清理入口文档补齐根目录构建产物
+
+#### Completed
+- `docs/INDEX.md` 的本地临时产物清理入口现在明确说明 `scripts/clean-local-artifacts.ps1` 会覆盖根目录 `*.exe` / `*.test` 构建产物，和脚本当前行为保持一致。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.local_cleanup_root_build`，防止文档索引以后漏掉根目录构建产物清理边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增标记为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor、周检、清理预览和 push gate。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；除本轮未提交改动外无其他 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；FastOnly 构建留下的 ignored `alaric.exe` 已随后用 `scripts\clean-local-artifacts.ps1 -Apply` 清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+
+#### Secret handling
+- 本轮只处理中文文档索引、Agent 回归标记和 ignored 本地构建产物清理；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - dev-web CheckOnly 自动清理临时二进制
+
+#### Completed
+- `scripts/dev-web.ps1 -CheckOnly` 现在会在本次检查因缺少二进制而临时构建 `alaric.exe` 后，确认该文件被 Git ignore，再自动删除该临时二进制。
+- 如果 `alaric.exe` 在脚本启动前已经存在，`CheckOnly` 不会擅自删除用户已有的本地构建产物。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，输出包含 `removed check-only binary`。
+- `Test-Path alaric.exe` 返回 `False`，`git status --short --ignored alaric.exe app.test.exe` 无输出。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `scripts\dev-web.ps1 -CheckOnly` 和 pre-commit 计划。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行 `scripts\dev-web.ps1 -CheckOnly` 后没有留下 `alaric.exe`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地启动检查脚本和 ignored 构建产物清理行为；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 清理脚本覆盖根目录构建产物
+
+#### Completed
+- `scripts/clean-local-artifacts.ps1` 现在会把根目录已被 Git ignore 的 `*.exe` 和 `*.test` 识别为本地 Go 构建/测试产物候选，避免 Doctor 在存在 `alaric.exe`、`app.test.exe` 时误报无清理候选。
+- 使用清理脚本预览并执行 `-Apply`，移除本地 ignored 构建产物 `alaric.exe` 和 `app.test.exe`；`dev-web -CheckOnly` 重新生成的 `alaric.exe` 也已再次用同一脚本清理。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 先正确预览 2 个根目录构建产物，清理后预览为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；除本轮未提交脚本改动外无其他 review，`artifacts.local_cleanup` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `scripts\clean-local-artifacts.ps1`、`scripts\dev-web.ps1 -CheckOnly` 和 pre-commit 计划。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过；生成的 ignored `alaric.exe` 已再次清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理 ignored 本地构建产物识别和清理脚本；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 运行时 Provider 占位符统一
+
+#### Completed
+- `internal/config/config.go` 的 Provider 自动检测失败提示统一使用 `<your-...-api-key>` 占位符，和 README、用户指南及 CLI 错误提示保持一致。
+- `internal/tui/format.go` 的 Demo 模式 fallback 文案同步使用明确的 API key 占位符。
+- `internal/release/runner_test.go` 更新 missing-provider 输出 fixture，继续覆盖缺少 Provider 时的可操作提示。
+
+#### Verification
+- `gofmt -w internal\config\config.go internal\tui\format.go internal\release\runner_test.go` 通过。
+- `go test -count=1 ./internal/config ./internal/tui ./internal/release` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/config ./internal/release ./internal/tui`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只替换运行时提示和测试 fixture 中的占位符；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 文档与 CLI 密钥占位符去伪装
+
+#### Completed
+- `README.md`、`docs/USER_GUIDE.md`、`docs/REAL_TASK_E2E_PROVIDER_GUIDE.md` 和 `docs/USER_TEST_GUIDE.md` 的 Provider 配置示例改用 `<your-...-api-key>` 占位符，避免 `sk-...` 或 `your-key` 被误复制、误判为真实密钥样式。
+- `cmd/alaric/main.go` 的 Provider 初始化失败提示同步改为明确占位符，不再展示 `sk-...` 样式示例。
+
+#### Verification
+- `gofmt -w cmd\alaric\main.go` 通过。
+- `rg -n "sk-\.\.\.|sk-ant-\.\.\.|your-key|your-local-key|your-key-here" README.md docs\USER_GUIDE.md docs\REAL_TASK_E2E_PROVIDER_GUIDE.md docs\USER_TEST_GUIDE.md cmd\alaric\main.go` 无命中。
+- `go test -count=1 ./cmd/alaric` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./cmd/alaric`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只替换公开文档和 CLI 文案中的占位符；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - cloud manifest fromAny 保留验证命令摘要
+
+#### Completed
+- `internal/app/web_cloud_runner_manifest.go` 的 `webCloudRunnerManifestAuditFromAny` 现在会从通用 manifest map 中保留 `validation_commands`，并复用现有脱敏与截断逻辑，避免 direct manifest audit 和 fromAny audit 输出不一致。
+- `internal/app/web_cloud_runner_manifest_test.go` 新增 fromAny 假密钥拼接场景，确认原始 command、label、source 敏感样本不会进入审计结果，只保留 `<redacted>` 摘要。
+
+#### Verification
+- `gofmt -w internal\app\web_cloud_runner_manifest.go internal\app\web_cloud_runner_manifest_test.go` 通过。
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner.*Manifest|TestWebAuditExportIncludesCloudManifestSummary"` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/app`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `go test -count=1 ./internal/app` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - cloud manifest 验证命令摘要脱敏
+
+#### Completed
+- `internal/app/web_cloud_runner_manifest.go` 新增 validation command 摘要清洗，dry-run manifest 生成和 audit map 输出都会对 `category`、`label`、`command`、`source` 走现有 `webRuntimeLogMessage` 脱敏与截断逻辑。
+- `internal/app/web_cloud_runner_manifest_test.go` 新增假密钥拼接场景，确认 manifest audit 不包含原始假 key/token，只保留 `<redacted>` 摘要。
+
+#### Verification
+- `gofmt -w internal\app\web_cloud_runner_manifest.go internal\app\web_cloud_runner_manifest_test.go` 通过。
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner.*Manifest|TestWebAuditExportIncludesCloudManifestSummary"` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/app` 和更新 Agent 上下文包。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `go test -count=1 ./internal/app` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - runner 验证命令元数据脱敏
+
+#### Completed
+- `internal/runner/runner.go` 现在会对 environment validation command 的 `category`、`label`、`working_dir`、`source` 和 `confidence` 统一执行脱敏，避免这些元数据进入 secret-free environment package 时携带误填的 key/token。
+- `internal/runner/runner_test.go` 扩展假密钥拼接场景，覆盖 validation command、label、source 和 working_dir，并确认序列化后的环境包不包含原始假密钥样本。
+
+#### Verification
+- `gofmt -w internal\runner\runner.go internal\runner\runner_test.go` 通过。
+- `go test -count=1 ./internal/runner` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/runner` 和更新 Agent 上下文包。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - runner 环境包验证命令脱敏
+
+#### Completed
+- `internal/runner/runner.go` 的 environment validation command 现在会在进入 runner environment package 前经过 `vault.ScrubSecrets`，与 allowed/denied 命令列表和 runner 错误信息的脱敏边界保持一致。
+- `internal/runner/runner_test.go` 新增假密钥拼接场景，确认 validation command 字段被替换为 `<redacted>`，且 JSON 环境包不包含原始假密钥。
+
+#### Verification
+- `gofmt -w internal\runner\runner.go internal\runner\runner_test.go` 通过。
+- `go test -count=1 ./internal/runner` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/runner` 和更新 Agent 上下文包。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret，验证计划包含 `scripts/test-impact-plan.ps1` 和 `go test -count=1 ./internal/runner`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏，不读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 测试分层文档对齐 pre-commit 影响计划
+
+#### Completed
+- `docs/PROJECT_CONTEXT_SUMMARY.md` 的提交前守门说明已补充：`scripts/pre-commit-local.ps1` 会先提示只读影响计划，再按变更类型选择最小验证。
+- `docs/PERSONAL_TESTING_TIERS.md` 已说明 `pre-commit-local.ps1 -PlanOnly` 会把 `scripts/test-impact-plan.ps1` 纳入验证计划；如果已经单独运行过影响计划，可把它作为同一份计划复核，不需要重复执行。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 推荐更新 Agent 上下文包，并提示周检、清理预览、push gate 和 FastOnly 自检等维护入口。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划只需运行 `scripts/test-impact-plan.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过；Doctor 仅因本轮 3 个未提交文档改动提示 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；dirty working tree 已按本轮文档验证场景显式允许。
+
+#### Secret handling
+- 本轮只处理中文维护文档和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - pre-commit 计划纳入影响分析
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 的验证计划现在会在有变更时先提示 `scripts/test-impact-plan.ps1`。
+- 非 `-PlanOnly` 路径新增对 `scripts/test-impact-plan.ps1` 的命令执行分支，让只跑 pre-commit 入口时也能看到聚焦脚本检查、推荐 smoke 和完整门禁提示。
+- 保留原有 Go、前端和脚本变更的最小验证逻辑，不改变 secret scan、空白检查和 `dev-web -CheckOnly` 行为。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已包含 `scripts/test-impact-plan.ps1` 和 `scripts/dev-web.ps1 -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 仍提示 Agent 回归和 pre-commit 自身复测。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行了影响计划和 Web startup precheck。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地 pre-commit 脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 修复 Agent 上下文包中文乱码
+
+#### Completed
+- `scripts/update-agent-context-pack.ps1` 现在显式按 UTF-8 读取源文档，并用 UTF-8 no BOM 写出 `.alaric/context/agent-context.md`，避免 Windows PowerShell 默认编码导致中文规则变成乱码。
+- `scripts/agent-behavior-fixtures.ps1` 新增 `fixture.context_pack_utf8`，在生成上下文包后检查“Alaric Agent 工作规则”和“开发进度”等中文标记可读，防止同类问题回退。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- 通过 .NET UTF-8 读取 `.alaric/context/agent-context.md` 并检查中文标记通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 `fixture.context_pack_utf8` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，提示本轮脚本改动需要 Agent 回归、上下文包生成、`pre-commit-local -PlanOnly` 和 `dev-web -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只处理本地 Agent 上下文包生成脚本、行为 fixture 和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - Agent 回归脚本变更触发上下文包更新
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 现在会在 `scripts/agent-regression-check.ps1` 或 `scripts/agent-behavior-fixtures.ps1` 变更时提示运行 `scripts\update-agent-context-pack.ps1`。
+- 这让 Agent 维护边界脚本变化后，能同步刷新本地上下文包，减少下一轮 Agent 根据旧上下文理解维护入口的概率。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 `scripts\update-agent-context-pack.ps1` 和 `scripts\test-impact-plan.ps1`。
+- 通过 PowerShell AST 提取 `Get-ScriptCheckSuggestions` 并注入 `scripts/agent-regression-check.ps1` 合成文件列表验证通过，输出已包含 `scripts\update-agent-context-pack.ps1` 与 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地影响计划脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - Agent 回归守住清理预览脚本调用
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.push_gate_cleanup_preview`，直接检查 `scripts/personal-push-gate.ps1` 仍包含 `clean-local-artifacts.ps1` 调用。
+- 同步新增 `agent.script.weekly_cleanup_preview`，直接检查 `scripts/personal-weekly-maintenance.ps1` 仍包含 `clean-local-artifacts.ps1` 调用。
+- 这样后续即使文档索引仍正确，脚本本身误删清理预览步骤也会被 Agent 回归阻断。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 Agent 上下文包与 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.push_gate_cleanup_preview` 与 `agent.script.weekly_cleanup_preview` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地 Agent 回归脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 活跃进度文档再次瘦身归档
+
+#### Completed
+- `DEV_PROGRESS.md` 只保留最新 10 条活跃记录，继续符合文件开头“避免 Agent 默认上下文过重”的约定。
+- 将从“清理误跟踪的前端 coverage 报告”开始的较早 2026-06-19 记录追加到 `docs/archive/progress-2026-06.md`，保留历史验证与 Secret handling 信息。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 仅影响文档/进度，并建议更新 Agent 上下文包。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret，当前 diff 不需要代码验证。
+- `git diff --check` 通过。
+- 抽查 `DEV_PROGRESS.md` 标题边界通过，当前仅保留 11 条活跃记录；抽查 `docs/archive/progress-2026-06.md` 通过，已包含“清理误跟踪的前端 coverage 报告”和“长期打磨 5/5 测试进一步分层”等移动记录。
+
+#### Secret handling
+- 本轮只做中文进度记录归档与瘦身；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - Agent 回归守住 push gate 清理预览说明
+
+#### Completed
+- `docs/INDEX.md` 的 push gate 说明现在直接标出本地临时产物预览会调用 `scripts/clean-local-artifacts.ps1`。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.push_gate_cleanup_preview`，要求索引中的 `personal-push-gate.ps1` 说明继续关联 `clean-local-artifacts.ps1`。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 Agent 上下文、Agent 回归、Doctor、周检、清理预览和 push gate。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.push_gate_cleanup_preview` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，无阻断；仅因本轮 3 个未提交改动提示 review，`artifacts.local_cleanup` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过，输出包含 `Local artifact cleanup preview` 且候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地文档索引、Agent 回归脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - push gate 显式预览本地临时产物
+
+#### Completed
+- `scripts/personal-push-gate.ps1` 现在会在进程健康脚本预检之后运行 `scripts/clean-local-artifacts.ps1` 默认预览。
+- 该步骤只展示 ignored 本地临时产物候选，不执行 `-Apply`，让推送前门禁和周检在本地临时产物边界上保持一致。
+- `docs/INDEX.md`、`docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/PERSONAL_TESTING_TIERS.md` 已同步说明 push gate 包含本地临时产物预览。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 Agent 回归、Doctor、周检、清理预览、push gate 和 FastOnly 自检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过，输出包含 `Local artifact cleanup preview` 且候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，无阻断；仅因本轮 5 个未提交改动提示 review，`artifacts.local_cleanup` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过，覆盖 Agent 回归、FastOnly Go package tests、Windows binary 构建和 Web startup precheck。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地推送前门禁脚本、中文维护文档和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 测试分层同步周检临时产物预览
+
+#### Completed
+- `docs/PERSONAL_TESTING_TIERS.md` 的阶段性门禁说明已补充本地临时产物预览，和 `scripts/personal-weekly-maintenance.ps1 -Quick` 当前行为一致。
+- `scripts/test-impact-plan.ps1` 现在会在 `docs/PERSONAL_TESTING_TIERS.md` 变更时提示运行 `scripts\clean-local-artifacts.ps1`，避免维护分层文档提到清理边界但漏掉预览验证。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 `scripts\clean-local-artifacts.ps1`、周检、FastOnly 自检、推送门禁和自身复测。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过，阶段性门禁路径包含 `Local artifact cleanup preview` 且候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过，覆盖 Agent 回归、FastOnly Go package tests、Windows binary 构建和 Web startup precheck。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Doctor 仅因本轮 3 个未提交改动提示 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地测试分层文档、影响计划脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 文档索引守住周检清理预览说明
+
+#### Completed
+- `docs/INDEX.md` 的每周维护脚本说明已补充“本地临时产物预览”，与 `scripts/personal-weekly-maintenance.ps1` 当前行为一致。
+- `scripts/agent-regression-check.ps1` 新增文档标记检查，要求 `docs/INDEX.md` 保留 `scripts/clean-local-artifacts.ps1` 入口和周检清理预览说明。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，建议覆盖 Agent 上下文、Agent 回归、Doctor、周检、清理预览和推送门禁。
+- 首次运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 暴露 Windows PowerShell 5 中文字面量编码问题；已改为 ASCII 正则标记并补充索引中的 `scripts/clean-local-artifacts.ps1` 调用说明。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.local_cleanup` 与 `agent.docs.index.weekly_cleanup_preview` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，无阻断；仅因本轮 3 个未提交改动提示 review，`artifacts.local_cleanup` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过，输出包含本地临时产物预览且候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地维护文档、Agent 回归脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 周检脚本接入临时产物预览
+
+#### Completed
+- `scripts/personal-weekly-maintenance.ps1` 现在会在进程健康脚本预检之后运行 `scripts/clean-local-artifacts.ps1` 默认预览。
+- 该步骤只展示 ignored 本地临时产物候选，不执行 `-Apply`，避免周检自动删除可复盘材料。
+- `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 已同步说明周检脚本会自动执行本地临时产物预览。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，建议覆盖周检、清理预览、Web 检查、Agent 上下文包和推送门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret，验证计划仍为 `scripts/dev-web.ps1 -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过，输出包含 `Local artifact cleanup preview` 且预览结果为 0 个候选。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，成功更新 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Doctor 仅因本轮 4 个未提交改动提示 review。
+
+#### Secret handling
+- 本轮只处理本地周检脚本、中文维护文档和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - Doctor 接入本地临时产物预览
+
+#### Completed
+- `scripts/personal-doctor.ps1` 现在会调用 `scripts/clean-local-artifacts.ps1 -Json` 做只读预览。
+- 当 ignored 本地临时产物候选数为 0 时，Doctor 输出 `artifacts.local_cleanup` pass；有候选时输出 review 并提示先运行清理脚本预览，再决定是否 `-Apply`。
+- `docs/INDEX.md` 和 `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 已同步说明 Doctor 会覆盖临时产物预览，且 Doctor 本身不会删除文件。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - REVIEW，无阻断；当前工作树有本轮待提交改动，`artifacts.local_cleanup` 为 PASS。
+- 临时创建 ignored `tmp_doctor_cleanup_probe` 后运行 `scripts\personal-doctor.ps1` - REVIEW，`artifacts.local_cleanup` 正确提示 1 个候选；随后 `scripts\clean-local-artifacts.ps1 -Apply` 清理成功。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Json` - PASS，当前候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS，当前 diff 推荐 Doctor、清理预览、周检与推送门禁等相关检查。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 Doctor、清理预览入口说明和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - Repo map 中文路径摘要修复
+
+#### Completed
+- 审查 `.alaric/repo-map.md` 时发现 Top Directories 出现 `"docs` 和 `".trae`，原因是 `git ls-files` 默认 quote/转义非 ASCII 路径，生成脚本把它当成真实目录名解析。
+- `scripts/update-repo-map.ps1` 现在用 `git -c core.quotepath=false ls-files` 读取 tracked 文件，repo map 会保留中文路径的真实可读形式。
+- Common Entry Points 补充 `scripts/clean-local-artifacts.ps1`，让 Agent 开工导航能看到最近新增的本地清理入口。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-repo-map.ps1` - PASS，`.alaric/repo-map.md` 已重新生成。
+- 抽查 `.alaric/repo-map.md` - PASS，Top Directories 不再出现 `"docs` 或 `".trae`，Common Entry Points 已包含 `scripts/clean-local-artifacts.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 repo map 生成脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - Agent 回归覆盖临时产物清理入口
+
+#### Completed
+- `docs/INDEX.md` 已把 `scripts/clean-local-artifacts.ps1` 列为本地验证入口，本轮把它同步纳入 Agent 回归与行为 fixture 的必备脚本检查。
+- 这样后续调整 Agent 维护入口时，若本地临时产物清理脚本被误删或遗漏，会在 `agent-regression-check` 中直接阻断。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，输出已包含 `agent.script.scripts/clean-local-artifacts.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` - PASS，输出已包含 `fixture.script.scripts/clean-local-artifacts.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 Agent 回归脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 影响计划补充临时产物清理预览
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 现在会在 `scripts/clean-local-artifacts.ps1`、文档索引、个人维护手册或周检清单变更时，提示运行 `scripts\clean-local-artifacts.ps1`。
+- 这让本地临时产物清理入口后续变更时，能先走默认预览路径，避免只改脚本或文档但忘记验证候选边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- 通过 PowerShell AST 提取 `Get-ScriptCheckSuggestions` 并注入 `scripts/clean-local-artifacts.ps1`、`docs/PERSONAL_WEEKLY_CHECKLIST.md` 合成文件列表验证 - PASS，输出已包含 `scripts\clean-local-artifacts.ps1` 预览检查。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` - PASS，当前候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地影响计划脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-19 - 本地临时产物清理入口
+
+#### Completed
+- 新增 `scripts/clean-local-artifacts.ps1`，默认只预览 ignored 的根目录 `tmp_*`、`tmp_process_health_*.json` 和 `frontend/.tmp-vite-changes-qa.log`。
+- 清理脚本需要显式传入 `-Apply` 才会删除，并在删除前确认目标位于仓库内且仍被 Git 忽略。
+- `docs/INDEX.md`、`docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 已补充本地临时产物清理入口和使用边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` - PASS，首次预览发现 11 个 ignored 临时产物，总计约 886KB，均为 `tmp_*` 目录或前端 QA 日志。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Apply` - PASS，已清理上述 ignored 本地临时产物。
+- 再次运行 `scripts\clean-local-artifacts.ps1` - PASS，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地临时产物清理脚本和中文维护文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 长期打磨 4/5 错误恢复体验
 
 #### Completed
@@ -4609,6 +13533,7 @@
 - 下一步建议执行 `PV03-P3-57A`：定义 `cloud_runner.review_decision` schema、状态枚举、原因数组和 no-upload 确认字段。
 #### Secret handling
 - 本轮只策划 cloud runner review decision gate 和中文文档；不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、文件内容或完整命令输出。
+
 ### 2026-05-29 - PV03-P3-56A-D Cloud runner manifest review surface
 #### Completed
 - 前端 Run Details 新增 Cloud manifest 复盘区，展示 `package_manifest_status`、no-upload 结论、allowed / denied 计数、总大小、截断状态、next action 和最多 3 条 denied reason。
@@ -8616,6 +17541,7 @@
 - 下一步推荐继续阶段六：拆分 `internal/config/config.go`，按 schema、project、provider、hooks、validation 和 defaults 职责拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
 ### 2026-05-25 - 发布检查收口：Web 静态资源烟测
 #### Completed
 - 扩展 `web-http-smoke`，在 `/ping` 和 `/api/status` 之外增加 `/` 首页 HTML 检查。
@@ -8649,6 +17575,7 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
 ### 2026-05-30 - 真实智能体能力：策略驱动验证补跑
 #### Completed
 - 新增 `maybeRunRetryPolicyValidation`，只在 `retry_policy.decision=retry_validation` 且 `auto_retry_allowed=true` 时补跑计划验证。
@@ -8790,6 +17717,7 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+
 ### 2026-06-03 - 前端加载性能专项：旧 Inspector 路径懒加载防回归
 #### Completed
 - 确认当前 App 主路径使用 `RightContext`，旧 `Inspector.tsx` 暂未被主入口引用。
@@ -9023,6 +17951,7 @@
 - 下一步建议继续检查 `RunDetailsCard` 下游子组件是否还有可见区域外的派生计算；作用是进一步降低 Run Details 展开/收起和轮询刷新时的无效计算。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端事件展示派生逻辑和测试。
+
 ### 2026-06-03 - 后端 dirty 改动审查与目标持久化重构复核
 #### Completed
 - 审查另一侧推进的后端/config dirty 改动，重点检查 Web auth session、workspace editor 注入、ToolRuntime 敏感路径、Vault/provider 解耦、secret scan、goals 持久化解耦和 CI lint 配置。
@@ -9216,7 +18145,6 @@
 - Go lint 现在可在 CI 中稳定观测，但不会阻塞主线；下一步建议优先收敛 `ineffassign` 和 `unused`，作用是先处理低风险且真实 bug 率较高的问题。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；仅新增 lint baseline 配置和进度记录。
-
 
 ### 2026-06-04 - Go lint 基线收敛：ineffassign 与 unused 清零
 

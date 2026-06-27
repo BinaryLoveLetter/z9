@@ -1,5 +1,7 @@
-# Minimal line-ending policy. Do not run a repository-wide renormalize with this
-# change; it is intended to pin future checkouts without rewriting existing files.
+# 最小换行策略。不要因为本文件变更执行全仓 renormalize；
+# 这里的目标是固定后续 checkout 行为，不一次性重写既有文件。
+
+.gitattributes text eol=lf
 
 *.go text eol=lf
 *.mod text eol=lf
@@ -18,7 +20,7 @@
 *.yaml text eol=lf
 *.sh text eol=lf
 
-*.ps1 text eol=crlf
+*.ps1 text eol=lf
 
 *.png binary
 *.jpg binary

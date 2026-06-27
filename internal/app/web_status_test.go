@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,10 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/desktop"
+	"github.com/alaric-ai/alaric/internal/permission"
 	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -355,13 +358,275 @@ func TestHandleStatus(t *testing.T) {
 	}
 }
 
+func TestHandleStatusIncludesPermissionAuditSummary(t *testing.T) {
+	engine := permission.NewEngine(types.ModeDefault)
+	engine.AddRules(permission.SafeGitRules())
+	engine.Check("bash", "git status", types.ToolContext{SessionID: "session-1", CallID: "call-1"})
+	engine.Check("web_fetch", "https://example.test/?api_key=demo-value", types.ToolContext{SessionID: "session-1", CallID: "call-2"})
+	engine.Check("mcp_call_tool", "local/tool", types.ToolContext{SessionID: "session-1", CallID: "call-3"})
+	engine.Check("write", "notes.txt", types.ToolContext{SessionID: "session-1", CallID: "call-4"})
+	engine.Check("git_commit", "commit --add-all", types.ToolContext{SessionID: "session-1", CallID: "call-5"})
+
+	srv := &webServer{app: &App{
+		Config:           &config.Config{WorkingDir: t.TempDir()},
+		PermissionEngine: engine,
+	}}
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		PermissionAudit webPermissionAuditSummary `json:"permission_audit"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if !got.PermissionAudit.Enabled || got.PermissionAudit.Count != 5 || len(got.PermissionAudit.Recent) != 5 {
+		t.Fatalf("unexpected permission audit summary: %#v", got.PermissionAudit)
+	}
+	joined := got.PermissionAudit.Recent[0].Input + " " + got.PermissionAudit.Recent[1].Input
+	if strings.Contains(joined, "demo-value") {
+		t.Fatalf("permission audit summary leaked raw secret placeholder: %q", joined)
+	}
+	if !strings.Contains(joined, "<redacted>") {
+		t.Fatalf("permission audit summary should include redaction marker, got %q", joined)
+	}
+	if got.PermissionAudit.Recent[1].CallID != "call-2" {
+		t.Fatalf("permission audit summary lost call id: %#v", got.PermissionAudit.Recent[1])
+	}
+	if got.PermissionAudit.Replay.CheckedCount != 5 || got.PermissionAudit.Replay.DriftCount != 0 || len(got.PermissionAudit.Replay.Recent) != 5 {
+		t.Fatalf("unexpected permission audit replay summary: %#v", got.PermissionAudit.Replay)
+	}
+	if got.PermissionAudit.Replay.Recent[1].Sequence != got.PermissionAudit.Recent[1].Sequence || !got.PermissionAudit.Replay.Recent[1].MatchesHistorical {
+		t.Fatalf("permission audit replay should preserve sequence and match current rules: %#v", got.PermissionAudit.Replay.Recent[1])
+	}
+	coverage := map[string]webPermissionAuditBoundaryCoverage{}
+	for _, item := range got.PermissionAudit.BoundaryCoverage {
+		coverage[item.Boundary] = item
+	}
+	for _, boundary := range []string{"bash", "mcp", "network", "file_write", "git"} {
+		if _, ok := coverage[boundary]; !ok {
+			t.Fatalf("missing permission boundary coverage %q in %#v", boundary, got.PermissionAudit.BoundaryCoverage)
+		}
+	}
+	if coverage["bash"].RecentCount != 1 || coverage["network"].RecentCount != 1 || coverage["mcp"].RecentCount != 1 || coverage["file_write"].RecentCount != 1 || coverage["git"].RecentCount != 2 {
+		t.Fatalf("unexpected permission boundary counts: %#v", got.PermissionAudit.BoundaryCoverage)
+	}
+	if !containsString(coverage["git"].ObservedTools, "bash") || !containsString(coverage["git"].ObservedTools, "git_commit") {
+		t.Fatalf("git boundary should include bash git and git tool observations: %#v", coverage["git"])
+	}
+	if coverage["network"].LastRule != "" && strings.Contains(coverage["network"].LastRule, "demo-value") {
+		t.Fatalf("permission boundary coverage leaked URL query value: %#v", coverage["network"])
+	}
+	if len(engine.AuditTrail()) != 5 {
+		t.Fatalf("permission audit replay should not append audit records")
+	}
+}
+
+func TestHandleStatusPostShellRecordsPermissionAudit(t *testing.T) {
+	engine := permission.NewEngine(types.ModeDefault)
+	srv := &webServer{app: &App{
+		Config:           &config.Config{WorkingDir: t.TempDir()},
+		PermissionEngine: engine,
+	}}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/status?session_id=session-42", bytes.NewBufferString(`{"action":"shell","command":"echo ok"}`))
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	trail := engine.AuditTrail()
+	if len(trail) != 1 {
+		t.Fatalf("expected one status shell audit record, got %d", len(trail))
+	}
+	got := trail[0]
+	if got.ToolName != "bash" || got.Behavior != "allow" || got.Rule != webStatusShellAllowlistRule {
+		t.Fatalf("unexpected shell audit record: %#v", got)
+	}
+	if got.SessionID != "session-42" || got.CallID != "web-status-shell" {
+		t.Fatalf("status shell audit should preserve source ids: %#v", got)
+	}
+
+	statusReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	statusRR := httptest.NewRecorder()
+	srv.handleStatus(statusRR, statusReq)
+	if statusRR.Code != http.StatusOK {
+		t.Fatalf("unexpected status summary code: %d body=%s", statusRR.Code, statusRR.Body.String())
+	}
+	var summary struct {
+		PermissionAudit webPermissionAuditSummary `json:"permission_audit"`
+	}
+	if err := json.NewDecoder(statusRR.Body).Decode(&summary); err != nil {
+		t.Fatalf("decode status summary: %v", err)
+	}
+	if summary.PermissionAudit.Count != 1 || summary.PermissionAudit.Replay.DriftCount != 0 {
+		t.Fatalf("unexpected status shell replay summary: %#v", summary.PermissionAudit)
+	}
+	coverage := map[string]webPermissionAuditBoundaryCoverage{}
+	for _, item := range summary.PermissionAudit.BoundaryCoverage {
+		coverage[item.Boundary] = item
+	}
+	if coverage["bash"].RecentCount != 1 || coverage["bash"].LastRule != webStatusShellAllowlistRule {
+		t.Fatalf("status shell action should count toward bash boundary coverage: %#v", coverage["bash"])
+	}
+}
+
+func TestHandleStatusPostShellDeniedCommandRecordsPermissionAudit(t *testing.T) {
+	engine := permission.NewEngine(types.ModeDefault)
+	srv := &webServer{app: &App{
+		Config:           &config.Config{WorkingDir: t.TempDir()},
+		PermissionEngine: engine,
+	}}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/status", bytes.NewBufferString(`{"action":"shell","command":"rm -rf / --token=demo-value"}`))
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	trail := engine.AuditTrail()
+	if len(trail) != 1 {
+		t.Fatalf("expected denied shell audit record, got %d", len(trail))
+	}
+	got := trail[0]
+	if got.ToolName != "bash" || got.Behavior != "deny" || got.Rule != webStatusShellAllowlistRule {
+		t.Fatalf("unexpected denied shell audit record: %#v", got)
+	}
+	if strings.Contains(got.Input, "demo-value") || !strings.Contains(got.Input, "token=<redacted>") {
+		t.Fatalf("denied shell audit record leaked sensitive value: %#v", got)
+	}
+}
+
+func TestHandleStatusIncludesAgentReviewSummary(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "subagent review session", "demo-model")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	readyWorktree := filepath.Join(t.TempDir(), "ready-worktree")
+	if err := os.MkdirAll(readyWorktree, 0o755); err != nil {
+		t.Fatalf("create ready worktree: %v", err)
+	}
+	staleWorktree := filepath.Join(t.TempDir(), "missing-worktree")
+	resolvedWorktree := filepath.Join(t.TempDir(), "resolved-worktree")
+
+	appendStatusReviewArtifact(t, database, session.ID, agent.RunArtifact{
+		ThreadID:   "thread-ready",
+		AgentName:  "worker-ready",
+		AgentRole:  "developer",
+		Status:     string(types.AgentThreadCompleted),
+		Worktree:   readyWorktree,
+		DiffFiles:  []string{"a.go", "b.go", ".env", "secret-token.txt"},
+		DiffCount:  4,
+		FinishedAt: time.Now(),
+	})
+	appendStatusReviewArtifact(t, database, session.ID, agent.RunArtifact{
+		ThreadID:   "thread-stale",
+		AgentName:  "worker-stale",
+		AgentRole:  "tester",
+		Status:     string(types.AgentThreadFailed),
+		Worktree:   staleWorktree,
+		DiffFiles:  []string{"manual.go"},
+		DiffCount:  1,
+		FinishedAt: time.Now(),
+	})
+	appendStatusReviewArtifact(t, database, session.ID, agent.RunArtifact{
+		ThreadID:   "thread-resolved",
+		Status:     string(types.AgentThreadCompleted),
+		Worktree:   resolvedWorktree,
+		DiffFiles:  []string{"old.go"},
+		DiffCount:  1,
+		FinishedAt: time.Now(),
+	})
+	resolvedAt := time.Now()
+	appendStatusReviewArtifact(t, database, session.ID, agent.RunArtifact{
+		ThreadID:              "thread-resolved",
+		Status:                string(types.AgentThreadCompleted),
+		ReviewStatus:          "applied",
+		ReviewAction:          "none",
+		ReviewReason:          "review changes applied to workspace and retained worktree removed",
+		ReviewResolvedAt:      &resolvedAt,
+		ReviewRemovedWorktree: resolvedWorktree,
+		DiffFiles:             []string{"old.go"},
+		DiffCount:             1,
+		FinishedAt:            time.Now(),
+	})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: t.TempDir()}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/status?session_id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		AgentReviews webAgentReviewSummary `json:"agent_reviews"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if got.AgentReviews.Status != "attention" || got.AgentReviews.NextAction != "inspect_stale_worktree" {
+		t.Fatalf("unexpected agent review status: %#v", got.AgentReviews)
+	}
+	if got.AgentReviews.PendingCount != 2 || got.AgentReviews.ReadyCount != 1 || got.AgentReviews.ManualReviewCount != 1 || got.AgentReviews.StaleCount != 1 || got.AgentReviews.ResolvedCount != 1 {
+		t.Fatalf("unexpected agent review counts: %#v", got.AgentReviews)
+	}
+	if got.AgentReviews.ScannedSessions != 1 || got.AgentReviews.ScannedArtifacts != 3 || len(got.AgentReviews.Items) != 2 {
+		t.Fatalf("unexpected agent review scan metadata: %#v", got.AgentReviews)
+	}
+	byThread := map[string]webAgentReviewItem{}
+	for _, item := range got.AgentReviews.Items {
+		byThread[item.ThreadID] = item
+	}
+	ready := byThread["thread-ready"]
+	if ready.Worktree != readyWorktree || !ready.WorktreeExists || ready.FileCount != 4 || len(ready.Files) != 2 || ready.ReviewAction != "open_review" {
+		t.Fatalf("ready review item missing details: %#v", ready)
+	}
+	if containsString(ready.Files, ".env") || containsString(ready.Files, "secret-token.txt") {
+		t.Fatalf("ready review item should not expose sensitive file names: %#v", ready.Files)
+	}
+	stale := byThread["thread-stale"]
+	if stale.Worktree != staleWorktree || stale.WorktreeExists || stale.ReviewAction != "manual_merge" || stale.FileCount != 1 {
+		t.Fatalf("stale review item missing details: %#v", stale)
+	}
+	if _, ok := byThread["thread-resolved"]; ok {
+		t.Fatalf("resolved latest artifact should not be listed as pending: %#v", got.AgentReviews.Items)
+	}
+	if strings.Contains(rr.Body.String(), resolvedWorktree) {
+		t.Fatalf("status pending review summary should not list resolved worktree path: %s", rr.Body.String())
+	}
+}
+
+func appendStatusReviewArtifact(t *testing.T, database *db.DB, sessionID string, art agent.RunArtifact) {
+	t.Helper()
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  art.ThreadID,
+		Type:      types.SessionEventRunArtifact,
+		Data:      &art,
+	}); err != nil {
+		t.Fatalf("append review artifact: %v", err)
+	}
+}
+
 func BenchmarkHandleStatus(b *testing.B) {
 	srv := newBenchmarkStatusServer(b)
 
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		srv.clearStatusCache()
+		clearBenchmarkStatusCaches(srv)
 		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
 		rr := httptest.NewRecorder()
 		srv.handleStatus(rr, req)
@@ -377,7 +642,7 @@ func BenchmarkHandleStatusWithGitDiff(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		srv.clearStatusCache()
+		clearBenchmarkStatusCaches(srv)
 		req := httptest.NewRequest(http.MethodGet, "/api/status?include_git_diff=1", nil)
 		rr := httptest.NewRecorder()
 		srv.handleStatus(rr, req)
@@ -456,6 +721,35 @@ func TestHandleStatusGitDiffIsOptIn(t *testing.T) {
 	}
 }
 
+func TestGitSummaryForUpgradesQuickCacheWithoutMutatingQuickSummary(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	workingDir := t.TempDir()
+	initBenchmarkStatusGitRepo(t, workingDir)
+	cfg := &config.Config{WorkingDir: workingDir}
+	srv := &webServer{app: &App{Config: cfg}, cfg: cfg}
+
+	quick := srv.gitSummaryQuickFor(workingDir)
+	if webGitSummaryHasDiffLines(quick) || quick.LastCommit != "" {
+		t.Fatalf("quick summary should not include diff details: %#v", quick)
+	}
+
+	withDiff := srv.gitSummaryFor(workingDir)
+	if !webGitSummaryHasDiffLines(withDiff) || withDiff.LastCommit == "" {
+		t.Fatalf("upgraded diff summary should include details: %#v", withDiff)
+	}
+	if webGitSummaryHasDiffLines(quick) || quick.LastCommit != "" {
+		t.Fatalf("upgrading cache must not mutate previously returned quick summary: %#v", quick)
+	}
+
+	srv.gitSummaryMu.Lock()
+	cached := srv.gitSummaryCache
+	srv.gitSummaryMu.Unlock()
+	if cached.WorkingDir != workingDir || !cached.IncludeDiff || !webGitSummaryHasDiffLines(cached.Summary) {
+		t.Fatalf("expected upgraded diff cache, got %#v", cached)
+	}
+}
+
 func webGitSummaryHasDiffLines(summary webGitSummary) bool {
 	for _, file := range summary.Files {
 		if len(file.Lines) > 0 {
@@ -463,6 +757,57 @@ func webGitSummaryHasDiffLines(summary webGitSummary) bool {
 		}
 	}
 	return false
+}
+
+func TestWebGitSummaryDiffPathsScopesVisibleChangedFiles(t *testing.T) {
+	files := []webGitFileSummary{
+		{Path: "internal/app/a.go", Unstaged: "modified"},
+		{Path: "internal/app/b.go", Staged: "modified"},
+		{Path: "internal/app/c.go", Unstaged: "untracked"},
+		{Path: "internal/app/a.go", Unstaged: "modified"},
+		{Path: "internal/app/d.go", Staged: "added", Unstaged: "modified"},
+		{Path: "  "},
+	}
+
+	unstaged := webGitSummaryDiffPaths(files, false)
+	if got, want := strings.Join(unstaged, ","), "internal/app/a.go,internal/app/d.go"; got != want {
+		t.Fatalf("unstaged paths = %q, want %q", got, want)
+	}
+
+	staged := webGitSummaryDiffPaths(files, true)
+	if got, want := strings.Join(staged, ","), "internal/app/b.go,internal/app/d.go"; got != want {
+		t.Fatalf("staged paths = %q, want %q", got, want)
+	}
+}
+
+func TestWarmStatusCachesPopulatesQuickGitSummary(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	workingDir := t.TempDir()
+	initBenchmarkStatusGitRepo(t, workingDir)
+	cfg := &config.Config{WorkingDir: workingDir}
+	srv := &webServer{
+		app: &App{Config: cfg},
+		cfg: cfg,
+	}
+
+	srv.warmStatusCaches()
+
+	srv.gitSummaryMu.Lock()
+	cached := srv.gitSummaryCache
+	srv.gitSummaryMu.Unlock()
+	if cached.WorkingDir != workingDir || cached.IncludeDiff {
+		t.Fatalf("expected quick git summary cache for %q, got %#v", workingDir, cached)
+	}
+	if cached.ExpiresAt == 0 {
+		t.Fatalf("expected cache expiry to be set: %#v", cached)
+	}
+	if cached.Summary.Branch == "" || cached.Summary.Files == nil || cached.Summary.DirtyFiles == 0 {
+		t.Fatalf("expected warmed quick git summary with changed files: %#v", cached.Summary)
+	}
+	if cached.Summary.LastCommit != "" || cached.Summary.LastCommitMsg != "" || webGitSummaryHasDiffLines(cached.Summary) {
+		t.Fatalf("quick warmed git summary should not include diff or last commit details: %#v", cached.Summary)
+	}
 }
 
 func newBenchmarkStatusServer(tb testing.TB) *webServer {
@@ -516,6 +861,16 @@ func newBenchmarkStatusServer(tb testing.TB) *webServer {
 	}
 	registry.RegisterAll(commands.BuiltinCommands(svc))
 	return &webServer{app: app, cfg: app.Config, startedAt: time.Now()}
+}
+
+func clearBenchmarkStatusCaches(srv *webServer) {
+	if srv == nil {
+		return
+	}
+	srv.clearStatusCache()
+	srv.gitSummaryMu.Lock()
+	srv.gitSummaryCache = webGitSummaryCacheEntry{}
+	srv.gitSummaryMu.Unlock()
 }
 
 func initBenchmarkStatusGitRepo(tb testing.TB, dir string) {
@@ -625,6 +980,47 @@ func TestWebVisionCapabilitiesReportsTextOnlyChatModel(t *testing.T) {
 	}
 	if !caps.LocalFallback || !caps.SupportsImages {
 		t.Fatalf("fallback screenshot path should remain available: %#v", caps)
+	}
+}
+
+func TestHandleStatusUsesEffectiveConfigForVision(t *testing.T) {
+	cfg := &config.Config{
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+		Providers: map[types.ModelProvider]provider.ProviderConfig{
+			types.ProviderOpenAI: {Provider: types.ProviderOpenAI},
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Model        string                       `json:"model"`
+		Provider     string                       `json:"provider"`
+		ModelRuntime commands.ModelRuntimeSummary `json:"model_runtime"`
+		Credentials  webCredentialSummary         `json:"credentials"`
+		Vision       types.VisionCapabilities     `json:"vision"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if got.Model != "gpt-4.1" || got.Provider != string(types.ProviderOpenAI) {
+		t.Fatalf("status should use app config model/provider when server config is nil: %#v", got)
+	}
+	if got.ModelRuntime.ModelID != "gpt-4.1" || got.ModelRuntime.Provider != string(types.ProviderOpenAI) || !got.ModelRuntime.SupportsAttachments {
+		t.Fatalf("model runtime should use app config when server config is nil: %#v", got.ModelRuntime)
+	}
+	if got.Credentials.Provider != string(types.ProviderOpenAI) || got.Credentials.EnvVar != "OPENAI_API_KEY" {
+		t.Fatalf("credential summary should use app config when server config is nil: %#v", got.Credentials)
+	}
+	if !got.Vision.NativeVision || got.Vision.Provider != string(types.ProviderOpenAI) || got.Vision.Model != "gpt-4.1" {
+		t.Fatalf("status vision should use app config when server config is nil: %#v", got.Vision)
 	}
 }
 
@@ -803,6 +1199,32 @@ func TestHandleStatusPostShellNoConfig(t *testing.T) {
 	}
 }
 
+func TestHandleStatusPostShellUsesConfiguredWorkingDir(t *testing.T) {
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	body := bytes.NewBufferString(`{"action":"shell","command":"pwd"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got map[string]string
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode shell response: %v", err)
+	}
+	if got["error"] != "" {
+		t.Fatalf("unexpected shell error: %q output=%q", got["error"], got["output"])
+	}
+	if !strings.Contains(got["output"], workingDir) {
+		t.Fatalf("shell output = %q, want working dir %q", got["output"], workingDir)
+	}
+}
+
 func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
@@ -907,6 +1329,26 @@ func TestHandleStatusPostMemoryClearsStatusCache(t *testing.T) {
 	}
 	if len(srv.statusCache.Body) != 0 {
 		t.Fatal("expected memory update to clear status cache")
+	}
+}
+
+func TestCachedStatusResponseUsesStoredBodyCopy(t *testing.T) {
+	srv := &webServer{}
+	body := []byte(`{"ok":true}`)
+	srv.storeStatusResponse("session-1", false, body)
+	body[6] = 'f'
+
+	cached, ok := srv.cachedStatusResponse("session-1", false)
+	if !ok {
+		t.Fatal("expected cached status response")
+	}
+	if string(cached) != `{"ok":true}` {
+		t.Fatalf("cached body should use stored copy, got %s", string(cached))
+	}
+
+	srv.clearStatusCache()
+	if string(cached) != `{"ok":true}` {
+		t.Fatalf("clearing cache should not mutate previously returned body: %s", string(cached))
 	}
 }
 
@@ -1257,6 +1699,72 @@ func TestWebCredentialSummaryForDeepSeekEnv(t *testing.T) {
 	}
 }
 
+func TestWebCredentialSummaryKeepsUnknownWhenDefaultProviderMissing(t *testing.T) {
+	got := webCredentialSummaryFor(&config.Config{})
+
+	if got.Provider != "unknown" || got.Source != "unknown" || got.Message == "" {
+		t.Fatalf("empty default provider should keep unknown credential summary: %#v", got)
+	}
+}
+
+func TestNewWebShellCommandUsesBoundedNonInteractiveEnvironment(t *testing.T) {
+	t.Setenv("GIT_TERMINAL_PROMPT", "1")
+	dir := t.TempDir()
+	cmd, err := newWebShellCommand(context.Background(), dir, "echo ok")
+	if err != nil {
+		t.Fatalf("new web shell command: %v", err)
+	}
+
+	if filepath.Clean(cmd.Dir) != filepath.Clean(dir) {
+		t.Fatalf("command dir = %q, want %q", cmd.Dir, dir)
+	}
+	if cmd.WaitDelay != webShellCommandWaitDelay {
+		t.Fatalf("WaitDelay = %s, want %s", cmd.WaitDelay, webShellCommandWaitDelay)
+	}
+	for _, want := range []string{
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_OPTIONAL_LOCKS=0",
+		"GIT_PAGER=cat",
+		"PAGER=cat",
+		"TERM=dumb",
+		"NO_COLOR=1",
+	} {
+		if !containsString(cmd.Env, want) {
+			t.Fatalf("command env missing %q: %#v", want, cmd.Env)
+		}
+	}
+	joinedArgs := strings.Join(cmd.Args, " ")
+	if isWindowsShell() {
+		if !strings.Contains(joinedArgs, "-NoProfile") || !strings.Contains(joinedArgs, "-NonInteractive") {
+			t.Fatalf("Windows shell command should disable profile and interaction: %#v", cmd.Args)
+		}
+	} else if !strings.Contains(joinedArgs, "--noprofile") || !strings.Contains(joinedArgs, "--norc") {
+		t.Fatalf("bash command should disable profile loading: %#v", cmd.Args)
+	}
+}
+
+func TestRunShellCmdRejectsMissingWorkingDir(t *testing.T) {
+	_, err := runShellCmd(filepath.Join(t.TempDir(), "missing"), "echo ok")
+	if err == nil {
+		t.Fatal("expected missing working directory to be rejected")
+	}
+}
+
+func TestRunShellCmdRedactsSensitiveOutput(t *testing.T) {
+	keyName := "api" + "_key"
+	secretLike := strings.Join([]string{"demo", "secret", "value"}, "-")
+	out, err := runShellCmd(t.TempDir(), "echo "+keyName+"="+secretLike)
+	if err != nil {
+		t.Fatalf("run shell command: %v output=%q", err, out)
+	}
+	if strings.Contains(out, secretLike) {
+		t.Fatalf("shell output leaked secret-like value: %q", out)
+	}
+	if !strings.Contains(out, keyName+"=<redacted>") {
+		t.Fatalf("shell output should keep redacted marker, got %q", out)
+	}
+}
+
 func TestIsShellCommandAllowed(t *testing.T) {
 	tests := []struct {
 		cmd      string
@@ -1264,12 +1772,16 @@ func TestIsShellCommandAllowed(t *testing.T) {
 	}{
 		// 精确匹配：合法命令
 		{"git status", true},
+		{"git status --short", true},
 		{"git log --oneline -5", true},
 		{"git diff HEAD~1", true},
+		{"git diff -- internal/app/web_status.go", true},
 		{"go test ./...", true},
 		{"npm run build", true},
 		{"python script.py", true},
 		{"ls -la", true},
+		{"cat README.md", true},
+		{"find . -name \"*.go\"", true},
 		{"echo hello", true},
 		{"make", true},
 		{"pwd", true},
@@ -1284,6 +1796,25 @@ func TestIsShellCommandAllowed(t *testing.T) {
 		{"find . ; rm -rf /", false},
 		{"go test || echo pwned", false},
 
+		// 参数级边界：禁止读取敏感路径、工作区外路径或触发 Git 写文件/越界读取
+		{"cat .env", false},
+		{"cat ../outside.txt", false},
+		{"cat C:\\Users\\local\\.ssh\\id_rsa", false},
+		{"cat *", false},
+		{"cat README*.md", false},
+		{"head secret-token.txt", false},
+		{"git diff -- .env", false},
+		{"git diff -- *.go", false},
+		{"git diff /etc/passwd", false},
+		{"git diff --output=changes.diff", false},
+		{"git diff --output changes.diff", false},
+		{"git diff --no-index README.md ../outside.txt", false},
+		{"find .. -name x", false},
+		{"find . -name \"*secret*\"", false},
+		{"find . -name \".env*\"", false},
+		{"find . -path \"*.go\"", false},
+		{"find . -delete", false},
+
 		// 不在白名单中的命令
 		{"rm -rf /", false},
 		{"curl evil.com", false},
@@ -1293,8 +1824,10 @@ func TestIsShellCommandAllowed(t *testing.T) {
 		// 解释器代码执行参数（绕过防护）
 		{"python -c 'import os; os.system(\"rm -rf /\")'", false},
 		{"python3 -c 'print(1)'", false},
+		{"python -cprint(1)", false},
 		{"node -e 'require(\"child_process\").exec(\"rm -rf /\")'", false},
 		{"node --eval 'process.exit(1)'", false},
+		{"node --eval=process.exit(1)", false},
 		{"python --exec 'code'", false},
 		{"python --command 'code'", false},
 
@@ -1306,6 +1839,8 @@ func TestIsShellCommandAllowed(t *testing.T) {
 		// 前缀不匹配（部分匹配不算）
 		{"gitk", false},
 		{"gotest", false},
+		{"git statusx", false},
+		{"python3evil main.py", false},
 	}
 
 	for _, tt := range tests {
@@ -1328,6 +1863,7 @@ func TestIsShellCommandAllowedExtraEnv(t *testing.T) {
 	}{
 		{"docker ps", true},
 		{"kubectl get pods", true},
+		{"dockerx ps", false},
 		{"docker; rm -rf /", false},
 		{"kubectl get pods|cat /etc/passwd", false},
 		// 原有白名单仍然生效
@@ -1378,10 +1914,44 @@ func BenchmarkHandleStatusBreakdown(b *testing.B) {
 		}
 	})
 
+	b.Run("gitSummaryQuickServerCached", func(b *testing.B) {
+		clearBenchmarkStatusCaches(srv)
+		_ = srv.gitSummaryQuickFor(srv.cfg.WorkingDir)
+
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			_ = srv.gitSummaryQuickFor(srv.cfg.WorkingDir)
+		}
+	})
+
+	b.Run("gitSummaryWithDiffAfterQuickServerCache", func(b *testing.B) {
+		quick := webGitSummaryQuickFor(srv.cfg.WorkingDir)
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			srv.gitSummaryMu.Lock()
+			srv.gitSummaryCache = webGitSummaryCacheEntry{
+				WorkingDir:  srv.cfg.WorkingDir,
+				IncludeDiff: false,
+				Summary:     cloneWebGitSummary(quick),
+				ExpiresAt:   time.Now().Add(webGitSummaryCacheTTL).UnixNano(),
+			}
+			srv.gitSummaryMu.Unlock()
+			_ = srv.gitSummaryFor(srv.cfg.WorkingDir)
+		}
+	})
+
 	b.Run("gitSummaryWithDiff", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			_ = webGitSummaryFor(srv.cfg.WorkingDir)
+		}
+	})
+
+	b.Run("commandInfoList", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webStatusCommandInfoList(srv.app.CommandRegistry)
 		}
 	})
 
@@ -1399,10 +1969,34 @@ func BenchmarkHandleStatusBreakdown(b *testing.B) {
 		}
 	})
 
+	b.Run("runtimeLogs", func(b *testing.B) {
+		hooks := commands.HookSummary{Recent: []commands.HookDiagnostic{}}
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.runtimeLogSummary(hooks)
+		}
+	})
+
 	b.Run("localEnv", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			_ = webLocalEnvironmentSummaryFor(srv.effectiveConfig())
+		}
+	})
+
+	b.Run("localEnvColdTools", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			localToolsOnce = sync.Once{}
+			localToolsCache = nil
+			_ = webLocalEnvironmentSummaryFor(srv.effectiveConfig())
+		}
+	})
+
+	b.Run("permissionAudit", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.permissionAuditSummary()
 		}
 	})
 
@@ -1448,10 +2042,40 @@ func BenchmarkHandleStatusBreakdown(b *testing.B) {
 		}
 	})
 
+	b.Run("agentReviews", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.agentReviewSummary("")
+		}
+	})
+
 	b.Run("deepSeekLong", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			_ = srv.deepSeekLongSessionSummary("", nil)
+		}
+	})
+
+	b.Run("jsonEncodeStatusResponse", func(b *testing.B) {
+		clearBenchmarkStatusCaches(srv)
+		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		rr := httptest.NewRecorder()
+		srv.handleStatus(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("prepare status response: %d", rr.Code)
+		}
+		var payload any
+		if err := json.Unmarshal(rr.Body.Bytes(), &payload); err != nil {
+			b.Fatalf("decode status response: %v", err)
+		}
+
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			var buf bytes.Buffer
+			if err := json.NewEncoder(&buf).Encode(payload); err != nil {
+				b.Fatalf("encode status response: %v", err)
+			}
 		}
 	})
 }

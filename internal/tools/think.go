@@ -29,7 +29,7 @@ func (t *ThinkTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 
 	// Think tool just records the thought, returns it as content
 	return types.ToolResult{
-		Content:    thought,
+		Content:    "Thought recorded: " + redactedRuntimeValueSummary(thought),
 		ToolCallID: toolCtx.CallID,
 	}, nil
 }

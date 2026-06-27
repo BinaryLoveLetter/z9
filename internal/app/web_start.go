@@ -103,8 +103,8 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	}
 	useLocalRunner := plan.runHarness && s.localRunnerEnabled()
 	plan.metadata["runner_plan"] = webRunnerPlanForStart(env, plan.runHarness, useLocalRunner)
-	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
-		plan.metadata["working_dir"] = s.app.Config.WorkingDir
+	if workingDir, ok := s.configuredWorkingDir(); ok {
+		plan.metadata["working_dir"] = workingDir
 	}
 	if strings.TrimSpace(req.SessionID) != "" {
 		plan.metadata["session_id"] = req.SessionID
@@ -192,10 +192,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 		return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
 	}
 
-	maxTurns := 0
-	if s.app.Config != nil {
-		maxTurns = s.app.Config.MaxTurns
-	}
+	maxTurns := s.webStartMaxTurns()
 	h, _, err := s.createWebHarness(&req.SessionID, maxTurns)
 	if err != nil {
 		slog.Error("web.start.new_harness_failed",
@@ -319,11 +316,8 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 	}
 	runnerCtx, runnerCancel := context.WithCancel(ctx)
 	local := runner.NewLocalRunner(func(ctx context.Context, spec runner.Spec) (runner.LocalHarness, error) {
-		maxTurns := 0
+		maxTurns := s.webStartMaxTurns()
 		var database webSessionPermissionStore
-		if s != nil && s.app != nil && s.app.Config != nil {
-			maxTurns = s.app.Config.MaxTurns
-		}
 		if s != nil && s.app != nil {
 			database = s.app.DB
 		}
@@ -530,6 +524,13 @@ func (s *webServer) createWebHarness(sessionID *string, maxTurns int) (webHarnes
 	return s.app.NewHarness(sessionID, maxTurns)
 }
 
+func (s *webServer) webStartMaxTurns() int {
+	if cfg := s.effectiveConfig(); cfg != nil && cfg.MaxTurns > 0 {
+		return cfg.MaxTurns
+	}
+	return 0
+}
+
 func (s *webServer) localRunnerEnabled() bool {
 	if s == nil || s.settings == nil {
 		return false
@@ -541,16 +542,8 @@ func (s *webServer) localRunnerEnabled() bool {
 
 func (s *webServer) runnerEnvironmentForPlan(metadata map[string]any) runner.Environment {
 	workingDir := ""
-	if s != nil {
-		if s.cfg != nil {
-			workingDir = strings.TrimSpace(s.cfg.WorkingDir)
-		}
-		if workingDir == "" && s.app != nil && s.app.Config != nil {
-			workingDir = strings.TrimSpace(s.app.Config.WorkingDir)
-		}
-		if s.app != nil && s.app.CommandServices != nil && strings.TrimSpace(s.app.CommandServices.WorkingDir) != "" {
-			workingDir = strings.TrimSpace(s.app.CommandServices.WorkingDir)
-		}
+	if configured, ok := s.configuredWorkingDir(); ok {
+		workingDir = configured
 	}
 	var profile types.EnvironmentProfile
 	if s != nil && s.app != nil && s.app.DB != nil {
@@ -770,11 +763,8 @@ func (s *webServer) attachGoalStepRunMetadata(metadata map[string]any, plan *web
 }
 
 func (s *webServer) validationStrategyForIntent(intent taskIntent) validationStrategy {
-	if s == nil || s.app == nil || s.app.Config == nil {
-		return inferValidationStrategy(intent, nil)
-	}
-	workingDir := strings.TrimSpace(s.app.Config.WorkingDir)
-	if workingDir == "" {
+	workingDir, ok := s.configuredWorkingDir()
+	if !ok {
 		return inferValidationStrategy(intent, nil)
 	}
 	return inferValidationStrategy(intent, webGitChangedPaths(webGitSummaryFor(workingDir)))
@@ -797,14 +787,14 @@ func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []str
 
 func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages []types.Message, input string) commands.CommandContext {
 	workingDir := ""
+	if configured, ok := s.configuredWorkingDir(); ok {
+		workingDir = configured
+	}
 	services := (*commands.ServiceContext)(nil)
-	if s.app != nil {
+	if s != nil && s.app != nil {
 		if s.app.CommandServices != nil {
 			svcCopy := *s.app.CommandServices
 			services = &svcCopy
-		}
-		if s.app.Config != nil {
-			workingDir = s.app.Config.WorkingDir
 		}
 	}
 	if services != nil {

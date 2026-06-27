@@ -49,7 +49,7 @@ func (t *TodoTool) createTask(input map[string]any) (types.ToolResult, error) {
 	// For now, just acknowledge the task creation
 	// In a real implementation, this would store the task
 	return types.ToolResult{
-		Content: fmt.Sprintf("Task created: %s", title),
+		Content: fmt.Sprintf("Task created: %s", redactedRuntimeValueSummary(title)),
 	}, nil
 }
 

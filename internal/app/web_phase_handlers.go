@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -43,19 +42,66 @@ func findArtifactByThread(s *webServer, sessionID, threadID string) (*agent.RunA
 	if err != nil {
 		return nil, err
 	}
-	for _, evt := range events {
+	return latestRunArtifactFromEvents(events, threadID)
+}
+
+func latestRunArtifactFromEvents(events []types.SessionEvent, threadID string) (*agent.RunArtifact, error) {
+	for i := len(events) - 1; i >= 0; i-- {
+		evt := events[i]
 		if evt.Type == types.SessionEventRunArtifact && evt.ThreadID == threadID {
-			return agent.RunArtifactFromJSON(evt.Data)
+			artifact, err := agent.RunArtifactFromJSON(evt.Data)
+			if err != nil {
+				return nil, err
+			}
+			return artifact, nil
 		}
 	}
 	return nil, fmt.Errorf("artifact not found")
 }
 
+func latestRunArtifactsFromEvents(events []types.SessionEvent, threadID string) []*agent.RunArtifact {
+	var artifacts []*agent.RunArtifact
+	seen := map[string]bool{}
+	for i := len(events) - 1; i >= 0; i-- {
+		evt := events[i]
+		if evt.Type != types.SessionEventRunArtifact {
+			continue
+		}
+		if threadID != "" && evt.ThreadID != threadID {
+			continue
+		}
+		if seen[evt.ThreadID] {
+			continue
+		}
+		a, err := agent.RunArtifactFromJSON(evt.Data)
+		if err != nil {
+			continue
+		}
+		seen[evt.ThreadID] = true
+		artifacts = append(artifacts, a)
+	}
+	return artifacts
+}
+
 func (s *webServer) phaseWorkingDir() (string, bool) {
-	if s == nil || s.app == nil || s.app.Config == nil || strings.TrimSpace(s.app.Config.WorkingDir) == "" {
+	return s.configuredWorkingDir()
+}
+
+func (s *webServer) configuredWorkingDir() (string, bool) {
+	if s == nil {
 		return "", false
 	}
-	return s.app.Config.WorkingDir, true
+	if s.app != nil && s.app.CommandServices != nil {
+		if workingDir := strings.TrimSpace(s.app.CommandServices.WorkingDir); workingDir != "" {
+			return workingDir, true
+		}
+	}
+	if cfg := s.effectiveConfig(); cfg != nil {
+		if workingDir := strings.TrimSpace(cfg.WorkingDir); workingDir != "" {
+			return workingDir, true
+		}
+	}
+	return "", false
 }
 
 // ============================================================================
@@ -86,20 +132,7 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	var artifacts []*agent.RunArtifact
-	for _, evt := range events {
-		if evt.Type != types.SessionEventRunArtifact {
-			continue
-		}
-		if threadID != "" && evt.ThreadID != threadID {
-			continue
-		}
-		a, err := agent.RunArtifactFromJSON(evt.Data)
-		if err != nil {
-			continue
-		}
-		artifacts = append(artifacts, a)
-	}
+	artifacts := safeAgentArtifactsForWeb(latestRunArtifactsFromEvents(events, threadID))
 	if artifacts == nil {
 		artifacts = []*agent.RunArtifact{}
 	}
@@ -108,6 +141,66 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 		"artifacts": artifacts,
 		"count":     len(artifacts),
 	})
+}
+
+func safeAgentArtifactsForWeb(artifacts []*agent.RunArtifact) []*agent.RunArtifact {
+	if len(artifacts) == 0 {
+		return artifacts
+	}
+	out := make([]*agent.RunArtifact, 0, len(artifacts))
+	for _, art := range artifacts {
+		if art == nil {
+			continue
+		}
+		clone := *art
+		clone.DiffFiles = safeAgentArtifactFiles(clone.DiffFiles)
+		clone.FilesModified = safeAgentArtifactFiles(clone.FilesModified)
+		clone.FilesCreated = safeAgentArtifactFiles(clone.FilesCreated)
+		clone.FilesDeleted = safeAgentArtifactFiles(clone.FilesDeleted)
+		out = append(out, &clone)
+	}
+	return out
+}
+
+func safeAgentArtifactFiles(files []string) []string {
+	if len(files) == 0 {
+		return files
+	}
+	out := make([]string, 0, len(files))
+	seen := map[string]bool{}
+	for _, file := range files {
+		rel, ok := safeAgentArtifactFile(file)
+		if !ok || seen[rel] {
+			continue
+		}
+		seen[rel] = true
+		out = append(out, rel)
+	}
+	return out
+}
+
+func safeAgentArtifactFile(path string) (string, bool) {
+	raw := strings.TrimSpace(path)
+	if raw == "" {
+		return "", false
+	}
+	slashed := filepath.ToSlash(raw)
+	if filepath.IsAbs(raw) || filepath.IsAbs(filepath.FromSlash(slashed)) || strings.HasPrefix(slashed, "/") || strings.HasPrefix(slashed, "~") || strings.Contains(slashed, ":") {
+		return "", false
+	}
+	rel := strings.Trim(slashed, "/")
+	if rel == "" {
+		return "", false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if part == "" || part == "." || part == ".." {
+			return "", false
+		}
+	}
+	if webReviewBlockedRel(rel) {
+		return "", false
+	}
+	return rel, true
 }
 
 // ============================================================================
@@ -206,7 +299,15 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
-	if err != nil || art.Worktree == "" {
+	if err != nil {
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
+		return
+	}
+	if status, ok := reviewArtifactResolvedStatus(art); ok {
+		webJSONError(w, http.StatusConflict, "review artifact already "+status)
+		return
+	}
+	if art.Worktree == "" {
 		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
 		return
 	}
@@ -237,26 +338,15 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusBadRequest, "no safe text diff to apply")
 		return
 	}
-	cmd := exec.Command("git", "apply")
-	cmd.Dir = workingDir
-	cmd.Stdin = strings.NewReader(diff)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := runWebReviewGitCommand(workingDir, strings.NewReader(diff), "apply"); err != nil {
 		webJSONError(w, http.StatusInternalServerError, "apply failed: "+webFriendlyError(err)+" — "+vault.ScrubSecrets(string(out)))
 		return
 	}
-	for _, f := range safeFiles {
-		_, rel, pathErr := safeWorkspaceRelPath(workingDir, f)
-		if pathErr != nil {
-			webJSONError(w, http.StatusBadRequest, "invalid file path")
-			return
-		}
-		// #nosec G204 -- fixed git executable; rel is constrained by safeWorkspaceRelPath.
-		if out, err := exec.Command("git", "-C", workingDir, "add", "--", rel).CombinedOutput(); err != nil {
-			webJSONError(w, http.StatusInternalServerError, "stage failed: "+webFriendlyError(err)+" - "+vault.ScrubSecrets(string(out)))
-			return
-		}
-	}
 	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
+		return
+	}
+	if err := s.appendReviewResolutionArtifact(body.SessionID, art, "applied", "review changes applied to workspace and retained worktree removed"); err != nil {
 		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
@@ -296,7 +386,15 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
-	if err != nil || art.Worktree == "" {
+	if err != nil {
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
+		return
+	}
+	if status, ok := reviewArtifactResolvedStatus(art); ok {
+		webJSONError(w, http.StatusConflict, "review artifact already "+status)
+		return
+	}
+	if art.Worktree == "" {
 		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
 		return
 	}
@@ -304,7 +402,115 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
+	if err := s.appendReviewResolutionArtifact(body.SessionID, art, "discarded", "retained worktree discarded without applying changes"); err != nil {
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
+		return
+	}
 	webJSON(w, http.StatusOK, map[string]any{"ok": true, "discarded": true})
+}
+
+func (s *webServer) handleReviewResolve(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	type reqBody struct {
+		SessionID string `json:"session_id"`
+		ThreadID  string `json:"thread_id"`
+		Status    string `json:"status,omitempty"`
+	}
+	var body reqBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		webJSONError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.ThreadID = strings.TrimSpace(body.ThreadID)
+	body.Status = strings.TrimSpace(body.Status)
+	if body.SessionID == "" || body.ThreadID == "" {
+		webJSONError(w, http.StatusBadRequest, "session_id and thread_id required")
+		return
+	}
+	if body.Status == "" {
+		body.Status = "manual_merged"
+	}
+	if body.Status != "manual_merged" {
+		webJSONError(w, http.StatusBadRequest, "unsupported review resolution status")
+		return
+	}
+	if !validWebSessionID(body.SessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
+		return
+	}
+	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
+		return
+	}
+	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
+	if err != nil {
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
+		return
+	}
+	if status, ok := reviewArtifactResolvedStatus(art); ok {
+		webJSONError(w, http.StatusConflict, "review artifact already "+status)
+		return
+	}
+	if art.Worktree == "" {
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
+		return
+	}
+	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
+		return
+	}
+	if err := s.appendReviewResolutionArtifact(body.SessionID, art, body.Status, "review changes manually merged; retained worktree removed"); err != nil {
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
+		return
+	}
+	webJSON(w, http.StatusOK, map[string]any{
+		"ok":               true,
+		"status":           body.Status,
+		"worktree_removed": true,
+	})
+}
+
+func reviewArtifactResolvedStatus(art *agent.RunArtifact) (string, bool) {
+	if art == nil {
+		return "", false
+	}
+	switch strings.TrimSpace(art.ReviewStatus) {
+	case "applied", "discarded", "manual_merged":
+		return art.ReviewStatus, true
+	default:
+		return "", false
+	}
+}
+
+func (s *webServer) appendReviewResolutionArtifact(sessionID string, art *agent.RunArtifact, status, reason string) error {
+	if s == nil || s.app == nil || s.app.DB == nil || art == nil {
+		return fmt.Errorf("db not available")
+	}
+	resolvedAt := time.Now()
+	resolved := *art
+	resolved.Worktree = ""
+	resolved.WorktreeRetained = false
+	resolved.ReviewStatus = status
+	resolved.ReviewAction = "none"
+	resolved.ReviewReason = reason
+	resolved.ReviewResolvedAt = &resolvedAt
+	resolved.ReviewRemovedWorktree = art.Worktree
+	resolved.ReviewResolution = agent.NewReviewResolution(status, reason, &resolvedAt, art.Worktree, len(art.DiffFiles))
+	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  art.ThreadID,
+		Type:      types.SessionEventRunArtifact,
+		Data:      &resolved,
+	}); err != nil {
+		return err
+	}
+	s.clearSessionEventsCache(sessionID)
+	s.clearStatusCache()
+	return nil
 }
 
 // ============================================================================
@@ -943,11 +1149,12 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	if s == nil || s.cfg == nil || s.cfg.GitHubWebhookSecret == "" {
+	cfg := s.effectiveConfig()
+	if cfg == nil || cfg.GitHubWebhookSecret == "" {
 		webJSONError(w, http.StatusServiceUnavailable, "webhook secret not configured")
 		return
 	}
-	if !verifyGitHubSignature(r, s.cfg.GitHubWebhookSecret) {
+	if !verifyGitHubSignature(r, cfg.GitHubWebhookSecret) {
 		webJSONError(w, http.StatusUnauthorized, "invalid signature")
 		return
 	}
@@ -1067,24 +1274,23 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 	var args []string
 	switch source {
 	case "staged":
-		args = []string{"-C", root, "diff", "--cached", "--name-status"}
+		args = []string{"diff", "--cached", "--name-status"}
 	case "untracked":
-		args = []string{"-C", root, "ls-files", "--others", "--exclude-standard"}
+		args = []string{"ls-files", "--others", "--exclude-standard"}
 	case "all":
 		return appendGitFiles(
 			s.listGitChangedFiles("worktree"),
 			s.listGitChangedFiles("staged"),
 			s.listGitChangedFiles("untracked"))
 	default:
-		args = []string{"-C", root, "diff", "--name-status"}
+		args = []string{"diff", "--name-status"}
 	}
-	cmd := exec.Command("git", args...) // #nosec G204 -- fixed git executable; args are built from whitelisted change sources.
-	out, err := cmd.Output()
+	out, err := runGitSummaryCommand(root, args...)
 	if err != nil {
 		return nil
 	}
 	var files []map[string]any
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
@@ -1096,11 +1302,14 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 			kind = gitKindToLabel(parts[0])
 			name = parts[1]
 		}
+		name = latestGitNameStatusPath(name)
+		if name == "" || webWorkspaceSkipRel(name) {
+			continue
+		}
 		adds, dels := 0, 0
-		if source != "untracked" {
-			statCmd := exec.Command("git", "-C", root, "diff", "--numstat", "HEAD", "--", name) // #nosec G204 -- fixed git executable; name comes from git diff output.
-			if statOut, statErr := statCmd.Output(); statErr == nil {
-				sp := strings.Fields(strings.TrimSpace(string(statOut)))
+		if statArgs := gitNumstatArgsForChangedFileSource(source, name); len(statArgs) > 0 {
+			if statOut, statErr := runGitSummaryCommand(root, statArgs...); statErr == nil {
+				sp := strings.Fields(strings.TrimSpace(statOut))
 				if len(sp) >= 2 {
 					_, _ = fmt.Sscanf(sp[0], "%d", &adds)
 					_, _ = fmt.Sscanf(sp[1], "%d", &dels)
@@ -1115,6 +1324,22 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 		files = []map[string]any{}
 	}
 	return files
+}
+
+func gitNumstatArgsForChangedFileSource(source, name string) []string {
+	switch source {
+	case "staged":
+		return []string{"diff", "--cached", "--numstat", "--", name}
+	case "worktree", "":
+		return []string{"diff", "--numstat", "--", name}
+	default:
+		return nil
+	}
+}
+
+func latestGitNameStatusPath(name string) string {
+	parts := strings.Split(name, "\t")
+	return strings.TrimSpace(parts[len(parts)-1])
 }
 
 func gitKindToLabel(k string) string {
@@ -1155,14 +1380,14 @@ func appendGitFiles(lists ...[]map[string]any) []map[string]any {
 
 func syncApprovalMode(s *webServer, mode string) {
 	permMode := types.ModeDefault
-	if s.cfg != nil {
+	if cfg := s.effectiveConfig(); cfg != nil {
 		switch mode {
 		case "auto":
-			s.cfg.PermissionMode = types.ModeAcceptEdits
+			cfg.PermissionMode = types.ModeAcceptEdits
 		default:
-			s.cfg.PermissionMode = types.ModeDefault
+			cfg.PermissionMode = types.ModeDefault
 		}
-		permMode = s.cfg.PermissionMode
+		permMode = cfg.PermissionMode
 	}
 	if s.app != nil && s.app.PermissionEngine != nil {
 		s.app.PermissionEngine.SetMode(permMode)

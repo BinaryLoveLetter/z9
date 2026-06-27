@@ -48,7 +48,7 @@ func (t *WorkflowRunTool) Execute(ctx context.Context, input map[string]any, too
 	result := map[string]any{
 		"workflow": workflow.Name,
 		"status":   "started",
-		"params":   params,
+		"params":   redactedWorkflowValueSummary(params),
 		"steps":    workflow.Steps,
 	}
 
@@ -66,7 +66,7 @@ type WorkflowListTool struct {
 
 func NewWorkflowListTool(workingDir string) *WorkflowListTool {
 	return &WorkflowListTool{
-		BaseTool: NewBaseTool("workflow_list", GetToolDescription("workflow_list"), true, true, []schema.Field{}),
+		BaseTool:   NewBaseTool("workflow_list", GetToolDescription("workflow_list"), true, true, []schema.Field{}),
 		workingDir: workingDir,
 	}
 }
@@ -113,7 +113,7 @@ func (t *WorkflowSearchTool) Execute(ctx context.Context, input map[string]any, 
 
 	// 构建结果
 	result := map[string]any{
-		"keyword":   keyword,
+		"keyword":   redactedRuntimeValueSummary(keyword),
 		"total":     len(workflows),
 		"workflows": workflows,
 	}
@@ -164,17 +164,17 @@ func (t *WorkflowInfoTool) Execute(ctx context.Context, input map[string]any, to
 
 // Workflow 工作流
 type Workflow struct {
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	Tags        []string    `json:"tags"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Tags        []string       `json:"tags"`
 	Steps       []WorkflowStep `json:"steps"`
 }
 
 // WorkflowStep 工作流步骤
 type WorkflowStep struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Tool        string `json:"tool"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Tool        string         `json:"tool"`
 	Params      map[string]any `json:"params,omitempty"`
 }
 
@@ -344,4 +344,11 @@ func FormatWorkflow(workflow Workflow) string {
 func WorkflowToJSON(workflow Workflow) string {
 	data, _ := json.MarshalIndent(workflow, "", "  ")
 	return string(data)
+}
+
+func redactedWorkflowValueSummary(value any) any {
+	if value == nil {
+		return nil
+	}
+	return redactedRuntimeValueSummary(value)
 }

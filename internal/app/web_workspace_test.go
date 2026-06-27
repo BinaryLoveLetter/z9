@@ -108,6 +108,26 @@ func TestWebHistoryPersistsByProject(t *testing.T) {
 	}
 }
 
+func TestWebWorkingDirUsesAppConfigWhenServerConfigMissing(t *testing.T) {
+	dataDir := t.TempDir()
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{Config: &config.Config{
+		DataDir:    dataDir,
+		WorkingDir: workingDir,
+	}}}
+
+	if got := srv.webWorkingDir(); got != workingDir {
+		t.Fatalf("webWorkingDir() = %q, want app config working dir %q", got, workingDir)
+	}
+	path := srv.historyStorePath()
+	if path == "" {
+		t.Fatal("expected history store path from app config")
+	}
+	if !strings.HasPrefix(filepath.Clean(path), filepath.Clean(filepath.Join(dataDir, "web-history"))) {
+		t.Fatalf("history store path should use app config data dir, got %q", path)
+	}
+}
+
 func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
 	skipRealGitIntegrationInShort(t)
 	dir := t.TempDir()
@@ -262,6 +282,12 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "secret-token.txt"), []byte("secret\n"), 0600); err != nil {
 		t.Fatalf("write blocked file: %v", err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "credentials.json"), []byte("{}\n"), 0600); err != nil {
+		t.Fatalf("write credentials file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "private.key"), []byte("local key placeholder\n"), 0600); err != nil {
+		t.Fatalf("write key placeholder: %v", err)
+	}
 	if err := os.Mkdir(filepath.Join(dir, ".git"), 0700); err != nil {
 		t.Fatalf("mkdir git: %v", err)
 	}
@@ -295,10 +321,35 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 	if !got.OK || !workspaceEntryExists(got.Entries, "README.md") {
 		t.Fatalf("expected README in tree: %#v", got)
 	}
-	for _, blocked := range []string{".env", ".alaric.toml", "secret-token.txt", ".git", ".git/config", "opencode", "node_modules", "dist", "coverage", ".alaric", ".claude"} {
+	for _, blocked := range []string{".env", ".alaric.toml", "secret-token.txt", "credentials.json", "private.key", ".git", ".git/config", "opencode", "node_modules", "dist", "coverage", ".alaric", ".claude"} {
 		if workspaceEntryExists(got.Entries, blocked) {
 			t.Fatalf("sensitive path %q should not be exposed: %#v", blocked, got.Entries)
 		}
+	}
+}
+
+func TestSafeWorkspaceRelPathRejectsSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	outsideFile := filepath.Join(outside, "target.txt")
+	if err := os.WriteFile(outsideFile, []byte("outside\n"), 0600); err != nil {
+		t.Fatalf("write outside file: %v", err)
+	}
+
+	dirLink := filepath.Join(root, "outside-dir")
+	if err := os.Symlink(outside, dirLink); err != nil {
+		t.Skipf("symlink not available in this environment: %v", err)
+	}
+	if _, _, err := safeWorkspaceRelPath(root, "outside-dir/target.txt"); err == nil {
+		t.Fatal("expected symlinked directory escape to be rejected")
+	}
+
+	fileLink := filepath.Join(root, "outside-file.txt")
+	if err := os.Symlink(outsideFile, fileLink); err != nil {
+		t.Skipf("file symlink not available in this environment: %v", err)
+	}
+	if _, _, err := safeWorkspaceRelPath(root, "outside-file.txt"); err == nil {
+		t.Fatal("expected symlinked file escape to be rejected")
 	}
 }
 
@@ -1257,6 +1308,63 @@ func TestHandleGitDiffEndpointSupportsSourceSelection(t *testing.T) {
 	}
 }
 
+func TestHandleGitDiffEndpointListStatsRespectSourceSelection(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, dir, "config", "user.name", "Test User")
+	path := filepath.Join(dir, "mixed.txt")
+	if err := os.WriteFile(path, []byte("base\n"), 0600); err != nil {
+		t.Fatalf("write base: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "mixed.txt")
+	runWebGitTestCommand(t, dir, "commit", "-m", "base")
+	if err := os.WriteFile(path, []byte("base\nstaged\n"), 0600); err != nil {
+		t.Fatalf("write staged: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "mixed.txt")
+	if err := os.WriteFile(path, []byte("base\nstaged\nworktree\n"), 0600); err != nil {
+		t.Fatalf("write worktree: %v", err)
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	readFile := func(source string) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/git/diff?source="+source, nil)
+		rr := httptest.NewRecorder()
+		srv.handleGitDiff(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s unexpected status: %d body=%s", source, rr.Code, rr.Body.String())
+		}
+		var got struct {
+			OK    bool             `json:"ok"`
+			Files []map[string]any `json:"files"`
+		}
+		if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+			t.Fatalf("decode %s files: %v", source, err)
+		}
+		if !got.OK {
+			t.Fatalf("expected ok %s response: %#v", source, got)
+		}
+		for _, item := range got.Files {
+			if name, _ := item["file"].(string); name == "mixed.txt" {
+				return item
+			}
+		}
+		t.Fatalf("%s changed files missing mixed.txt: %#v", source, got.Files)
+		return nil
+	}
+
+	for _, source := range []string{"worktree", "staged"} {
+		item := readFile(source)
+		if item["additions"] != float64(1) || item["deletions"] != float64(0) {
+			t.Fatalf("%s stats should describe only that source, got %#v", source, item)
+		}
+	}
+}
+
 func TestHandleGitDiffEndpointListsRealChangedFilesOnly(t *testing.T) {
 	skipRealGitIntegrationInShort(t)
 
@@ -1307,6 +1415,69 @@ func TestHandleGitDiffEndpointListsRealChangedFilesOnly(t *testing.T) {
 	for _, item := range got.Files {
 		if file, _ := item["file"].(string); strings.Contains(file, "warning:") {
 			t.Fatalf("warning text leaked into files payload: %#v", got.Files)
+		}
+	}
+}
+
+func TestHandleGitDiffEndpointSkipsSensitiveChangedFiles(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, dir, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("base\n"), 0600); err != nil {
+		t.Fatalf("write safe: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("placeholder\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "safe.txt", ".env")
+	runWebGitTestCommand(t, dir, "commit", "-m", "base")
+	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("base\nchanged\n"), 0600); err != nil {
+		t.Fatalf("modify safe: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("changed\n"), 0600); err != nil {
+		t.Fatalf("modify env: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "secret-token.txt"), []byte("placeholder\n"), 0600); err != nil {
+		t.Fatalf("write sensitive untracked: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "credentials.json"), []byte("{}\n"), 0600); err != nil {
+		t.Fatalf("write sensitive credentials: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "private.key"), []byte("local key placeholder\n"), 0600); err != nil {
+		t.Fatalf("write sensitive key placeholder: %v", err)
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/git/diff?source=all", nil)
+	rr := httptest.NewRecorder()
+	srv.handleGitDiff(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK    bool             `json:"ok"`
+		Files []map[string]any `json:"files"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode files: %v", err)
+	}
+	if !got.OK {
+		t.Fatalf("expected ok response: %#v", got)
+	}
+	names := map[string]bool{}
+	for _, item := range got.Files {
+		name, _ := item["file"].(string)
+		names[name] = true
+	}
+	if !names["safe.txt"] {
+		t.Fatalf("expected safe file in changed files, got %#v", got.Files)
+	}
+	for _, blocked := range []string{".env", "secret-token.txt", "credentials.json", "private.key"} {
+		if names[blocked] {
+			t.Fatalf("sensitive changed file %q should not be listed: %#v", blocked, got.Files)
 		}
 	}
 }

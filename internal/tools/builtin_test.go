@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,11 +30,147 @@ func TestResolveSafePath_AllowsInsideRoot(t *testing.T) {
 	}
 }
 
+func TestResolveSafePath_RejectsSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	linkPath := filepath.Join(root, "outside-link")
+	if err := os.Symlink(outside, linkPath); err != nil {
+		t.Skipf("当前环境不支持创建符号链接: %v", err)
+	}
+
+	if _, err := resolveSafePath(root, filepath.Join("outside-link", "leak.txt")); err == nil {
+		t.Fatal("应拒绝通过符号链接访问工作目录外路径")
+	}
+}
+
 func TestBashPermissions_AllowGoTest(t *testing.T) {
 	tool := NewBashTool(t.TempDir())
 	decision := tool.CheckPermissions(map[string]any{"command": "go test ./..."}, types.ToolContext{})
 	if decision.Behavior != "allow" {
 		t.Fatalf("go test 应允许，得到 %s", decision.Behavior)
+	}
+}
+
+func TestBashPermissions_DenyDangerousBashCommands(t *testing.T) {
+	tool := NewBashTool(t.TempDir())
+	cases := []string{
+		"git push origin main",
+		"git status; rm -rf /",
+		`powershell -Command "Remove-Item -Recurse -Force ."`,
+	}
+
+	for _, command := range cases {
+		decision := tool.CheckPermissions(map[string]any{"command": command}, types.ToolContext{})
+		if decision.Behavior != "deny" {
+			t.Fatalf("%q 应被 bash 权限拒绝，得到 %s", command, decision.Behavior)
+		}
+	}
+}
+
+func TestBashTool_PreparesNonInteractiveCommand(t *testing.T) {
+	root := t.TempDir()
+	tool := NewBashTool(root)
+	runtime := &recordingRuntime{prepareErr: errors.New("stop before exec")}
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"command": "git status",
+	}, types.ToolContext{Runtime: runtime})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "沙箱拒绝命令") {
+		t.Fatalf("expected runtime rejection after command preparation, got %#v", result)
+	}
+	if runtime.lastCommand == nil {
+		t.Fatal("runtime did not receive prepared command")
+	}
+	if runtime.lastCommand.Dir == "" || !filepath.IsAbs(runtime.lastCommand.Dir) {
+		t.Fatalf("command dir should be absolute, got %q", runtime.lastCommand.Dir)
+	}
+	if runtime.lastCommand.Dir != root {
+		t.Fatalf("unexpected command dir: got %q want %q", runtime.lastCommand.Dir, root)
+	}
+	if runtime.lastCommand.WaitDelay != bashCommandWaitDelay {
+		t.Fatalf("unexpected WaitDelay: got %v want %v", runtime.lastCommand.WaitDelay, bashCommandWaitDelay)
+	}
+
+	env := envMap(runtime.lastCommand.Env)
+	for key, want := range map[string]string{
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_OPTIONAL_LOCKS":  "0",
+		"GIT_PAGER":           "cat",
+		"PAGER":               "cat",
+		"TERM":                "dumb",
+		"NO_COLOR":            "1",
+	} {
+		if got := env[key]; got != want {
+			t.Fatalf("expected env %s=%s, got %q", key, want, got)
+		}
+	}
+}
+
+func TestBashTool_RedactsPrepareCommandError(t *testing.T) {
+	tool := NewBashTool(t.TempDir())
+	runtime := &recordingRuntime{prepareErr: errors.New("sandbox token=demo-value")}
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"command": "git status",
+	}, types.ToolContext{Runtime: runtime})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected runtime rejection, got %#v", result)
+	}
+	if strings.Contains(result.Error, "demo-value") {
+		t.Fatalf("runtime prepare error leaked sensitive value: %q", result.Error)
+	}
+	if !strings.Contains(result.Error, "token=<redacted>") {
+		t.Fatalf("runtime prepare error should include redacted marker, got %q", result.Error)
+	}
+}
+
+func TestBashTool_DeniesMissingWorkingDir(t *testing.T) {
+	tool := NewBashTool(filepath.Join(t.TempDir(), "missing"))
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"command": "go version",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "命令工作目录不可用") {
+		t.Fatalf("expected missing working dir error, got %#v", result)
+	}
+}
+
+func TestBashTool_RedactsSensitiveOutput(t *testing.T) {
+	tool := NewBashTool(t.TempDir())
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"command": "echo token=demo-value",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("expected command to succeed, got %#v", result)
+	}
+	if strings.Contains(result.Content, "demo-value") {
+		t.Fatalf("command output leaked token value: %q", result.Content)
+	}
+	if !strings.Contains(result.Content, "token=<redacted>") {
+		t.Fatalf("command output was not redacted: %q", result.Content)
+	}
+}
+
+func TestRedactCommandOutputPrefersEarliestSecretSeparator(t *testing.T) {
+	result := redactCommandOutput("../token=demo-value.txt: 拒绝访问工作目录外路径")
+	if strings.Contains(result, "demo-value") {
+		t.Fatalf("redaction leaked token value when ':' follows a token assignment: %q", result)
+	}
+	if !strings.Contains(result, "token=<redacted>") {
+		t.Fatalf("redaction should preserve the token key and redact the value, got %q", result)
 	}
 }
 
@@ -53,6 +190,65 @@ func TestPermissionModeAcceptEdits_AllowsEdits(t *testing.T) {
 	decision := engine.Check("write", "src/main.go", types.ToolContext{})
 	if decision.Behavior != "allow" {
 		t.Fatalf("accept_edits 应允许写入工具，得到 %s", decision.Behavior)
+	}
+}
+
+func TestBaseToolAcceptEditsDoesNotAllowUnknownSideEffects(t *testing.T) {
+	tool := NewBaseTool("side_effect_tool", "side effect", false, false, nil)
+	decision := tool.CheckPermissions(nil, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeAcceptEdits},
+	})
+	if decision.Behavior != "ask" {
+		t.Fatalf("accept_edits 不应默认放行未知副作用工具，得到 %#v", decision)
+	}
+}
+
+func TestBaseToolPlanAndDontAskDenyUnknownSideEffects(t *testing.T) {
+	tool := NewBaseTool("side_effect_tool", "side effect", false, false, nil)
+
+	plan := tool.CheckPermissions(nil, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModePlan},
+	})
+	if plan.Behavior != "deny" {
+		t.Fatalf("plan 模式不应允许未知副作用工具确认执行，得到 %#v", plan)
+	}
+
+	dontAsk := tool.CheckPermissions(nil, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeDontAsk},
+	})
+	if dontAsk.Behavior != "deny" {
+		t.Fatalf("dont_ask 模式不应允许未知副作用工具确认执行，得到 %#v", dontAsk)
+	}
+}
+
+func TestNewGrepCommandUsesNonInteractiveEnvironment(t *testing.T) {
+	root := t.TempDir()
+	cmd, err := newGrepCommand(context.Background(), root, "-n", "--color=never", "needle", root)
+	if err != nil {
+		t.Fatalf("newGrepCommand returned error: %v", err)
+	}
+	if cmd.Dir == "" {
+		t.Fatal("expected grep command to bind a working directory")
+	}
+	if cmd.WaitDelay != bashCommandWaitDelay {
+		t.Fatalf("expected WaitDelay %s, got %s", bashCommandWaitDelay, cmd.WaitDelay)
+	}
+	if len(cmd.Args) < 4 || cmd.Args[0] != "rg" || cmd.Args[1] != "-n" || cmd.Args[2] != "--color=never" || cmd.Args[3] != "needle" {
+		t.Fatalf("unexpected grep command args: %#v", cmd.Args)
+	}
+
+	env := strings.Join(cmd.Env, "\n")
+	for _, want := range []string{
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_OPTIONAL_LOCKS=0",
+		"GIT_PAGER=cat",
+		"PAGER=cat",
+		"TERM=dumb",
+		"NO_COLOR=1",
+	} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("expected grep env to contain %q, got %q", want, env)
+		}
 	}
 }
 
@@ -108,6 +304,71 @@ func TestReadTool_PathEscape(t *testing.T) {
 	}
 	if !result.IsError {
 		t.Error("expected error for path escape")
+	}
+}
+
+func TestReadSearchListTools_RedactSensitivePaths(t *testing.T) {
+	root := t.TempDir()
+	privateDir := filepath.Join(root, "private")
+	if err := os.MkdirAll(privateDir, 0o755); err != nil {
+		t.Fatalf("create private dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(privateDir, "token=demo.txt"), []byte("needle"), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+
+	readResult, err := NewReadTool(root).Execute(context.Background(), map[string]any{
+		"file_path": "missing/token=demo.txt",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("read returned unexpected error: %v", err)
+	}
+	if !readResult.IsError || strings.Contains(readResult.Error, "demo.txt") {
+		t.Fatalf("read error should redact sensitive path, got %#v", readResult)
+	}
+	if !strings.Contains(readResult.Error, "token=<redacted>") {
+		t.Fatalf("read error should keep redacted marker, got %q", readResult.Error)
+	}
+
+	grepResult, err := NewGrepTool(root).Execute(context.Background(), map[string]any{
+		"pattern": "needle",
+		"path":    "../token=demo.txt",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("grep returned unexpected error: %v", err)
+	}
+	if !grepResult.IsError || strings.Contains(grepResult.Error, "demo.txt") {
+		t.Fatalf("grep error should redact sensitive path, got %#v", grepResult)
+	}
+	if !strings.Contains(grepResult.Error, "token=<redacted>") {
+		t.Fatalf("grep error should keep redacted marker, got %q", grepResult.Error)
+	}
+
+	globResult, err := NewGlobTool(root).Execute(context.Background(), map[string]any{
+		"pattern": "*",
+		"path":    "private",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("glob returned unexpected error: %v", err)
+	}
+	if globResult.IsError || strings.Contains(globResult.Content, "demo.txt") {
+		t.Fatalf("glob output should redact sensitive path, got %#v", globResult)
+	}
+	if !strings.Contains(globResult.Content, "token=<redacted>") {
+		t.Fatalf("glob output should keep redacted marker, got %q", globResult.Content)
+	}
+
+	lsResult, err := NewLSTool(root).Execute(context.Background(), map[string]any{
+		"path": "private",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("ls returned unexpected error: %v", err)
+	}
+	if lsResult.IsError || strings.Contains(lsResult.Content, "demo.txt") {
+		t.Fatalf("ls output should redact sensitive path, got %#v", lsResult)
+	}
+	if !strings.Contains(lsResult.Content, "token=<redacted>") {
+		t.Fatalf("ls output should keep redacted marker, got %q", lsResult.Content)
 	}
 }
 
@@ -553,4 +814,16 @@ func TestGetToolDescription_AllToolsHaveDescriptions(t *testing.T) {
 			t.Errorf("工具 %s 缺少描述", info.Name)
 		}
 	}
+}
+
+func envMap(env []string) map[string]string {
+	out := make(map[string]string, len(env))
+	for _, item := range env {
+		key, value, ok := strings.Cut(item, "=")
+		if !ok {
+			continue
+		}
+		out[strings.ToUpper(key)] = value
+	}
+	return out
 }

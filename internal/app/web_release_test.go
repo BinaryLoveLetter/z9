@@ -117,6 +117,22 @@ func TestHandleReleaseChecklistGetPreflightCloudBlocked(t *testing.T) {
 	}
 }
 
+func TestReleaseCloudRunnerConfigUsesEffectiveConfig(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{
+		CloudRunner: config.CloudRunnerConfig{
+			Enabled:  true,
+			Provider: "local-runner",
+			Timeout:  "20m",
+		},
+	}}}
+
+	got := srv.releaseCloudRunnerConfig()
+
+	if !got.Enabled || got.Provider != "local-runner" || got.Timeout != "20m" {
+		t.Fatalf("cloud runner config = %#v, want app config values", got)
+	}
+}
+
 func TestHandleReleaseChecklistGetPreflightCloudHandshakeReady(t *testing.T) {
 	t.Setenv("ALARIC_CLOUD_TOKEN", "placeholder")
 	var gotHandshake config.CloudRunnerHandshakeRequest

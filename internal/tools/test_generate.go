@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -30,6 +29,6 @@ func (t *TestGenerateTool) Execute(ctx context.Context, input map[string]any, to
 	// This tool is mainly for the LLM to use as a marker
 	// The actual test generation will be done by the LLM
 	return types.ToolResult{
-		Content: fmt.Sprintf("Generating tests for: %s", filePath),
+		Content: redactedToolMessage("Generating tests for: %s", filePath),
 	}, nil
 }

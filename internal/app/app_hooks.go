@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/hooks"
@@ -15,8 +16,13 @@ func (a *App) loadHookConfig() error {
 	if a == nil || a.Config == nil || a.HookEngine == nil {
 		return nil
 	}
+	workingDir := strings.TrimSpace(a.Config.WorkingDir)
+	defaultSourcePath := ""
+	if workingDir != "" {
+		defaultSourcePath = filepath.Join(workingDir, ".alaric.toml")
+	}
 	if len(a.Config.Hooks) > 0 {
-		handlers, err := hookHandlersFromConfig(a.Config.Hooks, filepath.Join(a.Config.WorkingDir, ".alaric.toml"), a.Config.HookProfiles, a.Config.HookDisabled)
+		handlers, err := hookHandlersFromConfig(a.Config.Hooks, defaultSourcePath, a.Config.HookProfiles, a.Config.HookDisabled)
 		if err != nil {
 			return fmt.Errorf("加载 .alaric.toml Hook 配置失败: %w", err)
 		}
@@ -28,7 +34,10 @@ func (a *App) loadHookConfig() error {
 		}
 	}
 
-	path := filepath.Join(a.Config.WorkingDir, ".alaric", "hooks.json")
+	if workingDir == "" {
+		return nil
+	}
+	path := filepath.Join(workingDir, ".alaric", "hooks.json")
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil

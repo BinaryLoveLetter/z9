@@ -37,8 +37,8 @@ func (t *SecretScanTool) Execute(ctx context.Context, input map[string]any, tool
 
 	// 构建扫描请求
 	request := map[string]any{
-		"file_path": filePath,
-		"content":   content,
+		"file_path": redactCommandOutput(filePath),
+		"content":   redactedRuntimeValueSummary(content),
 	}
 
 	requestJSON, _ := json.Marshal(request)
@@ -74,7 +74,7 @@ func (t *SQLInjectionTool) Execute(ctx context.Context, input map[string]any, to
 
 	// 构建扫描请求
 	request := map[string]any{
-		"file_path": filePath,
+		"file_path": redactCommandOutput(filePath),
 		"language":  language,
 	}
 
@@ -111,7 +111,7 @@ func (t *XSSDetectionTool) Execute(ctx context.Context, input map[string]any, to
 
 	// 构建扫描请求
 	request := map[string]any{
-		"file_path": filePath,
+		"file_path": redactCommandOutput(filePath),
 		"language":  language,
 	}
 
@@ -148,7 +148,7 @@ func (t *PathTraversalTool) Execute(ctx context.Context, input map[string]any, t
 
 	// 构建扫描请求
 	request := map[string]any{
-		"file_path": filePath,
+		"file_path": redactCommandOutput(filePath),
 		"language":  language,
 	}
 
@@ -185,7 +185,7 @@ func (t *CommandInjectionTool) Execute(ctx context.Context, input map[string]any
 
 	// 构建扫描请求
 	request := map[string]any{
-		"file_path": filePath,
+		"file_path": redactCommandOutput(filePath),
 		"language":  language,
 	}
 
@@ -203,7 +203,7 @@ type SecurityScanResult struct {
 
 // Vulnerability 漏洞
 type Vulnerability struct {
-	Type     string `json:"type"` // secret, sql_injection, xss, path_traversal, command_injection
+	Type     string `json:"type"`     // secret, sql_injection, xss, path_traversal, command_injection
 	Severity string `json:"severity"` // critical, high, medium, low
 	File     string `json:"file"`
 	Line     int    `json:"line"`
@@ -215,12 +215,12 @@ type Vulnerability struct {
 
 // ScanSummary 扫描摘要
 type ScanSummary struct {
-	TotalFiles      int `json:"total_files"`
-	TotalVulns      int `json:"total_vulns"`
-	CriticalVulns   int `json:"critical_vulns"`
-	HighVulns       int `json:"high_vulns"`
-	MediumVulns     int `json:"medium_vulns"`
-	LowVulns        int `json:"low_vulns"`
+	TotalFiles    int `json:"total_files"`
+	TotalVulns    int `json:"total_vulns"`
+	CriticalVulns int `json:"critical_vulns"`
+	HighVulns     int `json:"high_vulns"`
+	MediumVulns   int `json:"medium_vulns"`
+	LowVulns      int `json:"low_vulns"`
 }
 
 // SecretPatterns 密钥模式

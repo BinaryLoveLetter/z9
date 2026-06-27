@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/permission"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -121,7 +122,11 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 						SecretScanning: true,
 					},
 				},
-				"changed_files": []map[string]any{{"path": "internal/app/app.go", "kind": "modified", "summary": "changed"}},
+				"changed_files": []map[string]any{
+					{"path": "internal/app/app.go", "kind": "modified", "summary": "changed"},
+					{"path": "credentials.json", "kind": "modified", "summary": "hidden local credentials path"},
+					{"path": "private.key", "kind": "modified", "summary": "hidden key file path"},
+				},
 			},
 			CreatedAt: now,
 		},
@@ -177,14 +182,28 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 			Type:      types.SessionEventRunArtifact,
 			Data: map[string]any{
 				"artifact_type": "diff_summary",
-				"files": []map[string]any{{
-					"path":           "internal/app/secret.go",
-					"kind":           "modified",
-					"summary":        "removed secret=SECRET_VALUE_FOR_TEST",
-					"source":         "git_snapshot",
-					"truncated":      true,
-					"blocked_reason": "sensitive content",
-				}},
+				"files": []map[string]any{
+					{
+						"path":           "internal/app/app.go",
+						"kind":           "modified",
+						"summary":        "removed secret=" + "SECRET_VALUE_FOR_TEST",
+						"source":         "git_snapshot",
+						"truncated":      true,
+						"blocked_reason": "sensitive content",
+					},
+					{
+						"path":    "credentials.json",
+						"summary": "must not expose sensitive file name",
+					},
+					{
+						"path":    "private.key",
+						"summary": "must not expose key file path",
+					},
+					{
+						"path":    "../outside.txt",
+						"summary": "must not expose escaping path",
+					},
+				},
 			},
 			CreatedAt: now,
 		},
@@ -205,6 +224,16 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 						{"type": "unknown", "text": "ignored"},
 					},
 					"full_diff": "FULL_DIFF_SHOULD_NOT_APPEAR secret=SECRET_VALUE_FOR_TEST",
+				}, {
+					"path": "secret-token.txt",
+					"lines": []map[string]any{
+						{"type": "add", "text": "must not appear"},
+					},
+				}, {
+					"path": "private.key",
+					"lines": []map[string]any{
+						{"type": "add", "text": "must not expose key file"},
+					},
 				}},
 			},
 			CreatedAt: now,
@@ -314,6 +343,11 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if strings.Count(text, "very long output") > 20 {
 		t.Fatalf("audit export kept too much raw output: %d", strings.Count(text, "very long output"))
+	}
+	for _, unsafe := range []string{"credentials.json", "private.key", "../outside.txt", "secret-token.txt", "must not expose", "must not appear"} {
+		if strings.Contains(text, unsafe) {
+			t.Fatalf("audit export leaked unsafe path value %q: %s", unsafe, text)
+		}
 	}
 }
 
@@ -445,6 +479,39 @@ func TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake(t *testing.T
 	}
 }
 
+func TestWebAuditExportIncludesToolBatchTimelineItem(t *testing.T) {
+	export := webAuditExportFromEvents("session-1", "run-1", []types.SessionEvent{{
+		SessionID: "session-1",
+		ThreadID:  "run-1",
+		Type:      types.SessionEventAgentToolBatch,
+		Data: map[string]any{
+			"summary":                    "tools=2 read_only=1 mutating=1 validation=1 errors=1 bearer local-example-value",
+			"status":                     "error",
+			"tool_call_count":            2,
+			"read_only_tool_call_count":  1,
+			"mutating_tool_call_count":   1,
+			"validation_tool_call_count": 1,
+			"error_count":                1,
+			"primary_error_cause":        "permission_denied",
+		},
+	}})
+
+	if len(export.Timeline) != 1 {
+		t.Fatalf("expected one tool batch timeline item, got %#v", export.Timeline)
+	}
+	item := export.Timeline[0]
+	if item["kind"] != "tool_batch" || item["status"] != "error" || item["tool_call_count"] != 2 || item["mutating_tool_call_count"] != 1 {
+		t.Fatalf("unexpected tool batch timeline item: %#v", item)
+	}
+	encoded, err := json.Marshal(export)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(encoded), "local-example-value") {
+		t.Fatalf("tool batch export leaked secret-like value: %s", encoded)
+	}
+}
+
 func TestWebAuditExportCompatibilityKeepsLegacyShapeWithoutNewAuditFields(t *testing.T) {
 	export := webAuditExportFromEvents("session-legacy", "run-legacy", []types.SessionEvent{
 		{
@@ -554,6 +621,18 @@ func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
 			"truncated":      true,
 			"blocked_reason": "sensitive content",
 		},
+		{
+			"path":    "credentials.json",
+			"summary": "must not expose sensitive file name",
+		},
+		{
+			"path":    "private.key",
+			"summary": "must not expose key file path",
+		},
+		{
+			"path":    "../outside.txt",
+			"summary": "must not expose escaping path",
+		},
 	})
 	if evt == nil || evt["event"] != "run_artifact" {
 		t.Fatalf("expected run_artifact event, got %#v", evt)
@@ -564,7 +643,7 @@ func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
 	}
 	files, _ := data["files"].([]map[string]any)
 	if len(files) != 1 {
-		t.Fatalf("files missing: %#v", data)
+		t.Fatalf("unsafe paths should be dropped, files=%#v", files)
 	}
 	if files[0]["truncated"] != true || files[0]["blocked_reason"] != "sensitive content" {
 		t.Fatalf("file metadata missing: %#v", files[0])
@@ -575,6 +654,11 @@ func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
 	}
 	if strings.Contains(string(encoded), "SECRET_VALUE_FOR_TEST") {
 		t.Fatalf("diff artifact leaked secret: %s", string(encoded))
+	}
+	for _, unsafe := range []string{"credentials.json", "private.key", "../outside.txt", "must not expose"} {
+		if strings.Contains(string(encoded), unsafe) {
+			t.Fatalf("diff artifact leaked unsafe path value %q: %s", unsafe, string(encoded))
+		}
 	}
 }
 
@@ -601,6 +685,14 @@ func TestWebRunUnifiedDiffArtifactEventBuildsSafeSchema(t *testing.T) {
 			"path":           "../outside.txt",
 			"blocked_reason": "path escaped workspace",
 			"lines":          []map[string]any{{"type": "add", "text": "must not appear"}},
+		},
+		{
+			"path":  "credentials.json",
+			"lines": []map[string]any{{"type": "add", "text": "must not expose"}},
+		},
+		{
+			"path":  "private.key",
+			"lines": []map[string]any{{"type": "add", "text": "must not expose key file"}},
 		},
 		{
 			"path":           "binary.bin",
@@ -634,7 +726,7 @@ func TestWebRunUnifiedDiffArtifactEventBuildsSafeSchema(t *testing.T) {
 		t.Fatalf("marshal: %v", err)
 	}
 	text := string(encoded)
-	for _, unsafe := range []string{"SECRET_VALUE_FOR_TEST", "../outside.txt", "must not appear"} {
+	for _, unsafe := range []string{"SECRET_VALUE_FOR_TEST", "../outside.txt", "credentials.json", "private.key", "must not appear", "must not expose"} {
 		if strings.Contains(text, unsafe) {
 			t.Fatalf("unified diff artifact leaked unsafe value %q: %s", unsafe, text)
 		}
@@ -743,6 +835,80 @@ func TestHandleAuditExportIncludesMaintenanceSummary(t *testing.T) {
 		if strings.Contains(text, unsafe) {
 			t.Fatalf("maintenance audit leaked unsafe value %q: %s", unsafe, text)
 		}
+	}
+}
+
+func TestHandleAuditExportIncludesPermissionAuditSummary(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "audit-permission", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventRunReport,
+		Data:      map[string]any{"status": "done", "summary": "finished"},
+	}); err != nil {
+		t.Fatalf("append report: %v", err)
+	}
+
+	engine := permission.NewEngine(types.ModeDefault)
+	engine.AddRules(permission.SafeGitRules())
+	engine.Check("bash", "git status --short "+"token"+"=demo-value", types.ToolContext{SessionID: session.ID, CallID: "call-1"})
+	engine.Check("web_fetch", "https://example.test/?api_"+"key=demo-value", types.ToolContext{SessionID: session.ID, CallID: "call-2"})
+	engine.Check("bash", "git log --oneline -1", types.ToolContext{SessionID: "other-session", CallID: "other-call"})
+
+	srv := &webServer{app: &App{DB: database, PermissionEngine: engine}}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/export?session_id="+session.ID+"&run_id=run-1", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAuditExport(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK     bool           `json:"ok"`
+		Export webAuditExport `json:"export"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	audit := got.Export.Security.PermissionAudit
+	if !got.OK || audit == nil || !audit.Enabled || audit.Count != 2 || len(audit.Recent) != 2 {
+		t.Fatalf("permission audit missing from export: %#v", got.Export.Security)
+	}
+	if audit.Replay.CheckedCount != 2 || audit.Replay.DriftCount != 0 || len(audit.Replay.Recent) != 2 {
+		t.Fatalf("permission audit replay missing from export: %#v", audit.Replay)
+	}
+	coverage := map[string]webPermissionAuditBoundaryCoverage{}
+	for _, item := range audit.BoundaryCoverage {
+		coverage[item.Boundary] = item
+	}
+	if coverage["bash"].RecentCount != 1 || coverage["network"].RecentCount != 1 || coverage["git"].RecentCount != 1 {
+		t.Fatalf("permission audit boundary coverage missing: %#v", audit.BoundaryCoverage)
+	}
+	joinedInputs := audit.Recent[0].Input + " " + audit.Recent[1].Input
+	if !strings.Contains(joinedInputs, "<redacted>") {
+		t.Fatalf("permission audit export should keep redacted input markers: %#v", audit.Recent)
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	text := string(encoded)
+	if strings.Contains(text, "demo-value") {
+		t.Fatalf("permission audit export leaked raw sensitive fixture value: %s", text)
+	}
+	if strings.Contains(text, "other-call") || strings.Contains(text, "git log --oneline -1") {
+		t.Fatalf("permission audit export included another session's audit record: %s", text)
+	}
+	if len(engine.AuditTrail()) != 3 {
+		t.Fatalf("permission audit export replay should not append audit records")
 	}
 }
 

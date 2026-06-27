@@ -126,18 +126,19 @@ func (s *webServer) extensionDryRun(id string) webExtensionDryRunResponse {
 }
 
 func (s *webServer) mcpExtensionItems() []webExtensionItem {
-	if s == nil || s.app == nil || s.app.Config == nil {
+	cfg := s.effectiveConfig()
+	if cfg == nil {
 		return []webExtensionItem{}
 	}
 	statusByName := map[string]commands.MCPServerInfo{}
-	if s.app.MCPManager != nil {
+	if s != nil && s.app != nil && s.app.MCPManager != nil {
 		for _, server := range mcpSummaryForCommands(s.app.MCPManager).Servers {
 			statusByName[server.Name] = server
 		}
 	}
-	items := make([]webExtensionItem, 0, len(s.app.Config.MCPServers))
-	for name, cfg := range s.app.Config.MCPServers {
-		enabled := cfg.Enabled == nil || *cfg.Enabled
+	items := make([]webExtensionItem, 0, len(cfg.MCPServers))
+	for name, serverCfg := range cfg.MCPServers {
+		enabled := serverCfg.Enabled == nil || *serverCfg.Enabled
 		status := "ready"
 		health := "已配置，等待连接状态。"
 		risk := "medium"
@@ -159,13 +160,13 @@ func (s *webServer) mcpExtensionItems() []webExtensionItem {
 			ID:            "mcp:" + name,
 			Type:          "mcp",
 			Name:          name,
-			Source:        mcpSourceLabel(cfg.Command, cfg.URL),
+			Source:        mcpSourceLabel(serverCfg.Command, serverCfg.URL),
 			Status:        status,
 			Enabled:       enabled,
 			Risk:          risk,
 			Health:        health,
 			Details:       "MCP server 只展示安全摘要；环境变量和 header 只显示名称。",
-			EnvVars:       sortedMapKeys(cfg.Env),
+			EnvVars:       sortedMapKeys(serverCfg.Env),
 			ToolCount:     runtimeStatus.ToolCount,
 			ResourceCount: runtimeStatus.ResourceCount,
 			PromptCount:   runtimeStatus.PromptCount,
@@ -177,27 +178,28 @@ func (s *webServer) mcpExtensionItems() []webExtensionItem {
 
 func (s *webServer) mcpExtensionDryRun(name, id string) webExtensionDryRunResponse {
 	checks := []webExtensionDryRunCheck{}
-	if s == nil || s.app == nil || s.app.Config == nil {
+	cfg := s.effectiveConfig()
+	if cfg == nil {
 		return dryRunResponse(id, checks, "app", "failed", "应用配置不可用。")
 	}
-	cfg, ok := s.app.Config.MCPServers[name]
+	serverCfg, ok := cfg.MCPServers[name]
 	if !ok {
 		return dryRunResponse(id, checks, "config", "failed", "MCP server 未配置。")
 	}
-	if cfg.Enabled != nil && !*cfg.Enabled {
+	if serverCfg.Enabled != nil && !*serverCfg.Enabled {
 		checks = append(checks, webExtensionDryRunCheck{Name: "enabled", Status: "warning", Message: "当前已禁用。"})
 	} else {
 		checks = append(checks, webExtensionDryRunCheck{Name: "enabled", Status: "passed", Message: "当前允许启用。"})
 	}
-	if strings.TrimSpace(cfg.Command) == "" && strings.TrimSpace(cfg.URL) == "" {
+	if strings.TrimSpace(serverCfg.Command) == "" && strings.TrimSpace(serverCfg.URL) == "" {
 		checks = append(checks, webExtensionDryRunCheck{Name: "entry", Status: "failed", Message: "缺少 command 或 url。"})
 	} else {
-		checks = append(checks, webExtensionDryRunCheck{Name: "entry", Status: "passed", Message: mcpSourceLabel(cfg.Command, cfg.URL)})
+		checks = append(checks, webExtensionDryRunCheck{Name: "entry", Status: "passed", Message: mcpSourceLabel(serverCfg.Command, serverCfg.URL)})
 	}
-	for _, key := range sortedMapKeys(cfg.Env) {
+	for _, key := range sortedMapKeys(serverCfg.Env) {
 		status := "passed"
 		message := "已配置。"
-		if strings.TrimSpace(cfg.Env[key]) == "" {
+		if strings.TrimSpace(serverCfg.Env[key]) == "" {
 			status = "warning"
 			message = "已声明但值为空。"
 		}
@@ -251,17 +253,18 @@ func (s *webServer) skillExtensionDryRun(name, id string) webExtensionDryRunResp
 }
 
 func (s *webServer) pluginExtensionItems() []webExtensionItem {
-	if s == nil || s.app == nil || s.app.Config == nil {
+	cfg := s.effectiveConfig()
+	if cfg == nil {
 		return []webExtensionItem{}
 	}
 	loaded := map[string]struct{}{}
-	if s.app.PluginRegistry != nil {
+	if s != nil && s.app != nil && s.app.PluginRegistry != nil {
 		for _, name := range s.app.PluginRegistry.List() {
 			loaded[name] = struct{}{}
 		}
 	}
-	items := make([]webExtensionItem, 0, len(s.app.Config.PluginLoad))
-	for _, pluginPath := range s.app.Config.PluginLoad {
+	items := make([]webExtensionItem, 0, len(cfg.PluginLoad))
+	for _, pluginPath := range cfg.PluginLoad {
 		name := safeBasePath(pluginPath)
 		status := "attention"
 		health := "已配置但未确认加载成功。"
@@ -289,10 +292,11 @@ func (s *webServer) pluginExtensionItems() []webExtensionItem {
 }
 
 func (s *webServer) pluginExtensionDryRun(name, id string) webExtensionDryRunResponse {
-	if s == nil || s.app == nil || s.app.Config == nil {
+	cfg := s.effectiveConfig()
+	if cfg == nil {
 		return dryRunResponse(id, nil, "plugins", "failed", "应用配置不可用。")
 	}
-	for _, pluginPath := range s.app.Config.PluginLoad {
+	for _, pluginPath := range cfg.PluginLoad {
 		if safeBasePath(pluginPath) != name {
 			continue
 		}
@@ -300,7 +304,8 @@ func (s *webServer) pluginExtensionDryRun(name, id string) webExtensionDryRunRes
 		if runtime.GOOS == "windows" {
 			checks[0] = webExtensionDryRunCheck{Name: "platform", Status: "failed", Message: "Windows 不支持 Go native plugin。"}
 		}
-		checks = append(checks, fileExistsCheck("file", resolveConfiguredPath(s.app.Config.WorkingDir, pluginPath)))
+		workingDir, _ := s.configuredWorkingDir()
+		checks = append(checks, fileExistsCheck("file", resolveConfiguredPath(workingDir, pluginPath)))
 		return finalizeDryRun(id, checks)
 	}
 	return dryRunResponse(id, nil, "plugin", "failed", "Plugin 未配置。")

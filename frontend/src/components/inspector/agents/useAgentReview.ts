@@ -3,6 +3,7 @@ import { api } from '../../../services/api'
 import { useTranslation } from '../../../i18n'
 import { appConfirm } from '../../common/AppDialog'
 import { template } from '../../../utils/template'
+import { allArtifactFiles, reviewDiffPath } from './helpers'
 import type { ReviewState, RunArtifact } from './types'
 
 interface UseAgentReviewOptions {
@@ -17,25 +18,23 @@ interface ReviewDiffResponse {
   blocked_reason?: string
 }
 
+function toast(message: string) {
+  try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: message })) } catch { /* ignore */ }
+}
+
 export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) {
   const { t } = useTranslation()
   const [review, setReview] = useState<ReviewState | null>(null)
-  const [prMode, setPrMode] = useState(false)
-  const [prTitle, setPrTitle] = useState('')
-  const [prBody, setPrBody] = useState('')
-  const [prUrl, setPrUrl] = useState('')
 
   const openReview = useCallback(async (art: RunArtifact) => {
     setReview({ artifact: art, selectedFile: '', original: '', modified: '', loading: true })
-    const firstFile = art.files_modified?.[0] || art.diff_files?.[0]
+    const firstFile = allArtifactFiles(art)[0]
     if (!firstFile) {
       setReview((prev) => prev ? { ...prev, loading: false } : null)
       return
     }
     try {
-      const data = await api.get<ReviewDiffResponse>(
-        `/review/diff?session_id=${sessionId}&thread_id=${art.thread_id}&file=${encodeURIComponent(firstFile)}`,
-      )
+      const data = await api.get<ReviewDiffResponse>(reviewDiffPath(sessionId, art.thread_id, firstFile))
       setReview((prev) => prev ? {
         ...prev,
         selectedFile: firstFile,
@@ -55,9 +54,7 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
     if (!review) return
     setReview({ ...review, selectedFile: file, loading: true })
     try {
-      const data = await api.get<ReviewDiffResponse>(
-        `/review/diff?session_id=${sessionId}&thread_id=${review.artifact.thread_id}&file=${encodeURIComponent(file)}`,
-      )
+      const data = await api.get<ReviewDiffResponse>(reviewDiffPath(sessionId, review.artifact.thread_id, file))
       setReview((prev) => prev ? {
         ...prev,
         selectedFile: file,
@@ -77,13 +74,14 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
     if (!review) return
     if (!(await appConfirm(template(t('agents.applyConfirm'), { count: String(review.artifact.diff_count) }), t('agents.applyAll')))) return
     try {
-      await api.post('/review/apply', { session_id: sessionId, thread_id: review.artifact.thread_id })
-      setPrTitle(review.artifact.agent_name + ': ' + (review.artifact.summary || t('agents.defaultCodeChange')).slice(0, 80))
-      setPrBody('## Summary\n' + (review.artifact.summary || '') + '\n\n## Changed Files\n' + (review.artifact.files_modified || review.artifact.diff_files || []).map((f: string) => '- ' + f).join('\n'))
-      setPrMode(true)
+      const resp = await api.post<{ applied?: number }>('/review/apply', { session_id: sessionId, thread_id: review.artifact.thread_id })
+      const applied = resp.applied ?? review.artifact.diff_count
+      toast(t('agents.applyDoneLocal', { count: applied }))
+      setReview(null)
       onChanged()
     } catch (err) {
       console.warn('[useAgentReview] apply 失败', err)
+      toast(t('agents.applyFailed'))
     }
   }, [onChanged, review, sessionId, t])
 
@@ -92,51 +90,40 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
     if (!(await appConfirm(t('agents.discardConfirm'), t('agents.discardAll')))) return
     try {
       await api.post('/review/discard', { session_id: sessionId, thread_id: review.artifact.thread_id })
+      toast(t('agents.discardDoneLocal'))
       setReview(null)
       onChanged()
     } catch (err) {
       console.warn('[useAgentReview] discard 失败', err)
+      toast(t('agents.discardFailed'))
     }
   }, [onChanged, review, sessionId, t])
 
-  const createPR = useCallback(async () => {
-    if (!prTitle) return
+  const markMerged = useCallback(async () => {
+    if (!review) return
+    if (!(await appConfirm(t('agents.markMergedConfirm'), t('agents.markMerged')))) return
     try {
-      const resp = await api.post<{ ok: boolean; url: string; automated: boolean; error?: string; warn?: string }>('/git/pr', { title: prTitle, body: prBody, commit: true, push: true })
-      if (resp.ok) {
-        setPrUrl(resp.url)
-        if (resp.warn) {
-          try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: resp.warn })) } catch { /* ignore */ }
-        }
-        if (!resp.automated) {
-          window.open(resp.url, '_blank', 'noopener,noreferrer')
-        }
-      }
-    } catch (e) {
-      setPrBody(`## ${t('agents.prCreateFailed')}\n` + ((e as Error).message || t('agents.unknownError')) + '\n\n---\n' + prBody)
+      await api.post('/review/resolve', { session_id: sessionId, thread_id: review.artifact.thread_id, status: 'manual_merged' })
+      toast(t('agents.markMergedDone'))
+      setReview(null)
+      onChanged()
+    } catch (err) {
+      console.warn('[useAgentReview] mark merged 失败', err)
+      toast(t('agents.markMergedFailed'))
     }
-  }, [prBody, prTitle, t])
+  }, [onChanged, review, sessionId, t])
 
   const closeReview = useCallback(() => {
     setReview(null)
-    setPrMode(false)
-    setPrUrl('')
   }, [])
 
   return {
     review,
-    prMode,
-    prTitle,
-    prBody,
-    prUrl,
     openReview,
     selectFile,
     applyAll,
     discardAll,
-    createPR,
+    markMerged,
     closeReview,
-    setPrTitle,
-    setPrBody,
   }
 }
-

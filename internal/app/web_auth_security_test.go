@@ -47,6 +47,21 @@ func TestHandleGitHubHookStatusCodes(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubHookUsesAppConfigSecretWhenServerConfigMissing(t *testing.T) {
+	payload := []byte(`{"ref":"refs/heads/main","repository":{"full_name":"org/repo"}}`)
+	signed := &webServer{app: &App{Config: &config.Config{GitHubWebhookSecret: "secret"}}}
+	req := httptest.NewRequest(http.MethodPost, "/api/hooks/github", bytes.NewReader(payload))
+	req.Header.Set("X-GitHub-Event", "push")
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hmacSHA256Hex("secret", payload))
+	rr := httptest.NewRecorder()
+
+	signed.handleGitHubHook(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok with app config webhook secret, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleGitHubHookEscapesGoalDescription(t *testing.T) {
 	payload := []byte(`{"ref":"refs/heads/main<script>","repository":{"full_name":"org/<repo>"}}`)
 	signed := &webServer{cfg: &config.Config{GitHubWebhookSecret: "secret"}}
@@ -151,6 +166,14 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 	if cookieRR.Code != http.StatusNoContent {
 		t.Fatalf("expected auth cookie request through, got %d", cookieRR.Code)
 	}
+
+	authCheckReq := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	authCheckReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: sid})
+	authCheckRR := httptest.NewRecorder()
+	handler.ServeHTTP(authCheckRR, authCheckReq)
+	if authCheckRR.Code != http.StatusNoContent {
+		t.Fatalf("expected auth session cookie check through, got %d", authCheckRR.Code)
+	}
 }
 
 func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
@@ -171,6 +194,87 @@ func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
 	cookies := rr.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != webAuthCookieName || cookies[0].Value == "" || cookies[0].Value == "test" || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
 		t.Fatalf("unexpected auth cookie: %#v", cookies)
+	}
+}
+
+func TestHandleAuthSessionGetReportsCookieSession(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "test")
+	srv := &webServer{authSessionStore: newWebAuthSessionStore()}
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
+	loginReq.Header.Set("Authorization", "Bearer test")
+	loginRR := httptest.NewRecorder()
+	srv.handleAuthSession(loginRR, loginReq)
+	if loginRR.Code != http.StatusOK {
+		t.Fatalf("expected login ok, got %d body=%s", loginRR.Code, loginRR.Body.String())
+	}
+
+	var cookie *http.Cookie
+	for _, item := range loginRR.Result().Cookies() {
+		if item.Name == webAuthCookieName {
+			cookie = item
+		}
+	}
+	if cookie == nil {
+		t.Fatal("expected auth cookie")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	req.AddCookie(cookie)
+	rr := httptest.NewRecorder()
+	srv.handleAuthSession(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected auth check ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK            bool `json:"ok"`
+		Authenticated bool `json:"authenticated"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode auth check: %v", err)
+	}
+	if !got.OK || !got.Authenticated {
+		t.Fatalf("unexpected auth check response: %#v", got)
+	}
+
+	missingReq := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	missingRR := httptest.NewRecorder()
+	srv.handleAuthSession(missingRR, missingReq)
+	if missingRR.Code != http.StatusUnauthorized {
+		t.Fatalf("expected missing cookie unauthorized, got %d body=%s", missingRR.Code, missingRR.Body.String())
+	}
+}
+
+func BenchmarkHandleAuthSessionGet(b *testing.B) {
+	b.Setenv("ALARIC_API_TOKEN", "test")
+	srv := &webServer{authSessionStore: newWebAuthSessionStore()}
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
+	loginReq.Header.Set("Authorization", "Bearer test")
+	loginRR := httptest.NewRecorder()
+	srv.handleAuthSession(loginRR, loginReq)
+	if loginRR.Code != http.StatusOK {
+		b.Fatalf("login failed: %d body=%s", loginRR.Code, loginRR.Body.String())
+	}
+	var cookie *http.Cookie
+	for _, item := range loginRR.Result().Cookies() {
+		if item.Name == webAuthCookieName {
+			cookie = item
+			break
+		}
+	}
+	if cookie == nil {
+		b.Fatal("expected auth cookie")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	req.AddCookie(cookie)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		rr := httptest.NewRecorder()
+		srv.handleAuthSession(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
 	}
 }
 

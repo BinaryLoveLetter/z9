@@ -45,7 +45,7 @@ func (t *ToolComboTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// 构建结果
 	result := map[string]any{
-		"task":         task,
+		"task":         redactedRuntimeValueSummary(task),
 		"combo":        combo,
 		"auto_execute": autoExecute,
 		"total_steps":  len(combo.Steps),
@@ -66,11 +66,11 @@ type ToolCombo struct {
 
 // ComboStep 组合步骤
 type ComboStep struct {
-	Tool        string `json:"tool"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Tool        string         `json:"tool"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
 	Params      map[string]any `json:"params,omitempty"`
-	Required    bool   `json:"required"`
+	Required    bool           `json:"required"`
 }
 
 // getToolCombo 获取工具组合

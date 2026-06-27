@@ -841,7 +841,71 @@ func safeWorkspaceRelPath(root, rel string) (string, string, error) {
 	if err != nil || strings.HasPrefix(relToRoot, "..") || relToRoot == ".." || filepath.IsAbs(relToRoot) {
 		return "", "", fmt.Errorf("path escapes workspace")
 	}
+	if err := ensureWorkspacePathInsideRoot(absRoot, abs); err != nil {
+		return "", "", err
+	}
 	return abs, filepath.ToSlash(relToRoot), nil
+}
+
+func ensureWorkspacePathInsideRoot(root, target string) error {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return fmt.Errorf("workspace root unavailable: %w", err)
+	}
+	realRoot, err = filepath.Abs(realRoot)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == "." {
+		return err
+	}
+	current := root
+	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+		if part == "" || part == "." {
+			continue
+		}
+		current = filepath.Join(current, part)
+		info, statErr := os.Lstat(current)
+		if statErr != nil {
+			if os.IsNotExist(statErr) {
+				break
+			}
+			return statErr
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		resolved, resolveErr := filepath.EvalSymlinks(current)
+		if resolveErr != nil {
+			return resolveErr
+		}
+		if !workspacePathInsideBase(realRoot, resolved) {
+			return fmt.Errorf("path escapes workspace through symlink")
+		}
+	}
+	if resolvedTarget, resolveErr := filepath.EvalSymlinks(target); resolveErr == nil {
+		if !workspacePathInsideBase(realRoot, resolvedTarget) {
+			return fmt.Errorf("path escapes workspace through symlink")
+		}
+	}
+	return nil
+}
+
+func workspacePathInsideBase(base, target string) bool {
+	base, err := filepath.Abs(base)
+	if err != nil {
+		return false
+	}
+	target, err = filepath.Abs(target)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(base, target)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && !filepath.IsAbs(rel))
 }
 
 func webWorkspaceSkipName(name string) bool {
@@ -899,11 +963,43 @@ func webWorkspaceSkipRel(rel string) bool {
 		if webWorkspaceSkipLowerName(lower) {
 			return true
 		}
-		if strings.Contains(lower, "apikey") || strings.Contains(lower, "api_key") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") || strings.Contains(lower, "password") {
+		if webWorkspaceSensitiveLowerName(lower) {
 			return true
 		}
 	}
 	return false
+}
+
+func webWorkspaceSensitiveRel(rel string) bool {
+	rel = strings.Trim(strings.ReplaceAll(rel, "\\", "/"), "/")
+	if rel == "" {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if webWorkspaceSensitiveLowerName(strings.ToLower(strings.TrimSpace(part))) {
+			return true
+		}
+	}
+	return false
+}
+
+func webWorkspaceSensitiveLowerName(lower string) bool {
+	return lower == ".env" ||
+		strings.HasPrefix(lower, ".env.") ||
+		strings.HasSuffix(lower, ".env") ||
+		strings.Contains(lower, "apikey") ||
+		strings.Contains(lower, "api_key") ||
+		strings.Contains(lower, "credential") ||
+		strings.Contains(lower, "service-account") ||
+		strings.Contains(lower, "service_account") ||
+		strings.Contains(lower, "secret") ||
+		strings.Contains(lower, "token") ||
+		strings.Contains(lower, "password") ||
+		strings.HasSuffix(lower, ".key") ||
+		strings.HasSuffix(lower, ".pem") ||
+		strings.HasSuffix(lower, ".pkcs12") ||
+		strings.HasSuffix(lower, ".pfx") ||
+		strings.HasSuffix(lower, ".p12")
 }
 
 func webWorkspaceIsBinary(data []byte) bool {
@@ -1130,14 +1226,27 @@ func webGitDiffStats(diff string) (int, int) {
 	return added, removed
 }
 
+type webGitDiffSourceResult struct {
+	Source webGitDiffSource
+	Diff   string
+	Err    error
+}
+
 func webGitDiffSourcesFor(workingDir, rel string) []webGitDiffSource {
+	sources, _ := webGitDiffSourcesForWithResults(workingDir, rel)
+	return sources
+}
+
+func webGitDiffSourcesForWithResults(workingDir, rel string) ([]webGitDiffSource, map[string]webGitDiffSourceResult) {
 	sources := []string{"worktree", "staged", "untracked"}
 	out := make([]webGitDiffSource, 0, len(sources))
+	results := make(map[string]webGitDiffSourceResult, len(sources))
 	for _, source := range sources {
 		item := webGitDiffSource{Source: source}
 		diff, _, err := webGitDiffFor(workingDir, rel, source)
 		if err != nil {
 			item.Error = webFriendlyError(err)
+			results[source] = webGitDiffSourceResult{Source: item, Err: err}
 			out = append(out, item)
 			continue
 		}
@@ -1150,9 +1259,38 @@ func webGitDiffSourcesFor(workingDir, rel string) []webGitDiffSource {
 		item.Lines = len(lines)
 		item.Truncated = truncated
 		item.Redacted = redacted
+		results[source] = webGitDiffSourceResult{Source: item, Diff: diff}
 		out = append(out, item)
 	}
-	return out
+	return out, results
+}
+
+func webGitDiffForSourceResults(results map[string]webGitDiffSourceResult, requestedSource string) (string, string, error) {
+	source := strings.ToLower(strings.TrimSpace(requestedSource))
+	if source == "" {
+		source = "auto"
+	}
+	switch source {
+	case "auto":
+		for _, candidate := range []string{"worktree", "staged", "untracked"} {
+			result := results[candidate]
+			if result.Err == nil && strings.TrimSpace(result.Diff) != "" {
+				return result.Diff, candidate, nil
+			}
+		}
+		return "", "", fmt.Errorf("no diff available")
+	case "worktree", "staged", "untracked":
+		result, ok := results[source]
+		if ok && result.Err == nil && strings.TrimSpace(result.Diff) != "" {
+			return result.Diff, source, nil
+		}
+		if ok && result.Err != nil {
+			return "", "", result.Err
+		}
+		return "", "", fmt.Errorf("no %s diff available", source)
+	default:
+		return "", "", fmt.Errorf("invalid diff source")
+	}
 }
 
 func webGitDiffCompareFor(sources []webGitDiffSource) webGitDiffCompare {

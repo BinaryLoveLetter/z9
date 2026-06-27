@@ -301,7 +301,7 @@ func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) 
 		"content":      result.Content,
 		"vision":       result.Vision,
 		"images":       result.Images,
-		"capabilities": webVisionCapabilities(s.cfg),
+		"capabilities": webVisionCapabilities(s.effectiveConfig()),
 	})
 }
 

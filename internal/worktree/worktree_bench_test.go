@@ -140,6 +140,45 @@ func BenchmarkWorktreeCreateParallel(b *testing.B) {
 	}
 }
 
+// BenchmarkWorktreeReuseResetClean 测量 pooling 复用候选 worktree 的归还清理成本。
+// 它不包含 create/remove，只测一个已存在 worktree 上的 reset+clean 对照成本。
+func BenchmarkWorktreeReuseResetClean(b *testing.B) {
+	if testing.Short() {
+		b.Skip("skipping git worktree benchmark in short mode")
+	}
+	for _, fileCount := range worktreeBenchFileCounts {
+		b.Run(fmt.Sprintf("files=%d", fileCount), func(b *testing.B) {
+			repo := newWorktreeBenchRepo(b, fileCount)
+			wtPath, err := repo.mgr.Create("reuse-reset-clean")
+			if err != nil {
+				b.Fatalf("setup Create: %v", err)
+			}
+			b.Cleanup(func() {
+				_ = repo.mgr.Remove(wtPath)
+			})
+
+			trackedPath := filepath.Join(wtPath, "src", "file_0000.txt")
+			untrackedPath := filepath.Join(wtPath, "src", "pool-untracked.txt")
+
+			b.ResetTimer()
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				b.StopTimer()
+				if err := os.WriteFile(trackedPath, fmt.Appendf(nil, "dirty bench file %d\n", i), 0644); err != nil {
+					b.Fatalf("dirty tracked file: %v", err)
+				}
+				if err := os.WriteFile(untrackedPath, fmt.Appendf(nil, "untracked bench file %d\n", i), 0644); err != nil {
+					b.Fatalf("write untracked file: %v", err)
+				}
+				b.StartTimer()
+
+				runGitB(b, wtPath, "reset", "--hard", "HEAD")
+				runGitB(b, wtPath, "clean", "-fdx")
+			}
+		})
+	}
+}
+
 func newWorktreeBenchRepo(b *testing.B, fileCount int) worktreeBenchRepo {
 	b.Helper()
 	dir := b.TempDir()

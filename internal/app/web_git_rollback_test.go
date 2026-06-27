@@ -63,6 +63,9 @@ func TestHandleGitRollback_UnsafePaths(t *testing.T) {
 		{"dot_dot_slash", `{"files":["a/../../b.txt"]}`},
 		{"env_file", `{"files":[".env"]}`},
 		{"secret_in_path", `{"files":["secret.txt"]}`},
+		{"token_in_path", `{"files":["token.txt"]}`},
+		{"password_in_path", `{"files":["config/password.txt"]}`},
+		{"api_key_in_path", `{"files":["config/api_key.txt"]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/api/git/rollback", bytes.NewBufferString(tc.body))

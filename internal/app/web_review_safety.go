@@ -3,7 +3,7 @@ package app
 import (
 	"fmt"
 	"os"
-	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -25,10 +25,18 @@ type webReviewFilePair struct {
 	PreviewBlocked string
 }
 
+const webReviewPathBlockReason = "敏感或受保护路径不能在 Agent Review 中预览或应用"
+
 func webReviewLoadFilePair(workingDir, worktree, requestedPath string) (webReviewFilePair, error) {
 	originalAbs, rel, err := safeWorkspaceRelPath(workingDir, requestedPath)
 	if err != nil {
 		return webReviewFilePair{}, err
+	}
+	if webReviewBlockedRel(rel) {
+		return webReviewFilePair{
+			Rel:            rel,
+			PreviewBlocked: webReviewPathBlockReason,
+		}, nil
 	}
 	modifiedAbs, modifiedRel, err := safeWorkspaceRelPath(worktree, rel)
 	if err != nil {
@@ -90,6 +98,41 @@ func webReviewReadTextFile(abs string) (webReviewFileSnapshot, error) {
 	return webReviewFileSnapshot{Exists: true, Content: string(data)}, nil
 }
 
+func webReviewBlockedRel(rel string) bool {
+	rel = strings.Trim(strings.ReplaceAll(rel, "\\", "/"), "/")
+	if rel == "" {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		lower := strings.ToLower(strings.TrimSpace(part))
+		if webWorkspaceSensitiveLowerName(lower) || webReviewProtectedLowerName(lower) {
+			return true
+		}
+	}
+	return false
+}
+
+func webReviewProtectedLowerName(lower string) bool {
+	if lower == "" {
+		return true
+	}
+	switch lower {
+	case ".git", ".idea", ".vscode", ".trae", ".alaric", ".claude", "node_modules", "vendor", "dist", "build", "coverage":
+		return true
+	case "claude-code-rebuilt", "codex", "opencode", ".alaric.toml":
+		return true
+	}
+	if strings.HasPrefix(lower, ".alaric.local") {
+		return true
+	}
+	switch filepath.Ext(lower) {
+	case ".key", ".pem", ".p12", ".pfx", ".pkcs12", ".crt", ".cer":
+		return true
+	default:
+		return false
+	}
+}
+
 func webReviewSafeFilesForApply(workingDir, worktree string, requestedFiles []string) ([]string, []webReviewSkippedFile, error) {
 	seen := map[string]bool{}
 	var safeFiles []string
@@ -131,8 +174,8 @@ func webReviewDiffForFiles(workingDir, worktree string, files []string) (string,
 	}
 	var diff strings.Builder
 	if len(tracked) > 0 {
-		args := append([]string{"-C", worktree, "diff", "HEAD", "--"}, tracked...)
-		out, err := exec.Command("git", args...).CombinedOutput() // #nosec G204 -- fixed git executable; tracked paths are resolved from review-safe path pairs.
+		args := append([]string{"diff", "HEAD", "--"}, tracked...)
+		out, err := runWebReviewGitCommand(worktree, nil, args...)
 		if err != nil {
 			return "", fmt.Errorf("diff failed: %w - %s", err, strings.TrimSpace(string(out)))
 		}
@@ -145,10 +188,19 @@ func webReviewDiffForFiles(workingDir, worktree string, files []string) (string,
 func webReviewAppendNewFilePatch(sb *strings.Builder, rel, content string) {
 	text := strings.ReplaceAll(content, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
-	lines := strings.Split(text, "\n")
+	hasTrailingNewline := strings.HasSuffix(text, "\n")
 	if text == "" {
-		lines = []string{}
-	} else if strings.HasSuffix(text, "\n") {
+		sb.WriteString("\ndiff --git a/")
+		sb.WriteString(rel)
+		sb.WriteString(" b/")
+		sb.WriteString(rel)
+		sb.WriteString("\nnew file mode 100644\nindex 0000000..e69de29\n--- /dev/null\n+++ b/")
+		sb.WriteString(rel)
+		sb.WriteString("\n")
+		return
+	}
+	lines := strings.Split(text, "\n")
+	if hasTrailingNewline {
 		lines = lines[:len(lines)-1]
 	}
 	sb.WriteString("\ndiff --git a/")
@@ -160,9 +212,12 @@ func webReviewAppendNewFilePatch(sb *strings.Builder, rel, content string) {
 	sb.WriteString("\n@@ -0,0 +1,")
 	fmt.Fprint(sb, len(lines))
 	sb.WriteString(" @@\n")
-	for _, line := range lines {
+	for i, line := range lines {
 		sb.WriteString("+")
 		sb.WriteString(line)
 		sb.WriteString("\n")
+		if i == len(lines)-1 && !hasTrailingNewline {
+			sb.WriteString("\\ No newline at end of file\n")
+		}
 	}
 }

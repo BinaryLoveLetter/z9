@@ -67,6 +67,10 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 				continue
 			}
 
+			if !tool.Info().IsReadOnly {
+				h.markMutatingToolCall()
+			}
+
 			task := executor.ToolTask{
 				Call:    call,
 				Tool:    tool,
@@ -169,6 +173,7 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 			}
 		}
 	}
+	h.recordToolBatchSummary(toolCalls, toolMap, orderedResults)
 
 	// 事务提交或回滚
 	h.mu.Lock()
@@ -225,6 +230,174 @@ func classifyToolErrorCause(r *executor.ToolTaskResult) string {
 
 func isToolTaskResultError(r *executor.ToolTaskResult) bool {
 	return r != nil && (r.Result.IsError || r.Error != nil)
+}
+
+func (h *Harness) recordToolBatchSummary(toolCalls []types.ToolCall, toolMap map[string]tools.Tool, orderedResults []*executor.ToolTaskResult) {
+	if len(toolCalls) == 0 && len(orderedResults) == 0 {
+		return
+	}
+	h.recordSessionEvent(types.SessionEventAgentToolBatch, buildToolBatchSummary(toolCalls, toolMap, orderedResults))
+}
+
+func buildToolBatchSummary(toolCalls []types.ToolCall, toolMap map[string]tools.Tool, orderedResults []*executor.ToolTaskResult) map[string]any {
+	byTool := make(map[string]int)
+	resultByCallID := make(map[string]*executor.ToolTaskResult, len(orderedResults))
+	errorCauses := make(map[string]int)
+	primaryErrorCause := ""
+	errorCount := 0
+	for _, r := range orderedResults {
+		if r == nil {
+			continue
+		}
+		resultByCallID[r.CallID] = r
+		if !isToolTaskResultError(r) {
+			continue
+		}
+		errorCount++
+		cause := classifyToolErrorCause(r)
+		if cause == "" {
+			cause = "unknown"
+		}
+		if primaryErrorCause == "" {
+			primaryErrorCause = cause
+		}
+		errorCauses[cause]++
+	}
+
+	mutatingCount := 0
+	readOnlyCount := 0
+	unknownToolCount := 0
+	validationCount := 0
+	calls := make([]map[string]any, 0, min(len(toolCalls), 20))
+	validationCommands := make([]string, 0, 5)
+	for _, call := range toolCalls {
+		byTool[call.Name]++
+		tool, knownTool := toolMap[call.Name]
+		readOnly := false
+		mutating := false
+		if knownTool {
+			info := tool.Info()
+			readOnly = info.IsReadOnly
+			mutating = !info.IsReadOnly
+		}
+		validation := isValidationToolCall(call)
+		if mutating {
+			mutatingCount++
+		} else if readOnly {
+			readOnlyCount++
+		} else {
+			unknownToolCount++
+		}
+		if validation {
+			validationCount++
+			if len(validationCommands) < 5 {
+				validationCommands = append(validationCommands, safeToolCallSummary(call, 180))
+			}
+		}
+		if len(calls) >= 20 {
+			continue
+		}
+		item := map[string]any{
+			"call_id":    call.ID,
+			"name":       call.Name,
+			"summary":    safeToolCallSummary(call, 220),
+			"mutating":   mutating,
+			"read_only":  readOnly,
+			"validation": validation,
+			"status":     "ok",
+		}
+		if r, ok := resultByCallID[call.ID]; ok && isToolTaskResultError(r) {
+			item["status"] = "error"
+			if cause := classifyToolErrorCause(r); cause != "" {
+				item["error_cause"] = cause
+			}
+		} else if _, ok := resultByCallID[call.ID]; !ok {
+			item["status"] = "missing_result"
+		}
+		calls = append(calls, item)
+	}
+
+	status := "ok"
+	if errorCount > 0 {
+		status = "error"
+	}
+	summary := fmt.Sprintf(
+		"tools=%d read_only=%d mutating=%d validation=%d errors=%d",
+		len(toolCalls),
+		readOnlyCount,
+		mutatingCount,
+		validationCount,
+		errorCount,
+	)
+	if unknownToolCount > 0 {
+		summary += fmt.Sprintf(" unknown=%d", unknownToolCount)
+	}
+	if primaryErrorCause != "" {
+		summary += " primary_error=" + primaryErrorCause
+	}
+
+	data := map[string]any{
+		"summary":                    summary,
+		"status":                     status,
+		"tool_call_count":            len(toolCalls),
+		"read_only_tool_call_count":  readOnlyCount,
+		"mutating_tool_call_count":   mutatingCount,
+		"validation_tool_call_count": validationCount,
+		"error_count":                errorCount,
+		"by_tool":                    byTool,
+		"calls":                      calls,
+	}
+	if unknownToolCount > 0 {
+		data["unknown_tool_call_count"] = unknownToolCount
+	}
+	if len(errorCauses) > 0 {
+		data["error_causes"] = errorCauses
+		data["primary_error_cause"] = primaryErrorCause
+	}
+	if len(validationCommands) > 0 {
+		data["validation_commands"] = validationCommands
+	}
+	if len(toolCalls) > len(calls) {
+		data["truncated_calls"] = len(toolCalls) - len(calls)
+	}
+	return data
+}
+
+func isValidationToolCall(call types.ToolCall) bool {
+	if call.Name != "bash" {
+		return false
+	}
+	input, err := executor.ParseToolInput(call)
+	if err != nil {
+		return false
+	}
+	cmd, ok := input["command"]
+	if !ok {
+		return false
+	}
+	command := strings.ToLower(fmt.Sprint(cmd))
+	markers := []string{
+		"go test", "go vet", "go build",
+		"cargo test", "cargo clippy", "cargo build",
+		"npm test", "npm run test", "npm run lint", "npm run build",
+		"pnpm test", "pnpm lint", "pnpm build",
+		"yarn test", "yarn lint", "yarn build",
+		"pytest", "vitest", "tsc", "eslint",
+	}
+	for _, marker := range markers {
+		if strings.Contains(command, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func safeToolCallSummary(call types.ToolCall, limit int) string {
+	summary := sanitizeEventString(summarizeToolCall(call))
+	if limit <= 0 || len(summary) <= limit {
+		return summary
+	}
+	return summary[:limit] + "..."
 }
 
 // buildCompactSummaryV2 分层构建结构化压缩摘要

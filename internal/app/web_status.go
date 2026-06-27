@@ -13,6 +13,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/desktop"
+	"github.com/alaric-ai/alaric/internal/permission"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -42,15 +43,14 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				webJSONError(w, http.StatusBadRequest, "command required")
 				return
 			}
-			if !isShellCommandAllowed(action.Command) {
+			shellAllowed := isShellCommandAllowed(action.Command)
+			s.recordWebStatusShellPermissionAudit(r, action.Command, shellAllowed)
+			if !shellAllowed {
 				webJSONError(w, http.StatusForbidden, "command not allowed")
 				return
 			}
-			workingDir := ""
-			if s != nil && s.app != nil && s.app.Config != nil {
-				workingDir = strings.TrimSpace(s.app.Config.WorkingDir)
-			}
-			if workingDir == "" {
+			workingDir, ok := s.configuredWorkingDir()
+			if !ok {
 				webJSONError(w, http.StatusServiceUnavailable, "working directory not configured")
 				return
 			}
@@ -130,15 +130,6 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	type commandInfo struct {
-		Name         string `json:"name"`
-		Description  string `json:"description"`
-		Type         string `json:"type"`
-		Category     string `json:"category"`
-		ArgumentHint string `json:"argument_hint"`
-		WhenToUse    string `json:"when_to_use"`
-		Priority     int    `json:"priority"`
-	}
 	type statusInfo struct {
 		Model           string                        `json:"model"`
 		Provider        string                        `json:"provider"`
@@ -147,7 +138,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		SandboxLevel    string                        `json:"sandbox_level"`
 		MaxTurns        int                           `json:"max_turns"`
 		ModelRuntime    commands.ModelRuntimeSummary  `json:"model_runtime"`
-		Commands        []commandInfo                 `json:"commands"`
+		Commands        []webStatusCommandInfo        `json:"commands"`
 		Hooks           commands.HookSummary          `json:"hooks"`
 		Skills          commands.SkillSummary         `json:"skills"`
 		Sandbox         commands.SandboxSummary       `json:"sandbox"`
@@ -158,9 +149,11 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Git             webGitSummary                 `json:"git"`
 		Logs            webLogSummary                 `json:"logs"`
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
+		AgentReviews    webAgentReviewSummary         `json:"agent_reviews"`
 		Memories        []webMemoryItem               `json:"memories"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		LocalEnv        webLocalEnvironmentSummary    `json:"local_environment"`
+		PermissionAudit webPermissionAuditSummary     `json:"permission_audit"`
 		DeepSeekLong    webDeepSeekLongSessionSummary `json:"deepseek_long_session"`
 		ProcessHealth   webProcessHealthSummary       `json:"process_health"`
 		History         webHistorySummary             `json:"history"`
@@ -170,6 +163,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		RecoverySummary webRecoverySummary            `json:"recovery_summary"`
 	}
 
+	cfg := s.effectiveConfig()
 	out := statusInfo{
 		Model:          "unknown",
 		Provider:       "unknown",
@@ -192,31 +186,32 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Git:             webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
 		Logs:            webLogSummary{RecentErrors: []string{}},
 		Memories:        s.loadMemoriesForStatus(),
-		LocalEnv:        webLocalEnvironmentSummaryFor(s.effectiveConfig()),
+		LocalEnv:        webLocalEnvironmentSummaryFor(cfg),
+		PermissionAudit: s.permissionAuditSummary(),
 		ProcessHealth:   s.processHealthSummary(),
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, Process: []webProcessHealthPoint{}},
-		Vision:          webVisionCapabilities(s.cfg),
+		Vision:          webVisionCapabilities(cfg),
 		Desktop:         webDesktopCapabilities(),
 		RecoverySummary: s.recoverySummary(),
 	}
-	if s.cfg != nil {
-		out.ModelRuntime = modelRuntimeSummaryForConfig(s.cfg)
-		if s.cfg.WorkingDir != "" {
-			out.WorkingDir = s.cfg.WorkingDir
+	if cfg != nil {
+		out.ModelRuntime = modelRuntimeSummaryForConfig(cfg)
+		if cfg.WorkingDir != "" {
+			out.WorkingDir = cfg.WorkingDir
 		}
-		if s.cfg.DefaultModel != "" {
-			out.Model = string(s.cfg.DefaultModel)
+		if cfg.DefaultModel != "" {
+			out.Model = string(cfg.DefaultModel)
 		}
-		if s.cfg.DefaultProvider != "" {
-			out.Provider = string(s.cfg.DefaultProvider)
+		if cfg.DefaultProvider != "" {
+			out.Provider = string(cfg.DefaultProvider)
 		}
-		if s.cfg.PermissionMode != "" {
-			out.PermissionMode = string(s.cfg.PermissionMode)
+		if cfg.PermissionMode != "" {
+			out.PermissionMode = string(cfg.PermissionMode)
 		}
-		if s.cfg.MaxTurns > 0 {
-			out.MaxTurns = s.cfg.MaxTurns
+		if cfg.MaxTurns > 0 {
+			out.MaxTurns = cfg.MaxTurns
 		}
-		if s.cfg.SandboxEnabled {
+		if cfg.SandboxEnabled {
 			out.SandboxLevel = "enabled"
 		} else {
 			out.SandboxLevel = "disabled"
@@ -271,18 +266,8 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if s.app != nil && s.app.MCPManager != nil && out.MCP.Configured == 0 && len(out.MCP.Servers) == 0 {
 		out.MCP = mcpSummaryForCommands(s.app.MCPManager)
 	}
-	if s.app != nil && s.app.CommandRegistry != nil {
-		for _, def := range s.app.CommandRegistry.List() {
-			out.Commands = append(out.Commands, commandInfo{
-				Name:         def.Name,
-				Description:  def.Description,
-				Type:         string(def.Type),
-				Category:     string(def.Category),
-				ArgumentHint: def.ArgumentHint,
-				WhenToUse:    def.WhenToUse,
-				Priority:     def.Priority,
-			})
-		}
+	if s.app != nil {
+		out.Commands = webStatusCommandInfoList(s.app.CommandRegistry)
 	}
 	if includeGitDiff {
 		out.Git = s.gitSummaryFor(out.WorkingDir)
@@ -291,11 +276,12 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Logs = s.runtimeLogSummary(out.Hooks)
 	out.AgentGovernance = s.agentGovernanceForSession(sessionID)
+	out.AgentReviews = s.agentReviewSummary(sessionID)
 	if sessionID != "" && s.app != nil && s.app.DB != nil {
 		out.SessionStats = s.sessionRuntimeStats(sessionID)
 	}
 	out.DeepSeekLong = s.deepSeekLongSessionSummary(sessionID, out.SessionStats)
-	out.Credentials = webCredentialSummaryFor(s.cfg)
+	out.Credentials = webCredentialSummaryFor(cfg)
 	if len(out.LSP.Diagnostics) > 0 {
 		s.recordDiagnosticsHistory(out.LSP.Diagnostics)
 	}
@@ -312,6 +298,36 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 const webStatusCacheTTL = time.Second
+
+type webStatusCommandInfo struct {
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	Type         string `json:"type"`
+	Category     string `json:"category"`
+	ArgumentHint string `json:"argument_hint"`
+	WhenToUse    string `json:"when_to_use"`
+	Priority     int    `json:"priority"`
+}
+
+func webStatusCommandInfoList(registry *commands.Registry) []webStatusCommandInfo {
+	if registry == nil {
+		return nil
+	}
+	defs := registry.List()
+	out := make([]webStatusCommandInfo, 0, len(defs))
+	for _, def := range defs {
+		out = append(out, webStatusCommandInfo{
+			Name:         def.Name,
+			Description:  def.Description,
+			Type:         string(def.Type),
+			Category:     string(def.Category),
+			ArgumentHint: def.ArgumentHint,
+			WhenToUse:    def.WhenToUse,
+			Priority:     def.Priority,
+		})
+	}
+	return out
+}
 
 type webStatusCacheEntry struct {
 	SessionID      string
@@ -331,9 +347,8 @@ func (s *webServer) cachedStatusResponse(sessionID string, includeGitDiff bool) 
 	if cached.SessionID != sessionID || cached.IncludeGitDiff != includeGitDiff || cached.ExpiresAt <= now || len(cached.Body) == 0 {
 		return nil, false
 	}
-	body := make([]byte, len(cached.Body))
-	copy(body, cached.Body)
-	return body, true
+	// storeStatusResponse owns this immutable copy; callers must treat the returned body as read-only.
+	return cached.Body, true
 }
 
 func (s *webServer) storeStatusResponse(sessionID string, includeGitDiff bool, body []byte) {
@@ -367,6 +382,273 @@ func webStatusIncludeGitDiff(r *http.Request) bool {
 	}
 	raw := strings.TrimSpace(r.URL.Query().Get("include_git_diff"))
 	return raw == "1" || strings.EqualFold(raw, "true") || strings.EqualFold(raw, "yes")
+}
+
+type webPermissionAuditSummary struct {
+	Enabled          bool                                 `json:"enabled"`
+	Count            int                                  `json:"count"`
+	Recent           []permission.PermissionAuditRecord   `json:"recent"`
+	Replay           webPermissionAuditReplaySummary      `json:"replay"`
+	BoundaryCoverage []webPermissionAuditBoundaryCoverage `json:"boundary_coverage"`
+}
+
+type webPermissionAuditReplaySummary struct {
+	CheckedCount int                              `json:"checked_count"`
+	DriftCount   int                              `json:"drift_count"`
+	Recent       []webPermissionAuditReplayRecord `json:"recent"`
+}
+
+type webPermissionAuditReplayRecord struct {
+	Sequence          int64  `json:"sequence"`
+	ToolName          string `json:"tool_name"`
+	OriginalBehavior  string `json:"original_behavior"`
+	CurrentBehavior   string `json:"current_behavior"`
+	CurrentReason     string `json:"current_reason,omitempty"`
+	CurrentRule       string `json:"current_rule,omitempty"`
+	MatchesHistorical bool   `json:"matches_historical"`
+	InputWasTruncated bool   `json:"input_was_truncated,omitempty"`
+}
+
+type webPermissionAuditBoundaryCoverage struct {
+	Boundary      string   `json:"boundary"`
+	Tools         []string `json:"tools"`
+	ObservedTools []string `json:"observed_tools"`
+	RecentCount   int      `json:"recent_count"`
+	LastSequence  int64    `json:"last_sequence,omitempty"`
+	LastCheckedAt int64    `json:"last_checked_at,omitempty"`
+	LastBehavior  string   `json:"last_behavior,omitempty"`
+	LastRule      string   `json:"last_rule,omitempty"`
+	LastReason    string   `json:"last_reason,omitempty"`
+}
+
+type webPermissionAuditBoundarySpec struct {
+	Boundary string
+	Tools    []string
+	Match    func(permission.PermissionAuditRecord) bool
+}
+
+const webStatusShellAllowlistRule = "web_status_shell_allowlist"
+
+func (s *webServer) recordWebStatusShellPermissionAudit(r *http.Request, command string, allowed bool) {
+	if s == nil || s.app == nil || s.app.PermissionEngine == nil {
+		return
+	}
+	decision := types.PermissionDecision{
+		Behavior: "allow",
+		Reason:   "status shell command matched local allowlist",
+		Rule:     webStatusShellAllowlistRule,
+	}
+	if !allowed {
+		decision = types.PermissionDecision{
+			Behavior: "deny",
+			Reason:   "status shell command rejected by local allowlist",
+			Rule:     webStatusShellAllowlistRule,
+		}
+	}
+	sessionID := ""
+	if r != nil {
+		sessionID = strings.TrimSpace(r.URL.Query().Get("session_id"))
+	}
+	s.app.PermissionEngine.RecordAuditDecision("bash", command, types.ToolContext{
+		SessionID: sessionID,
+		CallID:    "web-status-shell",
+	}, decision)
+}
+
+func (s *webServer) permissionAuditSummary() webPermissionAuditSummary {
+	out := webPermissionAuditSummary{Recent: []permission.PermissionAuditRecord{}}
+	if s == nil || s.app == nil || s.app.PermissionEngine == nil {
+		return out
+	}
+	trail := s.app.PermissionEngine.AuditTrail()
+	return s.permissionAuditSummaryForTrail(trail)
+}
+
+func (s *webServer) permissionAuditSummaryForSession(sessionID string) webPermissionAuditSummary {
+	out := webPermissionAuditSummary{Recent: []permission.PermissionAuditRecord{}}
+	if s == nil || s.app == nil || s.app.PermissionEngine == nil {
+		return out
+	}
+	sessionID = strings.TrimSpace(sessionID)
+	trail := s.app.PermissionEngine.AuditTrail()
+	if sessionID != "" {
+		filtered := trail[:0]
+		for _, record := range trail {
+			if record.SessionID == sessionID {
+				filtered = append(filtered, record)
+			}
+		}
+		trail = filtered
+	}
+	return s.permissionAuditSummaryForTrail(trail)
+}
+
+func (s *webServer) permissionAuditSummaryForTrail(trail []permission.PermissionAuditRecord) webPermissionAuditSummary {
+	out := webPermissionAuditSummary{Recent: []permission.PermissionAuditRecord{}}
+	out.Enabled = true
+	out.Count = len(trail)
+	out.BoundaryCoverage = permissionAuditBoundaryCoverage(trail)
+	if len(trail) > 20 {
+		trail = trail[len(trail)-20:]
+	}
+	out.Recent = append([]permission.PermissionAuditRecord(nil), trail...)
+	out.Replay = s.permissionAuditReplaySummary(trail)
+	return out
+}
+
+func permissionAuditBoundaryCoverage(trail []permission.PermissionAuditRecord) []webPermissionAuditBoundaryCoverage {
+	specs := permissionAuditBoundarySpecs()
+	out := make([]webPermissionAuditBoundaryCoverage, 0, len(specs))
+	for _, spec := range specs {
+		coverage := webPermissionAuditBoundaryCoverage{
+			Boundary:      spec.Boundary,
+			Tools:         append([]string(nil), spec.Tools...),
+			ObservedTools: []string{},
+		}
+		seenTools := map[string]bool{}
+		for _, record := range trail {
+			if !spec.Match(record) {
+				continue
+			}
+			coverage.RecentCount++
+			if !seenTools[record.ToolName] {
+				seenTools[record.ToolName] = true
+				coverage.ObservedTools = append(coverage.ObservedTools, record.ToolName)
+			}
+			coverage.LastSequence = record.Sequence
+			coverage.LastCheckedAt = record.CheckedAt.Unix()
+			coverage.LastBehavior = record.Behavior
+			coverage.LastRule = record.Rule
+			coverage.LastReason = record.Reason
+		}
+		out = append(out, coverage)
+	}
+	return out
+}
+
+func permissionAuditBoundarySpecs() []webPermissionAuditBoundarySpec {
+	return []webPermissionAuditBoundarySpec{
+		{
+			Boundary: "bash",
+			Tools:    []string{"bash"},
+			Match: func(record permission.PermissionAuditRecord) bool {
+				return record.ToolName == "bash"
+			},
+		},
+		{
+			Boundary: "mcp",
+			Tools:    []string{"mcp_call_tool", "mcp_*"},
+			Match: func(record permission.PermissionAuditRecord) bool {
+				return record.ToolName == "mcp_call_tool" || strings.HasPrefix(record.ToolName, "mcp_")
+			},
+		},
+		{
+			Boundary: "network",
+			Tools:    []string{"web_fetch", "web_search"},
+			Match: func(record permission.PermissionAuditRecord) bool {
+				return record.ToolName == "web_fetch" || record.ToolName == "web_search"
+			},
+		},
+		{
+			Boundary: "file_write",
+			Tools: []string{
+				"write", "edit", "patch", "search_replace", "create_directory", "delete_file",
+				"copy_file", "move_file", "code_generate", "format_code", "batch_rename",
+				"batch_replace", "batch_delete", "batch_copy", "batch_move", "export_to_file",
+			},
+			Match: func(record permission.PermissionAuditRecord) bool {
+				return permissionAuditFileWriteTool(record.ToolName)
+			},
+		},
+		{
+			Boundary: "git",
+			Tools: []string{
+				"git_commit", "git_branch", "git_auto_commit", "git_smart_push",
+				"git_smart_pull", "git_conflict_resolver", "bash:git *",
+			},
+			Match: func(record permission.PermissionAuditRecord) bool {
+				return permissionAuditGitTool(record.ToolName) || permissionAuditBashGitCommand(record)
+			},
+		},
+	}
+}
+
+func permissionAuditFileWriteTool(toolName string) bool {
+	switch toolName {
+	case "write", "edit", "patch", "search_replace", "create_directory", "delete_file",
+		"copy_file", "move_file", "code_generate", "format_code", "batch_rename",
+		"batch_replace", "batch_delete", "batch_copy", "batch_move", "export_to_file":
+		return true
+	default:
+		return false
+	}
+}
+
+func permissionAuditGitTool(toolName string) bool {
+	switch toolName {
+	case "git_commit", "git_branch", "git_auto_commit", "git_smart_push", "git_smart_pull", "git_conflict_resolver":
+		return true
+	default:
+		return false
+	}
+}
+
+func permissionAuditBashGitCommand(record permission.PermissionAuditRecord) bool {
+	if record.ToolName != "bash" {
+		return false
+	}
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(record.Input)), "git ")
+}
+
+func (s *webServer) permissionAuditReplaySummary(trail []permission.PermissionAuditRecord) webPermissionAuditReplaySummary {
+	out := webPermissionAuditReplaySummary{Recent: []webPermissionAuditReplayRecord{}}
+	if s == nil || s.app == nil || s.app.PermissionEngine == nil || len(trail) == 0 {
+		return out
+	}
+	out.CheckedCount = len(trail)
+	for _, record := range trail {
+		current := s.permissionAuditReplayDecision(record)
+		matches := current.Behavior == record.Behavior && current.Rule == record.Rule
+		if !matches {
+			out.DriftCount++
+		}
+		out.Recent = append(out.Recent, webPermissionAuditReplayRecord{
+			Sequence:          record.Sequence,
+			ToolName:          record.ToolName,
+			OriginalBehavior:  record.Behavior,
+			CurrentBehavior:   current.Behavior,
+			CurrentReason:     current.Reason,
+			CurrentRule:       current.Rule,
+			MatchesHistorical: matches,
+			InputWasTruncated: record.InputTruncated,
+		})
+	}
+	return out
+}
+
+func (s *webServer) permissionAuditReplayDecision(record permission.PermissionAuditRecord) types.PermissionDecision {
+	if record.ToolName == "bash" && record.Rule == webStatusShellAllowlistRule {
+		if record.InputTruncated || strings.Contains(record.Input, "<redacted>") {
+			return types.PermissionDecision{
+				Behavior: record.Behavior,
+				Reason:   "status shell replay kept historical decision for redacted input",
+				Rule:     webStatusShellAllowlistRule,
+			}
+		}
+		if isShellCommandAllowed(record.Input) {
+			return types.PermissionDecision{
+				Behavior: "allow",
+				Reason:   "status shell command still matches local allowlist",
+				Rule:     webStatusShellAllowlistRule,
+			}
+		}
+		return types.PermissionDecision{
+			Behavior: "deny",
+			Reason:   "status shell command no longer matches local allowlist",
+			Rule:     webStatusShellAllowlistRule,
+		}
+	}
+	return s.app.PermissionEngine.ReplayAuditRecord(record, types.ToolContext{})
 }
 
 func formatProjectMemoryKey(group, key string) string {
@@ -434,38 +716,209 @@ var shellCodeExecFlags = []string{"-c", "-e", "--eval", "--exec", "--command"}
 
 func isShellCommandAllowed(cmd string) bool {
 	lower := strings.ToLower(strings.TrimSpace(cmd))
-	for _, prefix := range shellAllowedPrefixes {
-		if !strings.HasPrefix(lower, prefix) {
-			continue
-		}
-		rest := lower[len(prefix):]
-		if rest == "" {
+	if lower == "" {
+		return false
+	}
+
+	decision := shellPermissionDecision(cmd)
+	if decision.Behavior == "deny" {
+		return false
+	}
+
+	allowed := decision.Behavior == "allow" || shellAllowedByPrefixes(lower, shellAllowedPrefixes)
+	if !allowed {
+		// 支持通过环境变量追加额外允许的命令（延迟加载+格式校验）
+		shellExtraOnce.Do(loadShellExtra)
+		allowed = shellAllowedByPrefixes(lower, shellExtraAllowed)
+	}
+	if !allowed {
+		return false
+	}
+	return shellCommandArgumentsAllowed(lower)
+}
+
+func shellPermissionDecision(cmd string) types.PermissionDecision {
+	engine := permission.NewEngine(types.ModeDefault)
+	engine.AddRules(permission.DefaultDenyRules())
+	engine.AddRules(permission.SafeGitRules())
+	engine.AddRules(permission.SafeNpmRules())
+	engine.AddRules(permission.SafeBuildRules())
+	return engine.Check("bash", cmd, types.ToolContext{})
+}
+
+func shellCommandArgumentsAllowed(lower string) bool {
+	tokens := shellCommandTokens(lower)
+	if len(tokens) == 0 {
+		return false
+	}
+	switch tokens[0] {
+	case "git":
+		return shellGitArgumentsAllowed(tokens[1:])
+	case "cat", "head", "tail":
+		return shellHasPositionalArg(tokens[1:]) && !shellArgsContainUnsafePath(tokens[1:])
+	case "find":
+		return shellFindArgumentsAllowed(tokens[1:])
+	case "ls", "dir":
+		return !shellArgsContainUnsafePath(tokens[1:])
+	case "python", "python3", "node":
+		return !shellArgsContainUnsafePath(tokens[1:])
+	case "go":
+		if len(tokens) <= 2 {
 			return true
 		}
-		// 前缀后紧跟 shell 元字符 → 拒绝（如 "git log;rm -rf /"）
-		if strings.ContainsAny(string(rest[0]), shellMetaChars) {
-			return false
+		return !shellArgsContainUnsafePath(tokens[2:])
+	default:
+		return true
+	}
+}
+
+func shellCommandTokens(cmd string) []string {
+	raw := strings.Fields(cmd)
+	tokens := make([]string, 0, len(raw))
+	for _, token := range raw {
+		token = strings.Trim(token, " \t\r\n\"'`")
+		if token != "" {
+			tokens = append(tokens, token)
 		}
-		// 前缀后是空格，检查参数部分是否包含注入的元字符
-		if rest[0] == ' ' && strings.ContainsAny(rest, shellMetaChars) {
-			return false
-		}
-		// 检查解释器代码执行参数（如 "python -c ..."、"node -e ..."）
-		if rest[0] == ' ' {
-			args := strings.Fields(rest)
-			for _, arg := range args {
-				for _, flag := range shellCodeExecFlags {
-					if arg == flag {
-						return false
-					}
-				}
+	}
+	return tokens
+}
+
+func shellGitArgumentsAllowed(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "status", "branch", "remote":
+		return !shellArgsContainDisallowed(args[1:], "--output", "--output=") && !shellArgsContainUnsafePath(args[1:])
+	case "diff":
+		return !shellArgsContainDisallowed(args[1:], "--output", "--output=", "--no-index", "--ext-diff", "--textconv") && !shellArgsContainUnsafePath(args[1:])
+	case "log":
+		return !shellArgsContainDisallowed(args[1:], "--output", "--output=", "--ext-diff") && !shellArgsContainUnsafePath(args[1:])
+	default:
+		return false
+	}
+}
+
+func shellFindArgumentsAllowed(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	if shellArgsContainDisallowed(args, "-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls") {
+		return false
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch arg {
+		case "-name", "-iname":
+			if i+1 >= len(args) || shellFindNamePatternUnsafe(args[i+1]) {
+				return false
 			}
+			i++
+			continue
+		}
+		if shellArgContainsUnsafePath(arg) {
+			return false
+		}
+	}
+	return true
+}
+
+func shellFindNamePatternUnsafe(pattern string) bool {
+	pattern = strings.Trim(pattern, " \t\r\n\"'`")
+	if pattern == "" {
+		return true
+	}
+	normalized := strings.ReplaceAll(pattern, "\\", "/")
+	lower := strings.ToLower(normalized)
+	if strings.Contains(lower, "/") || strings.Contains(lower, "..") || strings.Contains(lower, ".env") {
+		return true
+	}
+	return webWorkspaceSensitiveLowerName(lower)
+}
+
+func shellHasPositionalArg(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			continue
 		}
 		return true
 	}
-	// 支持通过环境变量追加额外允许的命令（延迟加载+格式校验）
-	shellExtraOnce.Do(loadShellExtra)
-	for _, prefix := range shellExtraAllowed {
+	return false
+}
+
+func shellArgsContainDisallowed(args []string, disallowed ...string) bool {
+	for _, arg := range args {
+		for _, prefix := range disallowed {
+			if arg == prefix || strings.HasPrefix(arg, prefix+"=") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func shellArgsContainUnsafePath(args []string) bool {
+	for _, arg := range args {
+		if shellArgContainsUnsafePath(arg) {
+			return true
+		}
+	}
+	return false
+}
+
+func shellArgContainsUnsafePath(arg string) bool {
+	arg = strings.Trim(arg, " \t\r\n\"'`")
+	if arg == "" || arg == "--" {
+		return false
+	}
+	if strings.HasPrefix(arg, "--") {
+		if idx := strings.Index(arg, "="); idx >= 0 {
+			return shellPathSyntaxUnsafe(arg[idx+1:])
+		}
+		return false
+	}
+	if strings.HasPrefix(arg, "-") {
+		return false
+	}
+	return shellPathSyntaxUnsafe(arg)
+}
+
+func shellPathSyntaxUnsafe(value string) bool {
+	value = strings.Trim(value, " \t\r\n\"'`")
+	if value == "" {
+		return false
+	}
+	normalized := strings.ReplaceAll(value, "\\", "/")
+	lower := strings.ToLower(normalized)
+	switch {
+	case strings.HasPrefix(lower, "/"):
+		return true
+	case strings.HasPrefix(lower, "~/") || lower == "~":
+		return true
+	case strings.HasPrefix(lower, "$home") || strings.HasPrefix(lower, "%userprofile%"):
+		return true
+	case len(lower) >= 2 && lower[1] == ':':
+		return true
+	}
+	trimmed := strings.Trim(normalized, "/")
+	for _, part := range strings.Split(trimmed, "/") {
+		if part == ".." {
+			return true
+		}
+	}
+	if strings.ContainsAny(normalized, "*?[") {
+		return true
+	}
+	rel := strings.TrimPrefix(trimmed, "./")
+	return webWorkspaceSkipRel(rel)
+}
+
+func shellAllowedByPrefixes(lower string, prefixes []string) bool {
+	for _, prefix := range prefixes {
 		if !strings.HasPrefix(lower, prefix) {
 			continue
 		}
@@ -473,23 +926,25 @@ func isShellCommandAllowed(cmd string) bool {
 		if rest == "" {
 			return true
 		}
-		if strings.ContainsAny(string(rest[0]), shellMetaChars) {
+		if !isShellArgSeparator(rest[0]) {
 			return false
 		}
-		if rest[0] == ' ' && strings.ContainsAny(rest, shellMetaChars) {
+		if strings.ContainsAny(rest, shellMetaChars) {
 			return false
 		}
-		if rest[0] == ' ' {
-			args := strings.Fields(rest)
-			for _, arg := range args {
-				for _, flag := range shellCodeExecFlags {
-					if arg == flag {
-						return false
-					}
+		args := strings.Fields(rest)
+		for _, arg := range args {
+			for _, flag := range shellCodeExecFlags {
+				if arg == flag || strings.HasPrefix(arg, flag+"=") {
+					return false
 				}
 			}
 		}
 		return true
 	}
 	return false
+}
+
+func isShellArgSeparator(ch byte) bool {
+	return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r'
 }

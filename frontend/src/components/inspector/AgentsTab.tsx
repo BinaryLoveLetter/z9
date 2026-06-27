@@ -18,10 +18,6 @@ export default function AgentsTab() {
     artifacts,
     cacheKey,
     review,
-    prMode,
-    prTitle,
-    prBody,
-    prUrl,
     runAgent,
     abortAgent,
     toggle,
@@ -29,10 +25,8 @@ export default function AgentsTab() {
     selectFile,
     applyAll,
     discardAll,
-    createPR,
+    markMerged,
     closeReview,
-    setPrTitle,
-    setPrBody,
   } = useAgentsTab()
 
   return (
@@ -40,17 +34,11 @@ export default function AgentsTab() {
       {review && (
         <AgentReviewModal
           review={review}
-          prMode={prMode}
-          prTitle={prTitle}
-          prBody={prBody}
-          prUrl={prUrl}
           onClose={closeReview}
           onApplyAll={applyAll}
           onDiscardAll={discardAll}
-          onCreatePR={createPR}
+          onMarkMerged={markMerged}
           onSelectFile={selectFile}
-          onChangePrTitle={setPrTitle}
-          onChangePrBody={setPrBody}
         />
       )}
 

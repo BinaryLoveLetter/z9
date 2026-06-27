@@ -72,6 +72,13 @@ required_env = ["ALARIC_CLOUD_TOKEN"]
 # base_url = "https://api.minimaxi.com/v1"
 # model = "minimax-m2.7"
 
+# 自定义 OpenAI-compatible endpoint 示例。
+# 真实 API Key 保存在 DEEPSEEK_API_KEY 或其他本机环境变量里。
+# default_provider = "deepseek"
+# [provider.deepseek]
+# base_url = "https://your-openai-compatible-endpoint.example/v1"
+# model = "deepseek-v4-pro"
+
 [model_effort]
 default = "medium"
 review = "high"
