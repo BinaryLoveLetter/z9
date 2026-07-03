@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 右侧快捷操作条修正
+
+#### Completed
+
+- 在右侧观察区摘要下方新增固定快捷操作条，直接暴露命令中心、终端、变更和验证入口，减少从“更多”菜单和顶部标签来回切换。
+- 快捷操作条复用现有 `alaric-open-command-center`、`toggleTerminal` 和右侧 tab 切换逻辑，不新增后端接口。
+- 修复命令中心静态动作执行后不关闭的问题；切主题、终端、新会话、聚焦输入和帮助等动作执行后会自动收起命令中心，更接近命令面板的一跳使用习惯。
+- 补充 `RightContext` helper 测试和中英文无障碍标签文案。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，继续降低 Alaric 相比 Codex 的日常操作摩擦。
+- 最新完成：右侧观察区固定快捷操作条和命令中心执行后关闭。
+- 计划项状态：本轮 5 项已完成：入口梳理、快捷条实现、命令中心收起修正、测试文案、浏览器验证。
+- 下一步：继续把聊天输入、任务状态和右侧观察区进一步联动，例如把“继续推进/修复验证/看变更”从空态工作台延伸到有会话时的常驻任务执行带。
+- Commit status：本记录随右侧快捷操作条修正提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/layout/RightContext.test.ts src/components/layout/WorkflowSummary.test.ts src/components/common/commandCenterActions.test.ts` 已通过，3 个测试文件、16 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- Playwright 桌面截图已确认右侧快捷操作条可见，按钮为命令、终端、变更、验证；无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-right-quick-actions-20260704-0130.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
 ### 2026-07-04 - 工作流摘要紧凑化修正
 
 #### Completed

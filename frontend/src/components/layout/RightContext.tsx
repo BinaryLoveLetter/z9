@@ -2,7 +2,7 @@ import { lazy, memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, 
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
-import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, FolderOpen, MoreHorizontal, Target, FileText, Brain, Plug, BookOpen, DollarSign, Key, Shield, Clock, Scissors, ClipboardList, Wrench } from 'lucide-react'
+import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, FolderOpen, MoreHorizontal, Target, FileText, Brain, Plug, BookOpen, DollarSign, Key, Shield, Clock, Scissors, ClipboardList, Wrench, Search } from 'lucide-react'
 import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
@@ -49,10 +49,14 @@ function RightContext() {
   const hasOpenTabs = useMemo(() => Object.keys(openTabs).length > 0, [openTabs])
   const activeWorkspaceTab = useMemo(() => wsActiveTab ? openTabs[wsActiveTab] : undefined, [openTabs, wsActiveTab])
   const terminalShortcut = useMemo(() => formatShortcut(shortcuts.toggleTerminal), [shortcuts.toggleTerminal])
+  const commandShortcut = useMemo(() => formatShortcut(shortcuts.commandCenter), [shortcuts.commandCenter])
   const terminalPrompt = useMemo(
     () => t('shortcuts.openTerminalPanel').replace('{shortcut}', terminalShortcut),
     [terminalShortcut, t],
   )
+  const openCommandCenter = useCallback(() => {
+    document.dispatchEvent(new CustomEvent('alaric-open-command-center'))
+  }, [])
   const openContextTabById = useCallback((tab: string) => {
     if (tab !== 'editor' && tab !== 'terminal' && !CONTENT_TABS.includes(tab)) return
     setMoreOpen(false)
@@ -279,6 +283,15 @@ function RightContext() {
         </div>
       </div>
       <WorkflowSummary activeTab={activeTab} onOpenTab={openContextTabById} />
+      <RightContextQuickRail
+        activeTab={activeTab}
+        commandShortcut={commandShortcut}
+        terminalShortcut={terminalShortcut}
+        onOpenCommandCenter={openCommandCenter}
+        onOpenTab={openContextTabById}
+        onToggleTerminal={toggleTerminal}
+        t={t}
+      />
       <div className="flex-1 overflow-y-auto flex flex-col min-h-0">{renderContent(activeTab)}</div>
     </aside>
   )
@@ -294,6 +307,97 @@ export function rightContextActiveLabel(
     secondaryTabs.find((tab) => tab.id === activeTab)?.label ||
     editorFallback
 }
+
+export type RightContextQuickActionId = 'command' | 'terminal' | 'changes' | 'diagnostics'
+
+export function rightContextQuickActionActive(actionId: RightContextQuickActionId, activeTab: string) {
+  return (actionId === 'changes' || actionId === 'diagnostics') && activeTab === actionId
+}
+
+export function rightContextQuickActionTitle(label: string, shortcut = '') {
+  return shortcut ? `${label} · ${shortcut}` : label
+}
+
+const RightContextQuickRail = memo(function RightContextQuickRail({
+  activeTab,
+  commandShortcut,
+  terminalShortcut,
+  onOpenCommandCenter,
+  onOpenTab,
+  onToggleTerminal,
+  t,
+}: {
+  activeTab: string
+  commandShortcut: string
+  terminalShortcut: string
+  onOpenCommandCenter: () => void
+  onOpenTab: (tab: string) => void
+  onToggleTerminal: () => void
+  t: ReturnType<typeof useTranslation>['t']
+}) {
+  const actions = useMemo(() => [
+    {
+      id: 'command' as const,
+      icon: Search,
+      label: t('context.commands'),
+      detail: commandShortcut,
+      onClick: onOpenCommandCenter,
+    },
+    {
+      id: 'terminal' as const,
+      icon: TerminalIcon,
+      label: t('context.terminal'),
+      detail: terminalShortcut,
+      onClick: onToggleTerminal,
+    },
+    {
+      id: 'changes' as const,
+      icon: GitBranch,
+      label: t('context.changes'),
+      detail: t('cmd.kind.panel'),
+      onClick: () => onOpenTab('changes'),
+    },
+    {
+      id: 'diagnostics' as const,
+      icon: Bug,
+      label: t('context.validate'),
+      detail: t('cmd.kind.panel'),
+      onClick: () => onOpenTab('diagnostics'),
+    },
+  ], [commandShortcut, onOpenCommandCenter, onOpenTab, onToggleTerminal, t, terminalShortcut])
+
+  return (
+    <div className="grid grid-cols-4 gap-1.5 border-b px-2 py-1.5" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }} aria-label={t('context.quickActions')}>
+      {actions.map(({ id, icon: Icon, label, detail, onClick }) => {
+        const active = rightContextQuickActionActive(id, activeTab)
+        const title = rightContextQuickActionTitle(label, detail)
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={onClick}
+            title={title}
+            aria-label={title}
+            className="ui-focus-ring flex min-h-10 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 py-1 text-center transition-[background-color,border-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98]"
+            style={{
+              background: active ? 'var(--bg3)' : 'var(--bg)',
+              borderColor: active ? 'var(--accent)' : 'var(--border)',
+              color: active ? 'var(--accent)' : 'var(--text)',
+            }}
+          >
+            <span className="flex min-w-0 items-center gap-1">
+              <Icon size={12} className="shrink-0" />
+              <span className="truncate text-[11px] font-medium">{label}</span>
+            </span>
+            <span className="max-w-full truncate font-mono text-[10px]" style={{ color: active ? 'var(--accent)' : 'var(--text2)' }}>
+              {detail}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+})
 
 const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) {
   return (

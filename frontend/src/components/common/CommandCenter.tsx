@@ -217,6 +217,7 @@ function CommandCenter() {
     if (item.id === 'new-session') document.dispatchEvent(new CustomEvent('alaric-new-session'))
     if (item.id === 'focus-composer') document.dispatchEvent(new CustomEvent('alaric-focus-input'))
     if (item.id === 'help') document.dispatchEvent(new CustomEvent('alaric-toggle-help'))
+    setOpen(false)
   }, [])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {

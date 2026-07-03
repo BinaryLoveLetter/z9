@@ -1344,6 +1344,7 @@
   "context.commands": "Commands",
   "context.changes": "Changes",
   "context.validate": "Validate",
+  "context.quickActions": "Quick actions",
   "context.more": "More",
   "context.moreCurrent": "Current task",
   "context.moreCapabilities": "Local capabilities",

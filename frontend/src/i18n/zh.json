@@ -1344,6 +1344,7 @@
   "context.commands": "命令",
   "context.changes": "变更",
   "context.validate": "验证",
+  "context.quickActions": "快捷操作",
   "context.more": "更多",
   "context.moreCurrent": "当前任务",
   "context.moreCapabilities": "本地能力",
