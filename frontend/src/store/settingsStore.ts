@@ -75,6 +75,19 @@ interface SettingsState {
   syncToServer: (patch: Record<string, unknown>) => Promise<void>
 }
 
+export const RIGHT_PANEL_VISIBLE_KEY = 'alaric-right-panel-visible'
+export const RIGHT_PANEL_LAYOUT_VERSION_KEY = 'alaric-right-panel-layout-version'
+export const RIGHT_PANEL_LAYOUT_VERSION = 'rail-default-v1'
+
+export function readInitialRightPanelVisible(): boolean {
+  if (readString(RIGHT_PANEL_LAYOUT_VERSION_KEY) !== RIGHT_PANEL_LAYOUT_VERSION) {
+    writeString(RIGHT_PANEL_LAYOUT_VERSION_KEY, RIGHT_PANEL_LAYOUT_VERSION)
+    writeString(RIGHT_PANEL_VISIBLE_KEY, 'false')
+    return false
+  }
+  return readString(RIGHT_PANEL_VISIBLE_KEY, 'false') === 'true'
+}
+
 // Defaults — server is the source of truth, these are fallback
 const defaults = {
   zenMode: false,
@@ -115,7 +128,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   themeAuto: readString('alaric-theme-auto') === 'true',
   workbenchEnabled: readString('alaric-workbench-enabled', 'true') !== 'false',
   leftPanelVisible: readString('alaric-left-panel-visible', 'true') !== 'false',
-  rightPanelVisible: readString('alaric-right-panel-visible', 'true') !== 'false',
+  rightPanelVisible: readInitialRightPanelVisible(),
   inspectorCollapsed: readString('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
@@ -150,7 +163,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   toggleRightPanel: () =>
     set((s) => {
       const next = !s.rightPanelVisible
-      writeString('alaric-right-panel-visible', String(next))
+      writeString(RIGHT_PANEL_VISIBLE_KEY, String(next))
       return { rightPanelVisible: next }
     }),
   toggleInspector: () =>

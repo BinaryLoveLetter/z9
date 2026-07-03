@@ -1,12 +1,29 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { useSettingsStore } from './settingsStore'
+import {
+  readInitialRightPanelVisible,
+  RIGHT_PANEL_LAYOUT_VERSION,
+  RIGHT_PANEL_LAYOUT_VERSION_KEY,
+  RIGHT_PANEL_VISIBLE_KEY,
+  useSettingsStore,
+} from './settingsStore'
 
 // Polyfill browser globals for Node test environment
 if (typeof globalThis.document === 'undefined') {
   (globalThis as Record<string, unknown>).document = { documentElement: { className: '' } }
 }
 
+const localStore: Record<string, string> = {}
+if (typeof globalThis.localStorage === 'undefined') {
+  (globalThis as Record<string, unknown>).localStorage = {
+    getItem: (key: string) => localStore[key] ?? null,
+    setItem: (key: string, value: string) => { localStore[key] = value },
+    removeItem: (key: string) => { delete localStore[key] },
+    clear: () => { for (const key of Object.keys(localStore)) delete localStore[key] },
+  }
+}
+
 beforeEach(() => {
+  localStorage.clear()
   // Reset to defaults
   useSettingsStore.setState({
     theme: 'dark',
@@ -39,6 +56,19 @@ describe('settingsStore theme', () => {
 })
 
 describe('settingsStore layout toggles', () => {
+  it('migrates the old right panel default to the collapsed rail once', () => {
+    localStorage.setItem(RIGHT_PANEL_VISIBLE_KEY, 'true')
+    expect(readInitialRightPanelVisible()).toBe(false)
+    expect(localStorage.getItem(RIGHT_PANEL_VISIBLE_KEY)).toBe('false')
+    expect(localStorage.getItem(RIGHT_PANEL_LAYOUT_VERSION_KEY)).toBe(RIGHT_PANEL_LAYOUT_VERSION)
+  })
+
+  it('keeps the explicit right panel preference after migration', () => {
+    localStorage.setItem(RIGHT_PANEL_LAYOUT_VERSION_KEY, RIGHT_PANEL_LAYOUT_VERSION)
+    localStorage.setItem(RIGHT_PANEL_VISIBLE_KEY, 'true')
+    expect(readInitialRightPanelVisible()).toBe(true)
+  })
+
   it('toggleWorkbench flips workbenchEnabled', () => {
     useSettingsStore.setState({ workbenchEnabled: true })
     useSettingsStore.getState().toggleWorkbench()
@@ -57,6 +87,7 @@ describe('settingsStore layout toggles', () => {
     useSettingsStore.setState({ rightPanelVisible: true })
     useSettingsStore.getState().toggleRightPanel()
     expect(useSettingsStore.getState().rightPanelVisible).toBe(false)
+    expect(localStorage.getItem(RIGHT_PANEL_VISIBLE_KEY)).toBe('false')
   })
 
   it('toggleInspector flips inspectorCollapsed', () => {
@@ -98,6 +129,15 @@ describe('settingsStore sidebar', () => {
   it('setSidebarTab updates tab', () => {
     useSettingsStore.getState().setSidebarTab('workspace')
     expect(useSettingsStore.getState().sidebarTab).toBe('workspace')
+  })
+
+  it('openWorkbenchPanel explicitly opens the right inspector tab', () => {
+    useSettingsStore.setState({ workbenchEnabled: false, rightPanelVisible: false, sidebarTab: 'sessions' })
+    useSettingsStore.getState().openWorkbenchPanel('diagnostics')
+    expect(useSettingsStore.getState().workbenchEnabled).toBe(true)
+    expect(useSettingsStore.getState().rightPanelVisible).toBe(true)
+    expect(useSettingsStore.getState().sidebarTab).toBe('diagnostics')
+    expect(localStorage.getItem(RIGHT_PANEL_VISIBLE_KEY)).toBe('true')
   })
 })
 

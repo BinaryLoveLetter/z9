@@ -146,6 +146,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
+  const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const isMobile = useSettingsStore((s) => s.isMobile)
   const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
@@ -205,9 +206,10 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
     const next = section?.children?.find((child) => child.id === sidebarTab) ?? section?.children?.[0]
     if (next) {
       preloadSidebarTab(next.id)
-      setSidebarTab(next.id)
+      if (isMobile) setSidebarTab(next.id)
+      else openWorkbenchPanel(next.id)
     }
-  }, [compact, sections, setSidebarTab, sidebarTab])
+  }, [compact, isMobile, openWorkbenchPanel, sections, setSidebarTab, sidebarTab])
 
   const startNewSession = useCallback(() => {
     document.dispatchEvent(new CustomEvent('alaric-new-session'))
@@ -331,8 +333,12 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
             key={child.id}
             onClick={() => {
               preloadSidebarTab(child.id)
-              setSidebarTab(child.id)
-              if (isMobile) setMobileInspectorOpen(true)
+              if (isMobile) {
+                setSidebarTab(child.id)
+                setMobileInspectorOpen(true)
+              } else {
+                openWorkbenchPanel(child.id)
+              }
             }}
             className="ui-focus-ring flex w-full min-h-9 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ background: sidebarTab === child.id ? 'var(--bg4)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}

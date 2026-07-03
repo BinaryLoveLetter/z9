@@ -2,6 +2,44 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 右侧观察区默认窄轨化
+
+#### Completed
+
+- 针对“还是看着不舒服”的反馈，把桌面默认布局从“三栏常驻”改为“聊天优先 + 右侧窄工具轨”。
+- `App` 不再因为 `sidebarTab` 是非 sessions 就隐式撑开完整右侧观察区，完整右栏只在用户明确点击入口时打开。
+- 新增 `RightInspectorRail`，默认只保留展开、变更、验证、快照、文件和命令中心图标入口，宽度约 44px，降低右侧第一视觉重量。
+- 增加一次性本地布局迁移：旧版本已持久化的右栏展开状态会迁移为默认窄轨；用户之后再次展开的选择仍会保存。
+- 左侧导航切换工作区、变更、验证等内容时改为显式调用 `openWorkbenchPanel`，确保功能入口可用但不再依赖隐式强制展开。
+- 更新 `smoke:daily-workflow` 的右栏打开 helper，使它适配默认窄轨后再切换目标观察 tab。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，开始从内容减压进入结构减压，目标是让 Alaric 首屏更接近稳定聊天工作台。
+- 最新完成：右侧观察区默认窄轨化。
+- 计划项状态：本轮 5 项已完成：默认窄轨、旧状态迁移、左侧显式打开、smoke 适配、浏览器截图。
+- 下一步：继续处理空态 `TaskLauncher` 的视觉层级，减少首屏大标题和多卡片带来的压迫感。
+- Commit status：本记录随右侧观察区默认窄轨化提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/store/settingsStore.test.ts src/components/layout/RightContext.test.ts src/components/layout/LeftTree.test.ts src/components/common/commandCenterActions.test.ts` 已通过，4 个测试文件、42 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认右侧窄轨存在、完整右侧观察区默认不展开、无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-right-rail-default-20260704-0420.png`。
+- Playwright 点击窄轨“变更”后已确认完整右侧观察区能打开到“当前 Git 变更”，窄轨随之消失。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `cd frontend && npm run smoke:left-tree` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 工作流摘要紧凑化二轮
 
 #### Completed

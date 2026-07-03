@@ -4,6 +4,7 @@ import Header from './components/layout/Header'
 import LeftTree from './components/layout/LeftTree'
 import ChatView from './components/chat/ChatView'
 import RightContext from './components/layout/RightContext'
+import RightInspectorRail from './components/layout/RightInspectorRail'
 import StatusBar from './components/layout/StatusBar'
 import CommandCenter from './components/common/CommandCenter'
 import KeyboardHelp from './components/common/KeyboardHelp'
@@ -63,16 +64,15 @@ function AuthenticatedApp() {
   const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
-  const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
   const messageCount = useChatStore((s) => s.messages.length)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
   const [newSessionFocus, setNewSessionFocus] = useState(false)
   const hasConversation = messageCount > 0
-  const contextRequested = sidebarTab !== 'sessions'
   const emptyFocusMode = !isMobile && !hasConversation && !currentSessionId && newSessionFocus
   const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
-  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible || contextRequested)
+  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible)
+  const showRightRail = !zenMode && workbenchEnabled && !isMobile && !rightPanelVisible
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
@@ -135,6 +135,7 @@ function AuthenticatedApp() {
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
           {showRightPanel && <RightContext />}
+          {showRightRail && <RightInspectorRail />}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}

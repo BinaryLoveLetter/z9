@@ -1360,6 +1360,8 @@
   "context.changes": "Changes",
   "context.validate": "Validate",
   "context.quickActions": "Quick actions",
+  "context.collapsedInspector": "Right inspector rail",
+  "context.expandInspector": "Open inspector",
   "context.more": "More",
   "context.moreCurrent": "Current task",
   "context.moreCapabilities": "Local capabilities",
