@@ -2,6 +2,44 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 左侧导航减重
+
+#### Completed
+
+- 继续按 Codex-like 舒适度方向推进，处理左侧导航和会话列表密度。
+- 桌面左栏宽度从 252px 收敛到 244px，保留 40px 图标轨和移动端 300px 抽屉宽度。
+- 左栏背景、边框、搜索框和 active 背景改为更轻的 `color-mix` 表达，降低左侧在首屏里的视觉重量。
+- 新会话入口从 36px 收到 32px，会话分组标题从 28px 收到 24px，会话行从 36px 收到 32px。
+- 会话归档 / 删除按钮改为行内绝对悬浮层，仅 hover 或 focus-within 时显示，普通状态不再长期占用标题宽度。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成移动端空态减重后的左侧导航减重。
+- 最新完成：左侧导航减重。
+- 计划项状态：本轮 4 项已完成：左栏宽度和背景减重、会话行密度收敛、桌面/移动截图验证、左树 smoke 复核。
+- 下一步：继续检查会话列表移动端字号和触控间距，或转向输入区 focus 态过强的问题。
+- Commit status：本记录随左侧导航减重提交。
+
+#### Verification
+
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm test -- src/components/layout/LeftTree.test.ts` 已通过，1 个测试文件、14 个测试通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `cd frontend && npm run smoke:left-tree` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:19993 -Build` 验证；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认左栏宽度 244px、图标轨 40px、会话行 32px、分组标题 24px、空态主体和输入框仍保持 768px 宽、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为本轮左侧导航桌面截图。
+- Playwright 移动端截图已确认左侧抽屉宽度仍为 300px、图标轨 40px、搜索和会话列表无重叠、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为本轮左侧导航移动截图。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 移动端空态减重
 
 #### Completed

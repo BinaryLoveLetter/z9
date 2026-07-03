@@ -142,6 +142,11 @@ export function getSessionSearchText(session: Session): string {
   return [session.title, session.modelId].filter(Boolean).join(' ').toLowerCase()
 }
 
+const SIDEBAR_BORDER = 'color-mix(in srgb, var(--border) 54%, transparent)'
+const SIDEBAR_SURFACE = 'color-mix(in srgb, var(--bg2) 78%, var(--bg) 22%)'
+const SIDEBAR_ACTIVE_BG = 'color-mix(in srgb, var(--bg3) 56%, transparent)'
+const SIDEBAR_SEARCH_BG = 'color-mix(in srgb, var(--bg3) 42%, transparent)'
+
 function LeftTree({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
@@ -219,20 +224,23 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
 
   const renderSessions = () => (
     <>
-      <div className="p-2 border-b" style={{ borderColor: 'var(--border)' }}>
+      <div className="border-b p-1.5" style={{ borderColor: SIDEBAR_BORDER }}>
         <button
           type="button"
           onClick={startNewSession}
-          className="ui-focus-ring w-full flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--bg3)]"
-          style={{ color: 'var(--text)' }}
+          className="ui-focus-ring flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-[var(--bg3)]"
+          style={{ color: 'var(--text2)' }}
         >
           <Plus size={14} />
           {t('sidebar.newSession')}
         </button>
       </div>
 
-      <div className="px-2 pt-2">
-        <div className="ui-focus-ring flex min-h-8 items-center gap-1.5 rounded-md px-2 py-1" style={{ background: 'var(--bg3)' }}>
+      <div className="px-2 pt-1.5">
+        <div
+          className="ui-focus-ring flex min-h-7 items-center gap-1.5 rounded-md border px-2 py-1"
+          style={{ background: SIDEBAR_SEARCH_BG, borderColor: SIDEBAR_BORDER }}
+        >
           <Search size={10} style={{ color: 'var(--text2)' }} />
           <input
             className="flex-1 bg-transparent border-none outline-none text-xs"
@@ -245,13 +253,13 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
+      <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-0.5">
         {archivedCount > 0 && (
           <button
             type="button"
             onClick={() => setShowArchived(!showArchived)}
             aria-pressed={showArchived}
-            className="w-full flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors hover:bg-[var(--bg3)]"
+            className="flex w-full min-h-7 items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
           >
             <Archive size={10} />
@@ -261,8 +269,8 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
 
         {search ? (
           visibleSessions.map((s) => (
-            <div key={s.id} className="group flex w-full items-center rounded-md text-xs transition-colors" style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}>
-              <button type="button" aria-current={s.id === currentSessionId ? 'page' : undefined} onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
+            <div key={s.id} className="group relative flex w-full items-center rounded-md text-xs transition-colors" style={{ background: s.id === currentSessionId ? SIDEBAR_ACTIVE_BG : 'transparent' }}>
+              <button type="button" aria-current={s.id === currentSessionId ? 'page' : undefined} onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-8 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
                 <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
                 {s.modelId && (
                   <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
@@ -277,8 +285,8 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                 type="button"
                 aria-expanded={!collapsedGroups.has(group.key)}
                 onClick={() => setCollapsedGroups((prev) => { const next = new Set(prev); if (next.has(group.key)) { next.delete(group.key) } else { next.add(group.key) }; return next })}
-                className="ui-focus-ring flex w-full min-h-7 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-[var(--bg3)]"
-                style={{ color: 'var(--text2)' }}
+                className="ui-focus-ring flex min-h-6 w-full items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors hover:bg-[var(--bg3)]"
+                style={{ color: 'color-mix(in srgb, var(--text2) 82%, transparent)' }}
               >
                 <span className="transition-transform" style={{ transform: collapsedGroups.has(group.key) ? 'rotate(-90deg)' : 'rotate(0deg)', fontSize: '8px' }}>▼</span>
                 {group.label}
@@ -287,14 +295,14 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
               {!collapsedGroups.has(group.key) && group.sessions.map((s) => (
                 <div
                   key={s.id}
-                  className="group flex w-full items-center rounded-md text-xs transition-colors"
-                  style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}
+                  className="group relative flex w-full items-center rounded-md text-xs transition-colors"
+                  style={{ background: s.id === currentSessionId ? SIDEBAR_ACTIVE_BG : 'transparent' }}
                 >
                   <button
                     type="button"
                     aria-current={s.id === currentSessionId ? 'page' : undefined}
                     onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }}
-                    className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]"
+                    className="ui-focus-ring flex min-h-8 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1 text-left transition-colors hover:bg-[var(--bg3)]"
                     style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
                   >
                     <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
@@ -302,7 +310,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                       <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
                     )}
                   </button>
-                  <span className="ml-1 flex items-center gap-0.5 pr-1 text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
+                  <span className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
                     <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
                       {archivedIds.includes(s.id) ? <Undo size={10} /> : <Archive size={10} />}
                     </button>
@@ -321,12 +329,12 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
 
   const renderSection = () => (
     <>
-      <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-        <div className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
+      <div className="border-b px-3 py-2" style={{ borderColor: SIDEBAR_BORDER }}>
+        <div className="text-[11px] font-semibold" style={{ color: 'var(--text2)' }}>
           {t(activeSectionConfig.labelKey)}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+      <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
         {activeSectionConfig.children?.map((child) => (
           <button
             type="button"
@@ -340,8 +348,8 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                 openWorkbenchPanel(child.id)
               }
             }}
-            className="ui-focus-ring flex w-full min-h-9 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ background: sidebarTab === child.id ? 'var(--bg4)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
+            className="ui-focus-ring flex min-h-8 w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
+            style={{ background: sidebarTab === child.id ? SIDEBAR_ACTIVE_BG : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
           >
             <child.icon size={12} />
             <span className="truncate">{t(child.labelKey)}</span>
@@ -353,15 +361,15 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
 
   return (
     <aside
-      className={`${isMobile ? `mobile-panel left ${mobileSidebarOpen ? 'open' : ''}` : railOnly ? 'w-11' : 'w-[252px]'} shrink-0 border-r flex overflow-hidden text-xs`}
+      className={`${isMobile ? `mobile-panel left ${mobileSidebarOpen ? 'open' : ''}` : railOnly ? 'w-11' : 'w-[244px]'} shrink-0 border-r flex overflow-hidden text-xs`}
       style={{
-        background: 'var(--bg2)',
-        borderColor: 'var(--border)',
+        background: SIDEBAR_SURFACE,
+        borderColor: SIDEBAR_BORDER,
         width: isMobile ? '300px' : railOnly ? '44px' : undefined,
         maxWidth: isMobile ? '300px' : railOnly ? '44px' : undefined,
       }}
     >
-      <div className={`${railOnly ? 'w-11' : 'w-10 border-r'} shrink-0 flex flex-col items-center py-2 gap-1`} style={{ borderColor: 'var(--border)' }}>
+      <div className={`${railOnly ? 'w-11' : 'w-10 border-r'} shrink-0 flex flex-col items-center py-2 gap-1`} style={{ borderColor: SIDEBAR_BORDER }}>
         {sections.map((section) => {
           const Icon = section.icon
           const active = activeSection === section.id
