@@ -29,6 +29,15 @@ describe('RightContext helpers', () => {
     )).toBe('快照')
   })
 
+  it('supports snapshot as a primary context tab', () => {
+    expect(rightContextActiveLabel(
+      'snapshot',
+      [{ id: 'snapshot', label: '快照' }],
+      [],
+      '编辑器',
+    )).toBe('快照')
+  })
+
   it('falls back to editor label for unknown tabs', () => {
     expect(rightContextActiveLabel('editor', [], [], '编辑器')).toBe('编辑器')
   })

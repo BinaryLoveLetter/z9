@@ -161,6 +161,7 @@ function RightContext() {
     { id: 'editor', icon: Code2, label: t('context.files') },
     { id: 'changes', icon: GitBranch, label: t('context.changes') },
     { id: 'diagnostics', icon: Bug, label: t('context.validate') },
+    { id: 'snapshot', icon: FileText, label: t('inspector.snapshot') },
   ], [t])
 
   const secondaryTabs = useMemo(() => [
@@ -169,7 +170,6 @@ function RightContext() {
       items: [
         { id: 'workspace', icon: FolderOpen, label: t('sidebar.fileBrowser') },
         { id: 'goal', icon: Target, label: t('inspector.goal') },
-        { id: 'snapshot', icon: FileText, label: t('inspector.snapshot') },
         { id: 'review', icon: FileText, label: t('inspector.review') },
         { id: 'events', icon: Activity, label: t('inspector.events') },
         { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },

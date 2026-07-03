@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
-import { getTaskLauncherTargetTab, taskLauncherTemplates } from './TaskLauncher'
+import { getTaskLauncherTargetTab, taskLauncherTemplates, taskWorkbenchActions } from './TaskLauncher'
 
 describe('taskLauncherTemplates', () => {
   it('keeps the personal task starter set stable', () => {
@@ -43,7 +43,21 @@ describe('taskLauncherTemplates', () => {
   it('opens relevant context panels for actionable starters', () => {
     expect(getTaskLauncherTargetTab('task.reviewChanges')).toBe('changes')
     expect(getTaskLauncherTargetTab('task.fixValidation')).toBe('diagnostics')
+    expect(getTaskLauncherTargetTab('task.snapshotReview')).toBe('snapshot')
     expect(getTaskLauncherTargetTab('task.localGate')).toBe('diagnostics')
     expect(getTaskLauncherTargetTab('task.continue')).toBeUndefined()
+  })
+
+  it('keeps Codex-like workbench actions close to diff, validation, and snapshot review', () => {
+    expect(taskWorkbenchActions.map((item) => item.labelKey)).toEqual([
+      'task.continue',
+      'task.reviewChanges',
+      'task.fixValidation',
+      'task.snapshotReview',
+      'task.localGate',
+    ])
+    expect(taskWorkbenchActions.find((item) => item.labelKey === 'task.snapshotReview')?.tab).toBe('snapshot')
+    expect(t('task.prompt.snapshotReview')).toContain('只读恢复计划')
+    expect(t('task.prompt.snapshotReview')).toContain('不要执行自动恢复或回滚')
   })
 })

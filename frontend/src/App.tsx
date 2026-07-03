@@ -72,7 +72,7 @@ function AuthenticatedApp() {
   const contextRequested = sidebarTab !== 'sessions'
   const emptyFocusMode = !isMobile && !hasConversation && !currentSessionId && newSessionFocus
   const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
-  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible && (hasConversation || contextRequested))
+  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible || contextRequested)
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {

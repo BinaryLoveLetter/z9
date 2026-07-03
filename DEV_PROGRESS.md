@@ -2,6 +2,42 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - Codex-like 任务工作台首轮
+
+#### Completed
+
+- 将空会话首页从居中入口升级为 Codex-like 任务工作台，默认围绕“进度、变更、验证、快照”四步闭环组织下一步。
+- 新增“常用闭环”动作区，点击会填入对应任务提示词，并打开变更、验证或快照观察面板，减少从输入框到观察区的切换成本。
+- 桌面端右侧观察区在空态也默认保留，当前变更、验证和快照不再只在有会话后出现。
+- 将右侧 `快照` 从“更多”提升为一级标签，方便直接复核 session snapshot 和只读恢复计划。
+- 补充中英文文案和单元测试，保护快照复核入口、工作台动作顺序和右侧标签行为。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，优先把 Alaric 从“功能齐全”改成“日常推进任务更顺手”。
+- 最新完成：Codex-like 空态任务工作台首轮。
+- 计划项状态：首轮 5 项已完成：任务工作台、常用闭环、空态右侧观察区、快照一级标签、测试和文案。
+- 下一步：继续增强右侧观察区的信息密度，把最新验证结果、任务时间线和提交状态整合成更接近 Codex 的工作流摘要。
+- Commit status：本记录随 UI 工作台首轮提交。
+
+#### Verification
+
+- `npm test -- src/components/chat/TaskLauncher.test.ts src/components/layout/RightContext.test.ts` 已通过，2 个测试文件、11 个测试通过。
+- `npm run lint` 已通过。
+- `npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1111 review=0 block=0`。
+- `npm run smoke:daily-workflow` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 启动，`/ping` 返回 `ok`。
+- Playwright 桌面截图已确认任务工作台、右侧 Git 变更和快照一级标签可见，无 console error；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-codex-workbench-final-20260704-002124.png`。
+- Playwright 移动截图已确认任务工作台可见且无 console error；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-codex-workbench-final-mobile2-20260704-002338.png`。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
 ### 2026-07-03 - 提交后 push gate lint 修复
 
 #### Completed
