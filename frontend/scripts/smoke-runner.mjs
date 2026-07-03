@@ -1014,7 +1014,7 @@ async function assertLazyLoadingPaths(page) {
 async function assertRunDetails(page) {
   step('open changes task evidence')
   const started = performance.now()
-  await clickVisibleButton(page, '变更')
+  await openContextTab(page, 'changes')
   await expectVisibleText(page, '最近任务证据')
   await expectVisibleText(page, '任务验证')
   await expectVisibleText(page, 'git restore --worktree')
@@ -1122,7 +1122,7 @@ async function assertInteractionPolish(page) {
   await page.keyboard.press('Control+K')
   await expectVisibleText(page, '聚焦输入框')
   await page.locator('input[placeholder="搜索会话、文件、命令、Goal..."]').fill('目标')
-  await page.getByRole('button', { name: /打开目标追踪/ }).click({ timeout: 10000 })
+  await page.getByRole('option', { name: /打开目标追踪/ }).click({ timeout: 10000 })
   await expectVisibleText(page, '目标追踪')
 }
 

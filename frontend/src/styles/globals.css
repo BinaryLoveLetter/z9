@@ -540,7 +540,7 @@ body {
 }
 
 .task-launcher-shell {
-  width: min(100%, 51.25rem);
+  width: min(100%, 48rem);
   margin: 0 auto;
 }
 

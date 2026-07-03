@@ -2,6 +2,48 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 空态任务入口降噪
+
+#### Completed
+
+- 根据“还是看着不舒服”的反馈，继续收敛首屏空态，把 `TaskLauncher` 从“大标题 + 阶段卡片 + 右侧动作面板”改为单列聊天入口。
+- 删除空态内部四个阶段卡片，保留一条轻量状态说明、一个主动作和四个紧凑工作台动作，减少首屏视觉重量。
+- 将“继续推进”升级为主动作，变更、验证、快照、本地门禁保留为同轴紧凑按钮；更多模板收进低噪声“更多”区域。
+- 空态主体宽度调整为 48rem，与底部输入框宽度一致，避免首屏看起来左右漂移。
+- 修正 `smoke:interaction-polish` 中命令中心目标项的选择器：命令结果真实语义是 `role="option"`，不再按 `button` 误判。
+- 修正 `smoke:run-details` 的 changes 面板打开路径，复用默认隐藏右栏后的显式打开 helper。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成右侧默认隐藏后的首屏空态减压。
+- 最新完成：空态任务入口降噪。
+- 计划项状态：本轮 6 项已完成：移除阶段卡片、合并工作台动作、宽度对齐输入框、截图验证、交互 smoke 修正、Run Details smoke 适配。
+- 下一步：继续对齐 Codex-like 使用感，优先检查顶部栏、输入区和左侧导航的密度是否仍然抢视线。
+- Commit status：本记录随空态任务入口降噪提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/chat/TaskLauncher.test.ts src/components/chat/TaskActionRail.test.ts` 已通过，2 个测试文件、14 个测试通过。
+- `cd frontend && npm test -- src/components/chat/TaskLauncher.test.ts` 已通过，1 个测试文件、10 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认空态主体与输入框同宽、右侧窄轨和完整右栏默认均不可见、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为本轮空态降噪截图。
+- Playwright 尺寸测量确认聊天画布宽 1186px，空态主体 left 463 / width 768，输入框 left 463 / width 768。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `cd frontend && npm run smoke:ui` 已通过。
+- `cd frontend && npm run smoke:run-details` 已通过。
+- `cd frontend && npm run smoke:interaction-polish` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 撤回右侧窄轨并居中空态
 
 #### Completed
