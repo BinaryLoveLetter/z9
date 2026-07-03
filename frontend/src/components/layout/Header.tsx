@@ -33,9 +33,9 @@ function Header() {
   }, [])
 
   return (
-    <header className="h-11 flex items-center justify-between px-3 border-b shrink-0"
+    <header className="app-header shrink-0"
       style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-      <div className="flex items-center gap-3">
+      <div className="app-header-left">
         {isMobile && (
           <button
             type="button"
@@ -48,29 +48,18 @@ function Header() {
             <Menu size={18} />
           </button>
         )}
-        <svg width="22" height="22" viewBox="0 0 64 64" fill="none" className="shrink-0">
-          <path d="M32 3 L33.5 11 L41.5 12 L33.5 13 L32 21 L30.5 13 L22.5 12 L30.5 11 Z" fill="#a371f7" opacity="0.9"/>
-          <line x1="14" y1="57" x2="29" y2="20" stroke="#58a6ff" strokeWidth="5" strokeLinecap="round"/>
-          <line x1="50" y1="57" x2="35" y2="20" stroke="#58a6ff" strokeWidth="5" strokeLinecap="round"/>
-          <line x1="22" y1="42" x2="36" y2="42" stroke="#58a6ff" strokeWidth="4" strokeLinecap="round"/>
-          <polyline points="36,42 42,45 36,48" stroke="#58a6ff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-        <span className="text-sm font-bold tracking-wide" style={{ color: 'var(--accent)' }}>Alaric</span>
+        <div className="app-brand" aria-label={t('app.name')}>
+          <svg width="20" height="20" viewBox="0 0 64 64" fill="none" className="app-brand-mark shrink-0" aria-hidden="true">
+            <path d="M32 3 L33.5 11 L41.5 12 L33.5 13 L32 21 L30.5 13 L22.5 12 L30.5 11 Z" fill="currentColor" opacity="0.85"/>
+            <line x1="14" y1="57" x2="29" y2="20" stroke="currentColor" strokeWidth="5" strokeLinecap="round"/>
+            <line x1="50" y1="57" x2="35" y2="20" stroke="currentColor" strokeWidth="5" strokeLinecap="round"/>
+            <line x1="22" y1="42" x2="36" y2="42" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/>
+            <polyline points="36,42 42,45 36,48" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+          <span className="app-brand-name">{t('app.name')}</span>
+        </div>
         {!isMobile && (
-          <button
-            type="button"
-            aria-label={t('cmd.placeholder')}
-            className="flex h-7 items-center gap-1.5 rounded px-2 text-xs transition-colors hover:bg-[var(--bg)]"
-            style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
-            onClick={() => document.dispatchEvent(new CustomEvent('alaric-open-command-center'))}
-            title={`${t('cmd.placeholder')} (${formatShortcut(shortcuts.commandCenter)})`}
-          >
-            <Search size={12} />
-            <span className="font-mono text-[10px]">{formatShortcut(shortcuts.commandCenter)}</span>
-          </button>
-        )}
-        {!isMobile && (
-          <div className="flex items-center gap-0.5 rounded-md px-1 py-0.5 opacity-70 transition-opacity hover:opacity-100" style={{ background: 'transparent', border: '1px solid transparent' }}>
+          <div className="app-header-panel-group">
             <button
               type="button"
               aria-label={workbenchEnabled ? t('header.closeWorkbench') : t('header.openWorkbench')}
@@ -111,7 +100,20 @@ function Header() {
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      {!isMobile && (
+        <button
+          type="button"
+          aria-label={t('cmd.placeholder')}
+          className="app-command-trigger ui-focus-ring"
+          onClick={() => document.dispatchEvent(new CustomEvent('alaric-open-command-center'))}
+          title={`${t('cmd.placeholder')} (${formatShortcut(shortcuts.commandCenter)})`}
+        >
+          <Search size={13} />
+          <span className="app-command-label">{t('cmd.placeholder')}</span>
+          <kbd>{formatShortcut(shortcuts.commandCenter)}</kbd>
+        </button>
+      )}
+      <div className="app-header-right">
         <StatusDot />
         {!isMobile && <ModelSelector />}
         {isMobile && (
@@ -195,8 +197,8 @@ const ModelSelector = memo(function ModelSelector() {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors hover:opacity-80"
-        style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+        className="app-model-button ui-focus-ring"
+        style={{ color: 'var(--text2)' }}
         title={t('header.switchModel')}
       >
         {currentLabel}
@@ -234,10 +236,12 @@ const StatusDot = memo(function StatusDot() {
   const { t } = useTranslation()
   return (
     <span
-      className="w-2 h-2 rounded-full transition-colors"
-      style={{ background: running ? 'var(--accent)' : 'var(--green)' }}
+      className="app-status-pill"
       title={running ? t('status.running') : t('status.idle')}
-    />
+    >
+      <span className="app-status-dot" style={{ background: running ? 'var(--accent)' : 'var(--green)' }} />
+      <span className="hidden lg:inline">{running ? t('status.running') : t('status.idle')}</span>
+    </span>
   )
 })
 

@@ -456,7 +456,7 @@
   "settings.dataExport": "数据导出导入",
   "settings.dataExportDesc": "设置 → 一键备份/恢复所有 Alaric 数据",
   "settings.logout": "退出登录",
-  "status.idle": "Idle",
+  "status.idle": "空闲",
   "status.running": "运行中",
   "status.connected": "已连接",
   "status.disconnected": "已断开",
