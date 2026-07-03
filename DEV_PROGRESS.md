@@ -2,6 +2,45 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 移动端空态减重
+
+#### Completed
+
+- 继续按 Codex-like 舒适度方向推进，优先处理移动端首屏标题和底部输入区偏重的问题。
+- 将移动端 `TaskLauncher` 空态高度从 360px 收敛到 310px，桌面仍保持 430px。
+- 将移动端空态标题从 21px 降到 19px，说明文字改为 13px / 20px 行高，保留桌面 26px 标题。
+- 主动作在移动端缩小图标盒和内边距，更多入口间距同步收紧，避免首屏像营销卡片。
+- 空态 composer 从 3 行降为 2 行，移动端最小高度从 4.25rem 降到 3.5rem，并降低底部 dock 和输入框阴影重量。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成顶部栏减压后的移动端首屏减重。
+- 最新完成：移动端空态减重。
+- 计划项状态：本轮 4 项已完成：移动端空态标题降噪、composer 高度收敛、桌面/移动截图验证、前端门禁复核。
+- 下一步：继续检查左侧导航和会话列表密度，优先减少会话列表的边框重量、搜索区和分组标题占位。
+- Commit status：本记录随移动端空态减重提交。
+
+#### Verification
+
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm test -- src/components/chat/TaskLauncher.test.ts` 已通过，1 个测试文件、10 个测试通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `cd frontend && npm run smoke:ui` 已通过。
+- `cd frontend && npm run smoke:interaction-polish` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:19992 -Build` 验证；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认顶栏 44px、空态主体 768px 宽、桌面标题 26px、输入区高度 110px、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为本轮移动端减重桌面截图。
+- Playwright 移动端截图已确认顶栏 44px、空态高度 310px、移动标题 19px、输入区高度 95px、输入框字体 14px、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为本轮移动端减重截图。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 顶部栏安静化
 
 #### Completed

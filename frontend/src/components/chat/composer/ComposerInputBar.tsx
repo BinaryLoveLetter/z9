@@ -68,8 +68,8 @@ function ComposerInputBar({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          rows={emptyComposer ? 3 : hasOpenTabs ? 2 : 3}
-          className="min-h-[4.25rem] flex-1 resize-none border-none bg-transparent text-[15px] leading-6 outline-none placeholder:text-[var(--text2)] placeholder:opacity-60"
+          rows={emptyComposer ? 2 : hasOpenTabs ? 2 : 3}
+          className="min-h-[3.5rem] flex-1 resize-none border-none bg-transparent text-sm leading-6 outline-none placeholder:text-[var(--text2)] placeholder:opacity-60 sm:min-h-[4.25rem] sm:text-[15px]"
           style={{ color: 'var(--text)' }}
         />
         <div className="flex items-center gap-1 pb-0.5">

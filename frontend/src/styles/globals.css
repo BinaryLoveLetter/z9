@@ -863,6 +863,17 @@ body {
   box-shadow: var(--shadow-md);
 }
 
+@media (max-width: 768px) {
+  .chat-composer-dock {
+    padding: 0.5rem 0.75rem 0.625rem;
+  }
+
+  .composer-input-surface-empty {
+    padding: 0.75rem 0.875rem 0.5625rem;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+}
+
 .ui-focus-ring:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);

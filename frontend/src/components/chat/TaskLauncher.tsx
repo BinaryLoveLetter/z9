@@ -155,21 +155,21 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
 
   return (
     <section
-      className="task-launcher-shell flex min-h-[360px] flex-col justify-center px-4 py-6 sm:min-h-[430px] sm:px-6 sm:py-8"
+      className="task-launcher-shell flex min-h-[310px] flex-col justify-center px-4 py-5 sm:min-h-[430px] sm:px-6 sm:py-8"
       aria-labelledby="task-workbench-title"
       style={isMobile ? { paddingLeft: 16, paddingRight: 16 } : undefined}
     >
       <div className="min-w-0">
-        <div className="mb-3 flex items-center gap-2 text-xs" style={{ color: 'var(--text2)' }}>
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mb-3 sm:text-xs" style={{ color: 'var(--text2)' }}>
           <Activity size={12} style={{ color: 'var(--accent)' }} />
           <span>{t('task.launcherEyebrow')}</span>
           <span className="h-1 w-1 rounded-full" style={{ background: 'var(--border)' }} />
           <span>{t('task.workbenchSafeMode')}</span>
         </div>
-        <h1 id="task-workbench-title" className="text-[21px] font-semibold leading-tight text-balance sm:text-[26px]" style={{ color: 'var(--text)' }}>
+        <h1 id="task-workbench-title" className="text-[19px] font-semibold leading-tight text-balance sm:text-[26px]" style={{ color: 'var(--text)' }}>
           {t('task.workbenchTitle')}
         </h1>
-        <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-pretty" style={{ color: 'var(--text2)' }}>
+        <p className="mt-2 max-w-[58ch] text-[13px] leading-5 text-pretty sm:text-sm sm:leading-relaxed" style={{ color: 'var(--text2)' }}>
           {t('task.workbenchHint')}
         </p>
 
@@ -177,13 +177,13 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
           <button
             type="button"
             onClick={() => selectWorkbenchAction(primaryAction)}
-            className="ui-panel ui-focus-ring group mt-5 flex w-full items-center gap-3 px-3.5 py-3 text-left transition-[background-color,border-color,transform] hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99]"
+            className="ui-panel ui-focus-ring group mt-4 flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-[background-color,border-color,transform] hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99] sm:mt-5 sm:gap-3 sm:px-3.5 sm:py-3"
             style={{ color: 'var(--text)' }}
             aria-label={taskActionTitle(primaryAction.label, primaryAction.desc)}
             title={taskActionTitle(primaryAction.label, primaryAction.desc)}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md" style={{ background: 'var(--accent)', color: '#fff' }}>
-              <primaryAction.Icon size={16} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md sm:h-9 sm:w-9" style={{ background: 'var(--accent)', color: '#fff' }}>
+              <primaryAction.Icon size={15} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold leading-snug">{primaryAction.label}</span>
@@ -209,7 +209,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
           ))}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:mt-3">
           <button
             type="button"
             onClick={() => setMoreOpen((value) => !value)}
