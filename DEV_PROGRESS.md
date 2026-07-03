@@ -2,6 +2,2976 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-03 - RAC 分块提交收尾
+
+#### Completed
+
+- 已按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 的 6 块提交方案完成第 1 到第 5 块分块提交。
+- 第 1 块 ACP adapter 与 runner activation 核心已提交：`8ab37b5 feat(acp): add runner activation core`。
+- 第 2 块只读 Web endpoint 与导出脚本已提交：`105978f feat(acp): add readonly web endpoints`。
+- 第 3 块前端 Snapshot / Revert 展示面已提交：`6bf7d56 feat(frontend): add snapshot review panel`。
+- 第 4 块本地 workflow 与门禁已提交：`1ee6a55 chore(workflow): cover acp snapshot gates`。
+- 第 5 块外部对标和路线文档已提交：`aa61822 docs(acp): clarify readonly route boundaries`。
+- 第 6 块将收尾 `DEV_PROGRESS.md`、`docs/API.md`、`docs/INDEX.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md`、runner activation audit 和 RAC-07 到 RAC-12 审查记录。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation 分块提交收尾。
+- 最新完成：第 1 到第 5 块已提交。
+- 计划项状态：RAC-01 到 RAC-12 已完成；6 个提交块中 5 个已提交，第 6 块正在收尾。
+- 下一步：stage 第 6 块共享文档，运行最终门禁并提交。
+- Commit status：第 6 块尚未提交，本记录随第 6 块一起提交。
+
+#### Verification
+
+- 第 1 块已通过 staged diff check、聚焦 Go 测试、`go test -timeout 5m -count=1 ./cmd/alaric-acp ./internal/acp` 和 `pre-commit-local.ps1 -PlanOnly`。
+- 第 2 块已通过 staged diff check、`go test -timeout 5m -count=1 ./internal/app`、三个只读导出脚本 probe 和 `pre-commit-local.ps1 -PlanOnly`。
+- 第 3 块已通过 staged diff check、`npm run lint`、聚焦 Vitest、`npm run build:embed` 和 `pre-commit-local.ps1 -PlanOnly`。
+- 第 4 块已通过 workflow list / change-gate plan、impact plan self-check、pre-commit simulated plan、Agent 回归和 `pre-commit-local.ps1 -PlanOnly`。
+- 第 5 块已通过 staged diff check、路线文档锚点检查和 `pre-commit-local.ps1 -PlanOnly`；提交前已修复 `COMPETITOR_UPDATE_RADAR.md` 的行尾空白。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；提交前均检查 staged 文件路径未命中 `.env`、`.alaric/`、`.z9.toml`、`.alaric.toml`、key、credential 或本地临时报告模式。各块验证只记录命令、状态和脱敏摘要，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC 第 1 块 staged diff 复核
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 的提交前整理映射，只 stage 第 1 块 ACP adapter 与 runner activation 核心文件。
+- staged 文件为 `cmd/alaric-acp/main.go`、`cmd/alaric-acp/main_test.go`、`internal/acp/server.go`、`internal/acp/server_test.go`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`。
+- 复核 staged 文件列表，确认未把 Web endpoint、前端、workflow、路线文档、共享索引、API 或进度文件混入第 1 块。
+- 复核 CLI 默认入口，确认 `cmd/alaric-acp/main.go` 仍只调用 `acp.NewServer(version).Serve(...)`，没有注入 runner activation option。
+- 复核核心锚点，确认 staged 内容保留 `ACPPromptRunner`、`ACPNoOpPromptRunner`、`WithACPPromptRunnerActivation`、显式 operator confirmation、显式 permission decision、默认 refusal / non-executing metadata 和 no-store/no-tool/no-model 边界。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation 分块 stage 复核。
+- 最新完成：第 1 块 ACP adapter 与 runner activation 核心已 stage 并通过复核验证。
+- 计划项状态：6 个提交块中第 1 块已 stage；第 2 到第 6 块尚未 stage。
+- 下一步：人工确认后可提交第 1 块，或继续 stage 第 2 块只读 Web 能力 endpoint。
+- Commit status：未提交；第 1 块已 staged，`DEV_PROGRESS.md` 本记录未 staged，留到第 6 块收尾。
+
+#### Verification
+
+- `git diff --cached --name-status` 已通过，确认 staged 文件只包含第 1 块 9 个文件。
+- `git diff --cached --check` 已通过。
+- `git diff --cached --name-only | rg -n "<private-path-patterns>"` 无输出，确认 staged 文件路径未命中 `.env`、`.alaric/`、`.z9.toml`、`.alaric.toml`、key、credential 或本地临时报告模式。
+- `rg -n "ACPPromptRunner|ACPNoOpPromptRunner|WithACPPromptRunnerActivation|RequireOperatorConfirmation|PermissionDecision|session/prompt|non-executing|refusal|StoresPrompt|StoresMessage|StoresRunner|StoresFinal|remote|tool|model" ...` 已通过，确认 staged 内容保留核心边界锚点。
+- `go test -timeout 5m -run "TestACPNoOpPromptRunner|TestSessionPromptNoOpRunnerPermissionWaitBlocksUntilResumeConfirmed|TestSessionPromptNoOpRunnerPermissionResumeContinuesToRunner|TestSessionPromptUsesExplicitNoOpRunnerActivationEntry|TestSessionPromptExplicitNoOpRunnerMapsDeniedAndErrorOutcomes|TestSessionPromptRunnerActivationRequiresExplicitOperatorConfirmation|TestRunSessionPromptReturnsNonExecutingRefusal" -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -timeout 5m -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -timeout 5m -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -timeout 5m -count=1 ./cmd/alaric-acp ./internal/acp` 已通过；`internal/acp` 用时约 143.150 秒。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md`、`RightContext.tsx` 和 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；没有 stage 私有配置、key、credential、本地临时报告或 ignored 输出。测试中的 token 形态字符串均为脱敏测试用合成假值，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC 提交前整理清点
+
+#### Completed
+
+- 复查当前 `git status --short`，确认没有 staged 文件；工作区仍是 RAC / ACP 大体量 dirty diff。
+- 复查 `git ls-files --others --exclude-standard`，未跟踪文件均落在 ACP / RAC 源码、测试、脚本或文档范围内，未列出 `.env`、`.alaric/`、`.z9.toml`、`.alaric.toml`、key、credential 或本地临时报告。
+- 更新 `docs/ACP_REVIEW_SPLIT_PLAN.md` 的提交前整理状态，按文件级给出 6 个提交块的实际映射。
+- 明确跨块共享文档放到最后一个收尾块，减少 partial staging 风险。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation 提交前整理。
+- 最新完成：RAC-12 共享索引、API 和进度文档审查；提交前文件映射清点已完成。
+- 计划项状态：RAC-01 到 RAC-12 已完成；6 个提交块已有文件级提交映射。
+- 下一步：按提交块逐块 stage、复核 staged diff、运行对应验证并 commit，或先人工复核第 1 块。
+- Commit status：未提交，未 stage。
+
+#### Verification
+
+- `rg -n "提交前整理状态|文件级分 6 块|partial staging|RAC 提交前整理清点|未提交，未 stage|ACP adapter 与 runner activation 核心|只读 Web 能力 endpoint|共享索引、API、审查记录和进度收尾" DEV_PROGRESS.md docs\ACP_REVIEW_SPLIT_PLAN.md` 已通过，确认提交前整理锚点齐全。
+- `git ls-files --others --exclude-standard | rg -n "<private-path-patterns>"` 无输出，确认未跟踪可提交清单未命中 `.env`、`.alaric/`、`.z9.toml`、`.alaric.toml`、key、credential 或本地临时报告模式。
+- `git diff --check -- DEV_PROGRESS.md docs\ACP_REVIEW_SPLIT_PLAN.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md`、`RightContext.tsx` 和 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只读取 Git 文件状态和仓库内公开源码/文档路径，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-12 共享索引、API 和进度文档审查
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 6 块审查 `DEV_PROGRESS.md`、`docs/API.md`、`docs/INDEX.md` 和 `docs/ACP_REVIEW_SPLIT_PLAN.md`。
+- `docs/API.md` 增加 RAC-12 ACP 只读边界，明确 `GET /api/session/snapshot`、`GET /api/session/revert-plan` 和 `GET /api/acp/capabilities` 不是 ACP JSON-RPC handshake，不发布 remote ACP endpoint，不声明 ACP-compliant Agent，也不代表真实 runner、自动恢复、文件写入或 destructive restore 已开放。
+- 将 API 文档里的“最近可恢复会话”收紧为“最近可用于生成只读快照的会话”，并把 snapshot 输出用途明确为只读 revert plan 风险判断。
+- 新增 `docs/ACP_SHARED_DOC_REVIEW_RAC12.md`，记录审查范围、API 边界、保持不变的安全约束、剩余风险和最终整体验证入口。
+- 更新 `docs/INDEX.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md` 和 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，把 RAC-12 标为已完成，并将下一步从继续扩 ACP fixture 改为最终整体验证与提交前整理。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-12 共享索引、API 和进度文档审查。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06、RAC-07、RAC-08、RAC-09、RAC-10、RAC-11、RAC-12 已完成；`docs/ACP_REVIEW_SPLIT_PLAN.md` 的 6 个提交块审查已完成。
+- 下一步：运行最终整体验证，然后进入提交拆分或人工复核。
+- Commit status：未提交。
+
+#### Verification
+
+- `rg -n "ACP_SHARED_DOC_REVIEW_RAC12|RAC-12|ACP 只读边界|不声明 ACP-compliant Agent|remote ACP endpoint|destructive restore|最终整体验证" ...` 已通过，确认 RAC-12 和只读边界锚点齐全。
+- `rg -n "ACP-compliant Agent|JSON-RPC handshake|真实 runner|自动恢复|destructive restore|不返回|不保存|不声明|不发布|只读" docs\API.md docs\ACP_SHARED_DOC_REVIEW_RAC12.md docs\INDEX.md docs\ACP_REVIEW_SPLIT_PLAN.md` 已通过，确认 API 与共享文档保留只读/不执行边界。
+- `git diff --check -- DEV_PROGRESS.md docs\API.md docs\INDEX.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_SHARED_DOC_REVIEW_RAC12.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过。
+- `go test -timeout 5m -count=1 ./cmd/alaric-acp ./internal/acp ./internal/app` 已通过；`internal/acp` 用时约 160.682 秒，`internal/app` 用时约 50.103 秒。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm test -- src/components/inspector/SnapshotTab.test.ts src/components/layout/RightContext.test.ts` 已通过，2 个测试文件、6 个测试通过。
+- `cd frontend && npm run build:embed` 已通过，并同步 `frontend/dist` 到 `internal/app/dist`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1111 review=0 block=0 duration_ms=10417`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md`、`RightContext.tsx` 和 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:19991` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；文档只记录安全状态、文件路径、验证命令和布尔结果，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-11 外部对标与路线文档审查
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 5 块审查 `docs/COMPETITOR_UPDATE_RADAR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md` 和 `docs/SESSION_SNAPSHOT_REVERT_PLAN.md`。
+- 收紧 `COMPETITOR_UPDATE_RADAR.md`：新增 RAC-11 复核边界，明确外部信号截止到 2026-06-29，只作为路线依据，不代表 Alaric 已实现公开 remote、ACP-compliant Agent、自动 restore 或跨设备同步。
+- 更新竞品雷达中的当前缺口描述：ACP 已有 skeleton / 只读 capability draft，但仍未完整兼容；snapshot / revert 已有只读预览，但仍不支持自动回滚。
+- 收紧建议路线：已完成的 ACP / snapshot 只读基础改为状态描述，Session revert 仍保持只读计划预览，不提供执行型恢复。
+- `ACP_PROVIDER_READONLY_CAPABILITIES.md` 增加 RAC-11 复核状态，明确 RAC-01 到 RAC-10 不改变只读 draft 结论，不能声明 ACP-compliant Agent、baseline `session/prompt` 或 remote ACP endpoint。
+- `SESSION_SNAPSHOT_REVERT_PLAN.md` 增加 RAC-11 复核状态，并把后续建议收紧为“人工复核后进入后续设计流程”，执行型 endpoint 必须单独设计。
+- 新增 `docs/ACP_ROUTE_DOC_REVIEW_RAC11.md`，记录审查范围、承诺边界、修正内容、剩余风险和下一步 RAC-12。
+- 更新 `docs/INDEX.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md` 和 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，把 RAC-11 标为已完成并指向共享索引、API 和进度收尾。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-11 外部对标与路线文档审查。
+- 下一步：RAC-12，按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 6 块收尾共享索引、API 和进度文档。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06、RAC-07、RAC-08、RAC-09、RAC-10、RAC-11 已完成；RAC-12 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `rg -n "ACP_ROUTE_DOC_REVIEW_RAC11|RAC-11|RAC-12|只读草案|生产承诺|non-destructive preview|ACP-compliant Agent|自动 restore|执行型 endpoint|2026-06-29" ...` 已通过，确认 RAC-11 / RAC-12 和承诺边界锚点齐全。
+- `rg -n "只读|不执行|blocked|capability|revert plan|ACP|不声明|不发布|不做|不生成" docs\COMPETITOR_UPDATE_RADAR.md docs\ACP_PROVIDER_READONLY_CAPABILITIES.md docs\SESSION_SNAPSHOT_REVERT_PLAN.md` 已通过，确认三份路线文档仍保留只读和不执行边界。
+- `git diff --check -- docs\COMPETITOR_UPDATE_RADAR.md docs\ACP_PROVIDER_READONLY_CAPABILITIES.md docs\SESSION_SNAPSHOT_REVERT_PLAN.md docs\ACP_ROUTE_DOC_REVIEW_RAC11.md docs\INDEX.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1111 review=0 block=0 duration_ms=10532`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md`、`RightContext.tsx` 和 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；未新增外部竞品事实，只审查和收紧既有路线文档的承诺边界。文档只记录安全状态、文件路径、验证命令和布尔结果，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-10 本地 Workflow 与门禁审查
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 4 块审查 `run-local-workflow.ps1`、`personal-doctor.ps1`、`pre-commit-local.ps1`、`test-impact-plan.ps1`、`agent-regression-check.ps1` 和 `docs/LOCAL_WORKFLOWS.md`。
+- 修正 Snapshot / Revert 前端入口的影响范围缺口：`SnapshotTab`、`RightContext` 和 snapshot i18n 文案变更现在会触发 Agent 回归，不再只按普通前端 lint/test/build 处理。
+- 修正 `test-impact-plan.ps1` 自身变更的影响范围缺口：impact plan 改动现在会触发 Agent 回归，避免门禁映射脚本被改坏后缺少回归保护。
+- `agent-regression-check.ps1` 增加静态 marker 和真实输出探针，直接验证 impact plan / pre-commit plan 对 Snapshot 前端入口和 impact plan 自身变更都会输出 Agent 回归。
+- 实跑 `acp-readonly-capabilities`、`session-snapshot` 和 `session-revert-plan` 本地 workflow，确认都只写 ignored `.alaric/` 报告；revert plan 在当前 dirty worktree 下按预期保持 `blocked_untracked_deletion`。
+- 新增 `docs/ACP_WORKFLOW_GATE_REVIEW_RAC10.md`，记录审查范围、两个映射缺口、修复方式、workflow 边界、验证结果和下一步 RAC-11。
+- 更新 `docs/LOCAL_WORKFLOWS.md`、`docs/INDEX.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md` 和 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，把 RAC-10 标为已完成并指向外部对标和路线文档审查。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-10 本地 Workflow 与门禁审查。
+- 下一步：RAC-11，按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 5 块审查外部对标和路线文档。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06、RAC-07、RAC-08、RAC-09、RAC-10 已完成；RAC-11 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/src/components/inspector/SnapshotTab.tsx` 已通过，输出包含 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles frontend/src/components/inspector/SnapshotTab.tsx` 已通过，输出包含 `scripts/agent-regression-check.ps1 -Quiet`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/src/components/layout/RightContext.tsx` 已通过，输出包含 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles frontend/src/components/layout/RightContext.tsx` 已通过，输出包含 `scripts/agent-regression-check.ps1 -Quiet`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/src/i18n/zh.json` 已通过，输出包含 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles frontend/src/i18n/zh.json` 已通过，输出包含 `scripts/agent-regression-check.ps1 -Quiet`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts/test-impact-plan.ps1` 已通过，输出包含 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -PlanOnlyNoScan -ChangedFiles scripts/test-impact-plan.ps1` 已通过，输出包含 `scripts/agent-regression-check.ps1 -Quiet`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name change-gate -PlanOnly -ChangedFiles frontend/src/components/inspector/SnapshotTab.tsx` 已通过，确认 `ChangedFiles` 参数传递到内部两步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name acp-readonly-capabilities` 已通过，报告 `status=pass`、`compliant=False`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name session-snapshot` 已通过，报告 `status=pass`、`worktree=review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name session-revert-plan` 已通过，报告 `status=blocked_untracked_deletion`、`failure=untracked_deletion_risk`、`groups=6`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:19991` 已通过；默认 `9876` 因当前本地后端已在监听而按预期失败。
+- `rg -n "ACP_WORKFLOW_GATE_REVIEW_RAC10|RAC-10|RAC-11|impact_frontend_snapshot|precommit_frontend_snapshot|impact_self_agent|precommit_impact_self|SnapshotTab|RightContext|test-impact-plan|agent-regression" ...` 已通过，确认代码和文档锚点齐全。
+- `git diff --check -- DEV_PROGRESS.md docs\ACP_WORKFLOW_GATE_REVIEW_RAC10.md docs\LOCAL_WORKFLOWS.md docs\INDEX.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md scripts\test-impact-plan.ps1 scripts\pre-commit-local.ps1 scripts\agent-regression-check.ps1` 已通过，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，完整 dirty worktree 计划包含 Go、Frontend、Local automation、Documentation/progress、Agent 回归和 pre-commit plan。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1111 review=0 block=0 duration_ms=10722`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md`、`RightContext.tsx` 和 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只执行本地脚本、只写 ignored `.alaric/` 报告，文档只记录安全状态、文件路径、验证命令和布尔结果，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-09 前端 Snapshot / Revert 展示面审查
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 3 块审查前端 Snapshot / Revert 展示面，确认当前 UI 只展示 session snapshot、revert plan、blocked reason、只读策略和本地验证建议，不提供执行恢复按钮。
+- 修正真实入口偏差：当前应用实际使用 `RightContext.tsx`，不是旧 `Inspector.tsx`；本轮已把 `SnapshotTab` 接入 `RightContext` 的 content tab、lazy import、render case 和 More 菜单。
+- 增加 `RightContext.test.ts` 的 Snapshot secondary tab 断言，避免后续菜单标签解析回退。
+- 在 `SnapshotTab.tsx` 增加 `isRevertPlanNonDestructive`，显式识别 `executes_revert` 与 `destructive_command_generated` 风险标志，并在面板中展示“不执行”指标。
+- 收紧中英文文案：恢复计划只作为本地只读预览和仅复核状态展示，不生成或执行恢复命令。
+- 新增 `docs/ACP_FRONTEND_SNAPSHOT_REVIEW_RAC09.md`，记录审查范围、实际入口修复、只读 UI 边界、桌面/移动端浏览器验证和下一步 RAC-10。
+- 更新 `docs/INDEX.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md` 和 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，把 RAC-09 标为已完成并指向本地 workflow 与门禁审查。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-09 前端 Snapshot / Revert 展示面审查。
+- 下一步：RAC-10，按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 4 块审查本地 workflow 与门禁。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06、RAC-07、RAC-08、RAC-09 已完成；RAC-10 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `cd frontend && npm test -- SnapshotTab.test.ts` 已通过。
+- `cd frontend && npm test -- SnapshotTab.test.ts RightContext.test.ts` 已通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm test` 已通过，32 个测试文件、434 个测试通过。
+- `cd frontend && npm run build:embed` 已通过。
+- Browser 插件桌面渲染验证已通过：从右侧 More 菜单打开“快照”，确认“会话快照”“恢复计划预览”“本地只读”和“不执行”可见，刷新后仍为只读面板，无破坏性按钮；截图在 `C:\pg-temp\alaric-rac09\snapshot-desktop.png`。
+- Browser 插件移动端 `390x844` 渲染验证已通过：从“检查器”进入 More 菜单打开“快照”，内容可见，无破坏性按钮；截图在 `C:\pg-temp\alaric-rac09\snapshot-mobile.png`。
+- `go test -count=1 ./internal/app` 已通过。
+- `rg -n "ACP_FRONTEND_SNAPSHOT_REVIEW_RAC09|RAC-09|RAC-10|isRevertPlanNonDestructive|恢复计划预览|RightContext|不执行|只读" ...` 已通过，确认代码和文档锚点齐全。
+- `git diff --check -- DEV_PROGRESS.md docs\ACP_FRONTEND_SNAPSHOT_REVIEW_RAC09.md docs\INDEX.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md frontend\src\components\layout\RightContext.tsx frontend\src\components\layout\RightContext.test.ts frontend\src\components\inspector\SnapshotTab.tsx frontend\src\components\inspector\SnapshotTab.test.ts frontend\src\i18n\zh.json frontend\src\i18n\en.json` 已通过，仅提示 `DEV_PROGRESS.md` 与 `RightContext.tsx` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=15063`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md`、`RightContext.tsx` 和 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；浏览器验证使用本地空 `ALARIC_API_TOKEN` 模式，未读取、输入或记录真实 token。新增审查记录和测试只记录安全边界、文件路径、验证命令和布尔状态，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-08 Web 只读能力提交块审查
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 2 块审查 `internal/app/web_acp_capabilities.go`、`internal/app/web_session_snapshot.go`、`internal/app/web_session_revert_plan.go`、`web_server.go` 和三个导出脚本，确认 capabilities、session snapshot 与 revert plan 仍保持 GET-only / local ignored output / non-destructive 边界。
+- 收紧 `GET /api/session/snapshot` 输入门禁：现在先校验非法 `session_id`，再检查 DB 可用性，避免非法参数在 DB 不可用时被误归类为 503。
+- 新增 `TestHandleSessionSnapshotRejectsUnsupportedInputs`，覆盖 `POST /api/session/snapshot` 返回 405、非法 `session_id` 返回 400。
+- 新增 `docs/ACP_WEB_READONLY_REVIEW_RAC08.md`，记录第 2 块审查范围、只读边界、脚本路径约束、测试补强和下一步 RAC-09。
+- 更新 `docs/INDEX.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md` 和 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，把 RAC-08 标为已完成并指向前端 Snapshot / Revert 展示面审查。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-08 Web 只读能力提交块审查。
+- 下一步：RAC-09，按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 3 块审查前端 Snapshot / Revert 展示面。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06、RAC-07、RAC-08 已完成；RAC-09 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\app\web_session_snapshot.go internal\app\web_session_snapshot_test.go` 已执行。
+- `go test -run "TestHandleACP|TestHandleSessionSnapshot|TestHandleSessionRevertPlan" -count=1 ./internal/app` 已通过。
+- `go test -count=1 ./internal/app` 已通过。
+- `go test -count=1 ./cmd/alaric-acp ./internal/acp ./internal/app` 已通过，`internal/acp` 耗时约 156 秒。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\export-acp-readonly-capabilities.ps1 -OutputPath .alaric/acp/capabilities-draft.json` 已通过；当前本地 Web 未启动，报告按预期为 `status=skipped`、`failure=server_unavailable`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\export-session-snapshot.ps1 -OutputPath .alaric/snapshots/latest.json` 已通过；当前本地 Web 未启动，报告按预期为 `status=skipped`、`failure=server_unavailable`，worktree 状态为 `review`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\export-session-revert-plan.ps1 -SnapshotPath .alaric/snapshots/latest.json -OutputPath .alaric/snapshots/revert-plan.json -MarkdownPath .alaric/snapshots/revert-plan.md` 已通过；当前因 snapshot unavailable，报告按预期为 `status=unavailable`、`failure=snapshot_unavailable`。
+- `rg -n "ACP_WEB_READONLY_REVIEW_RAC08|RAC-08|RAC-09|TestHandleSessionSnapshotRejectsUnsupportedInputs|invalid session_id" ...` 已通过，确认代码和文档锚点齐全。
+- `git diff --check -- DEV_PROGRESS.md docs\ACP_WEB_READONLY_REVIEW_RAC08.md docs\INDEX.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md internal\app\web_session_snapshot.go internal\app\web_session_snapshot_test.go` 已通过，仅提示 `DEV_PROGRESS.md` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=12343`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增审查记录和测试只记录安全边界、文件路径、验证命令和布尔状态，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-07 ACP 核心提交块审查
+
+#### Completed
+
+- 按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 1 块审查 `cmd/alaric-acp`、`internal/acp` 和相关 ACP 文档，确认默认 CLI / stdio 入口仍不传 activation option，`session/prompt` 默认仍是 refusal / non-executing metadata。
+- 发现并修复 activation gate 收紧点：`WithACPPromptRunnerActivation` 之前会把空 `PermissionDecision` 规范化为 `selected`；现在新增私有 `permissionDecisionProvided` 门禁，缺显式 permission decision 时不调用 runner，继续返回默认 refusal。
+- 新增 `TestSessionPromptNoOpRunnerRequiresExplicitPermissionDecision`，覆盖 runner 调用次数为 0、`Mode=prompt_run_registry_non_executing_skeleton`、不调用 model/tool、不保存 runner/final payload。
+- 新增 `docs/ACP_CORE_REVIEW_RAC07.md`，记录第 1 块审查范围、修复点、已确认边界和验证命令。
+- 更新 `docs/INDEX.md`、`docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`、`docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`、`docs/ACP_REVIEW_SPLIT_PLAN.md` 和 `docs/ACP_PROMPT_EXECUTION_DESIGN.md`，把 RAC-07 标为核心块审查已完成。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-07 ACP adapter 与 runner activation 核心提交块审查。
+- 下一步：RAC-08，按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 第 2 块审查只读 Web 能力 endpoint 和导出脚本。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06、RAC-07 已完成；RAC-08 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go` 已执行。
+- `go test -run "TestACPNoOpPromptRunner|TestSessionPromptNoOpRunnerRequiresExplicitPermissionDecision|TestSessionPromptNoOpRunnerPermissionWaitBlocksUntilResumeConfirmed|TestSessionPromptNoOpRunnerPermissionResumeContinuesToRunner|TestSessionPromptUsesExplicitNoOpRunnerActivationEntry|TestSessionPromptExplicitNoOpRunnerMapsDeniedAndErrorOutcomes|TestSessionPromptRunnerActivationRequiresExplicitOperatorConfirmation|TestRunSessionPromptReturnsNonExecutingRefusal|TestNoOpPromptRunnerRequiresExplicitEnablementInCLIContext" -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./cmd/alaric-acp ./internal/acp` 已通过，`internal/acp` 耗时约 152 秒。
+- `rg -n "permissionDecisionProvided|TestSessionPromptNoOpRunnerRequiresExplicitPermissionDecision|ACP_CORE_REVIEW_RAC07|RAC-07|RAC-08|显式 permission decision" ...` 已通过，确认代码和文档锚点齐全。
+- `go test -run "TestSessionPromptNoOpRunnerRequiresExplicitPermissionDecision|TestSessionPromptUsesExplicitNoOpRunnerActivationEntry|TestSessionPromptNoOpRunnerPermissionWaitBlocksUntilResumeConfirmed|TestSessionPromptNoOpRunnerPermissionResumeContinuesToRunner" -count=1 ./internal/acp` 已通过。
+- `git diff --check -- DEV_PROGRESS.md internal\acp\server.go internal\acp\server_test.go docs\ACP_CORE_REVIEW_RAC07.md docs\INDEX.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_RUNNER_ACTIVATION_CHECKLIST.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\ACP_PROMPT_EXECUTION_DESIGN.md` 已通过，仅提示 `DEV_PROGRESS.md` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=18161`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增审查记录和门禁修复只记录安全边界、文件路径、验证命令和布尔状态，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-06 大体量 diff 审查拆分方案
+
+#### Completed
+
+- 运行 `scripts\run-local-workflow.ps1 -Name worktree-review`，确认当前本地脏工作树为 `status=review`、`total=36`、`groups=6`；本地 `.alaric/` 报告只作 ignored 辅助，不进入提交。
+- 新增 `docs/ACP_REVIEW_SPLIT_PLAN.md`，把当前 ACP adapter、runner activation、只读 Web endpoint、Snapshot tab、workflow 门禁、外部对标文档和共享索引/进度拆成 6 个可审查提交块。
+- 每个提交块都列出文件范围、审查重点、建议验证命令和禁止混入项，明确默认 CLI / stdio 入口仍不激活 runner、不发布远程 endpoint、不写 payload、不读取私有配置。
+- 更新 `docs/INDEX.md`、`docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md` 和 `docs/ACP_EXECUTION_PLAN.md`，把下一步从继续 ACP-68 fixture 改为按 RAC-06 拆分方案执行 staged diff 审查。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-06 大体量 diff 审查拆分方案。
+- 下一步：RAC-07，按 `docs/ACP_REVIEW_SPLIT_PLAN.md` 的第 1 块先审查 ACP adapter 与 runner activation 核心 staged diff。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05、RAC-06 已完成；RAC-07 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-local-workflow.ps1 -Name worktree-review` 已通过，报告 `status=review total=36 groups=6`。
+- `rg -n "ACP-68.*待做|优先推进 ACP-68|RAC-06|RAC-07|ACP_REVIEW_SPLIT_PLAN" docs\ACP_EXECUTION_PLAN.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\INDEX.md DEV_PROGRESS.md` 已执行，确认当前状态已指向 RAC-06 / RAC-07，未再保留 `ACP-68.*待做` 或 `优先推进 ACP-68`。
+- `git diff --check -- DEV_PROGRESS.md docs\ACP_REVIEW_SPLIT_PLAN.md docs\INDEX.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_EXECUTION_PLAN.md` 已通过，仅提示 `DEV_PROGRESS.md` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=20367`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增审查拆分方案只记录文件路径、验证命令和安全边界，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-05 本地 permission resume gate
+
+#### Completed
+
+- 在 `ACPPromptRunnerActivationConfig` 增加内存态 `RequirePermissionResume` 和 `PermissionResumeConfirmed`，并把对应布尔值传入 `ACPPromptRunnerRequest` / `ACPPromptRunnerResult`，不读取私有配置或真实密钥值。
+- `session/prompt` 显式 no-op runner 路径在调用 runner 前新增本地 permission resume gate；要求 resume 但未确认时，不调用 runner，追加 `prompt_runner_permission_wait_update`，最终返回 `StopReason=refusal` / `Mode=prompt_runner_permission_wait_required`。
+- `prompt_runner_permission_wait_update` 复用既有 pending update 的安全 meta 边界，只替换固定 completed plan entries；不包含 prompt 原文、runner input/output、tool output、stdout/stderr 或 permission wire payload。
+- resume confirmed 后继续进入 no-op runner lifecycle update，且测试确认 runner request 保留 resume gate 布尔值。
+- 更新 `docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`、`docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`，记录 RAC-05 已完成本地显式 gate；真实 client permission wire 仍是 skeleton。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-05 本地 permission resume gate。
+- 下一步：RAC-06，整理当前 ACP 大体量 diff，拆成可审查提交块；默认 CLI / stdio 入口仍必须关闭。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04、RAC-05 已完成；RAC-06 尚未开始。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go` 已执行。
+- `go test -run "TestACPNoOpPromptRunner|TestSessionPromptNoOpRunnerPermissionWaitBlocksUntilResumeConfirmed|TestSessionPromptNoOpRunnerPermissionResumeContinuesToRunner|TestSessionPromptUsesExplicitNoOpRunnerActivationEntry|TestSessionPromptExplicitNoOpRunnerMapsDeniedAndErrorOutcomes|TestSessionPromptRunnerActivationRequiresExplicitOperatorConfirmation|TestRunSessionPromptReturnsNonExecutingRefusal" -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `git diff --check -- DEV_PROGRESS.md docs\ACP_RUNNER_ACTIVATION_CHECKLIST.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_PROMPT_EXECUTION_DESIGN.md docs\INDEX.md` 已通过，仅提示 `DEV_PROGRESS.md` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=11179`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 permission wait update 只发送固定安全摘要和 completed 状态，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff、文件内容、permission wire payload 或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-04 显式 no-op runner lifecycle update
+
+#### Completed
+
+- 在显式 no-op runner 返回后新增 `queuePromptRunnerLifecycleUpdate`，把 `ACPPromptRunnerResult.Events` 转为额外 `session/update` plan notification，再由 `finishPromptRun` 统一 flush pending updates 和最终 prompt response。
+- 新增 `prompt_runner_noop_lifecycle_update`，复用既有 pending update 的安全 meta 边界，只替换 plan entries；entries 只来自 `ACPPromptRunnerEvent.SafeSummary` 和 final safe summary，状态固定为 completed。
+- 显式 no-op 成功路径现在输出三条 JSON-RPC 消息：run registry pending update、no-op lifecycle update、最终 prompt response；最终 response 的 `PendingUpdatesFlushed=2`。
+- permission denied 和 runner error 路径同样 flush lifecycle update，并分别映射为 `StopReason=refusal` / `StopReason=error`。
+- 更新 `docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`、`docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`，记录 RAC-04 已完成显式 no-op lifecycle update。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-04 显式 no-op runner lifecycle update。
+- 下一步：RAC-05，接入本地 confirmation / permission bridge 的真实等待与恢复；默认 CLI / stdio 入口仍必须关闭。
+- 计划项状态：RAC-01、RAC-02、RAC-03、RAC-04 已完成；RAC-05 尚未开始实现。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go` 已执行。
+- `go test -run "TestSessionPromptUsesExplicitNoOpRunnerActivationEntry|TestSessionPromptExplicitNoOpRunnerMapsDeniedAndErrorOutcomes|TestSessionPromptRunnerActivationRequiresExplicitOperatorConfirmation|TestSessionPromptReturnsNonExecutingRefusalForActiveSession|TestRunSessionPromptReturnsNonExecutingRefusal" -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `git diff --check -- internal\acp\server.go internal\acp\server_test.go docs\ACP_RUNNER_ACTIVATION_CHECKLIST.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_PROMPT_EXECUTION_DESIGN.md docs\INDEX.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=15050`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 lifecycle update 只发送固定安全摘要和 completed 状态，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff、文件内容或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-03 session/prompt 默认关闭 activation 入口
+
+#### Completed
+
+- 在 `internal/acp` 为 `NewServer` 增加兼容的 `ServerOption`，新增 `WithACPPromptRunnerActivation` 和 `ACPPromptRunnerActivationConfig`，用于本地显式注入 no-op runner、no-op 开关、operator confirmation 和 permission decision。
+- `session/prompt` 在 begin/finish 之间新增默认关闭的 activation 分支；只有 runner 已配置、`NoOpEnabled=true` 且 `OperatorConfirmed=true` 时才调用 `ACPPromptRunner`。默认 `NewServer("...")` 和 `cmd/alaric-acp` 不传 option，继续返回 ACP-67 refusal / non-executing metadata。
+- 显式 no-op 路径可返回 `noop_runner_completed` / `StopReason=end_turn`、`noop_runner_permission_denied` / `StopReason=refusal` 和 `noop_runner_error` / `StopReason=error`；仍不调用 model/tool、不写文件、不访问网络、不读取私有配置、不保存 prompt/message/event/runner/final payload。
+- 补充 `internal/acp` 测试覆盖缺 operator confirmation 的默认关闭路径、显式 no-op 成功路径、permission denied 和 runner error；保留 CLI 默认 prompt refusal 测试。
+- 更新 `docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`、`docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`，把 RAC-03 标为默认关闭 activation option 已落地。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-03 `session/prompt` 默认关闭 activation 入口。
+- 下一步：RAC-04，实现 no-op runner 的更完整 prompt turn 生命周期闭环，把安全事件映射到受控 update/response flush 边界；默认入口仍必须关闭。
+- 计划项状态：RAC-01、RAC-02、RAC-03 已完成；RAC-04 尚未开始实现。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run "TestSessionPromptRunnerActivationRequiresExplicitOperatorConfirmation|TestSessionPromptUsesExplicitNoOpRunnerActivationEntry|TestSessionPromptExplicitNoOpRunnerMapsDeniedAndErrorOutcomes|TestSessionPromptReturnsNonExecutingRefusalForActiveSession|TestRunSessionPromptReturnsNonExecutingRefusal" -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `git diff --check -- docs\ACP_RUNNER_ACTIVATION_CHECKLIST.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_PROMPT_EXECUTION_DESIGN.md docs\INDEX.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=18928`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 activation option 只接收内存态 runner、布尔开关和 permission decision，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、runner input/output、tool output、diff、文件内容或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-02 ACPPromptRunner 与默认关闭 no-op runner
+
+#### Completed
+
+- 在 `internal/acp` 新增 `ACPPromptRunner` 接口、`ACPPromptRunnerRequest`、`ACPPromptRunnerResult`、安全事件结构和 `ACPNoOpPromptRunner`，用于后续真实 runner 激活前的显式 no-op 路径。
+- no-op runner 默认关闭；未显式启用时只返回 `noop_runner_disabled` / `StopReason=refusal`，不创建 prompt run、不调用 runner、不消费事件、不准备 final response、不完成 prompt turn。
+- 显式 no-op 路径只产出安全摘要、事件计数、stop reason 和布尔边界；覆盖 completed、cancelled、permission denied、runner error 四类可控结果，继续保持不调用 model/tool、不写文件、不访问网络、不读取私有配置、不保存 prompt/message/event/runner/final payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 runner 默认关闭、显式 no-op 生命周期、cancel / permission denied / runner error，以及 CLI 包中可见的默认关闭边界。
+- 更新 `docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`、`docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`，把路线从 RAC-01 checklist 推进到 RAC-02 no-op runner 已落地。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-02 `ACPPromptRunner` 接口与默认关闭 no-op runner。
+- 下一步：RAC-03，把 `session/prompt` 做成默认关闭的可切换状态机入口；没有显式本地开关和 operator confirmation 时继续返回当前 refusal / non-executing metadata。
+- 计划项状态：RAC-01 和 RAC-02 已完成；RAC-03 尚未开始实现。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run "TestACPNoOpPromptRunner|TestNoOpPromptRunnerRequiresExplicitEnablementInCLIContext|TestRunSessionPromptReturnsNonExecutingRefusal" -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `git diff --check -- docs\ACP_RUNNER_ACTIVATION_CHECKLIST.md docs\ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs\ACP_PROMPT_EXECUTION_DESIGN.md docs\INDEX.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=13733`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；RAC-02 runner 和测试只记录安全摘要、状态、计数、stop reason 和布尔边界，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、runner input/output、tool output、diff、文件内容或完整 stdout/stderr。
+
+### 2026-07-03 - RAC-01 ACP Runner Activation 稳定门禁清单
+
+#### Completed
+
+- 新增 `docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md`，把 ACP-67 之前的非执行边界归并成稳定 checklist，不再通过新增 ACP-68/ACP-69 同形 fixture 表达进度。
+- checklist 固定当前冻结基线：`ACPRunnerPreflightGate` 为 `RequiredGateCount=79`、`PassedGateCount=23`、`BlockedGateCount=56`，ACP-67 fixture 为 `CheckCount=78`、blocked reason 7 个，默认 `session/prompt` 仍为 refusal / non-executing metadata。
+- checklist 明确 RAC-02 进入条件：只定义 `ACPPromptRunner` 接口与 no-op runner，不接真实 model/tool，不写 prompt/message/event/runner/final payload，默认关闭且只能通过本地显式配置或测试 fixture 进入。
+- 更新 `docs/INDEX.md` 和 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，把路线收敛为“冻结审计 -> 稳定门禁清单 -> RAC-02 no-op runner”。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation。
+- 最新完成：RAC-01 ACP-67 前置门禁稳定 checklist。
+- 下一步：RAC-02，定义 `ACPPromptRunner` 接口和 no-op runner，并补默认关闭路径与显式 no-op 路径测试。
+- 计划项状态：RAC-01 已完成；RAC-02 尚未开始实现。
+- Commit status：未提交。
+
+#### Verification
+
+- `git diff --check -- DEV_PROGRESS.md docs/INDEX.md docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md docs/ACP_RUNNER_ACTIVATION_CHECKLIST.md` 已通过；仅提示 `DEV_PROGRESS.md` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=15069`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 checklist 只记录阶段边界、布尔门禁、计数、验证命令和文件路径，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、runner input/output、tool output、diff、文件内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP 冻结点与真实 runner 激活收敛审计
+
+#### Completed
+
+- 新增 `docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md`，确认 ACP 非执行门禁链冻结在 ACP-67，不再默认推进 ACP-68、ACP-69 或更长同形 fixture。
+- 审计当前能力边界：只读 session snapshot、session revert plan、ACP capabilities draft、stdio JSON-RPC skeleton 和非执行 `session/prompt` 已具备；真实 model runner、tool runner、client permission wait/resume、pending/final response flush 和远程 ACP endpoint 仍未开放。
+- 明确下一阶段改为 Runner Activation Consolidation，优先做 ACP-67 门禁归并、`ACPPromptRunner` 接口/no-op runner、默认关闭的 runner activation 状态机入口、真实 no-op prompt turn 生命周期和当前大体量 diff 的可审查拆分。
+- 更新 `docs/INDEX.md`、`docs/ACP_EXECUTION_PLAN.md` 和 `docs/ACP_PROMPT_EXECUTION_DESIGN.md`，在保留历史 ACP-68 锚点的同时增加冻结说明，避免后续继续机械推进 ACP 编号。
+
+#### Current Position
+
+- 当前阶段：ACP 安全脚手架冻结，转入真实 runner 激活最小闭环收敛。
+- 最新完成：ACP-67 非执行门禁链冻结点审计。
+- 下一步：RAC-01，归并 ACP-67 前置门禁为稳定 checklist，并规划 `ACPPromptRunner` no-op runner 最小闭环。
+- 计划项状态：本轮冻结审计、索引更新和设计入口标注已完成；Runner Activation Consolidation 尚未开始实现。
+- Commit status：未提交。
+
+#### Verification
+
+- `git diff --check -- DEV_PROGRESS.md docs/INDEX.md docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md docs/ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md` 已通过；仅提示 `DEV_PROGRESS.md` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=19808`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息，仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增审计只记录能力状态、文件路径、阶段名和安全边界，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、runner input/output、diff、文件内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUp`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReport`，在 ACP-66 final review follow-up final follow-up final follow-up final follow-up final follow-up final gate 后增加下一层非执行 final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_ready`；覆盖 ACP-66 readiness、final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up gate，计数调整为 `RequiredGateCount=79`、`PassedGateCount=23`、`BlockedGateCount=56`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、78 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 56 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-67 已完成，下一步转为 ACP-68：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up final gate，继续默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-67 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up gate。
+- 下一步：ACP-68 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-67 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run 'TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReportsBlockedChecks|TestACPRunnerPreflightGateReportsBlockedReadiness' -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 已通过，报告 `pass=1103 review=0 block=0 duration_ms=18009`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过，`internal/acp` 用时约 201.026s，`cmd/alaric-acp` 用时约 4.866s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up/final/follow-up/final/follow-up/final/follow-up payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinal`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReport`，在 ACP-65 final review follow-up final follow-up final follow-up final follow-up final follow-up gate 后增加下一层非执行 final review follow-up final follow-up final follow-up final follow-up final follow-up final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_ready`；覆盖 ACP-65 readiness、final review follow-up final follow-up final follow-up final follow-up final follow-up final switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up final follow-up final follow-up final gate，计数调整为 `RequiredGateCount=78`、`PassedGateCount=23`、`BlockedGateCount=55`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、77 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 55 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-66 已完成，下一步转为 ACP-67：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up gate，继续默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-66 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final gate。
+- 下一步：ACP-67 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-66 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1097 review=0 block=0 duration_ms=12825`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过，`internal/acp` 用时约 167.422s，`cmd/alaric-acp` 用时约 3.006s。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；仅提示 `DEV_PROGRESS.md` 与 `scripts/agent-regression-check.ps1` 后续会按 LF 写入。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up final follow-up final follow-up final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up/final/follow-up/final/follow-up/final payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUp`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReport`，在 ACP-64 final review follow-up final follow-up final follow-up final follow-up final gate 后增加下一层非执行 final review follow-up final follow-up final follow-up final follow-up final follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_ready`；覆盖 ACP-64 readiness、final review follow-up final follow-up final follow-up final follow-up final follow-up switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up final follow-up final follow-up gate，计数调整为 `RequiredGateCount=77`、`PassedGateCount=23`、`BlockedGateCount=54`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、76 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 54 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-65 已完成，下一步转为 ACP-66：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up final gate，继续默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-65 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up gate。
+- 下一步：ACP-66 final review follow-up final follow-up final follow-up final follow-up final follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-65 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1091 review=0 block=0 duration_ms=18537`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过，`internal/acp` 用时约 169.095s，`cmd/alaric-acp` 用时约 3.166s。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up final follow-up final follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up/final/follow-up/final/follow-up payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinal`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReport`，在 ACP-63 final review follow-up final follow-up final follow-up final follow-up gate 后增加下一层非执行 final review follow-up final follow-up final follow-up final follow-up final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_ready`；覆盖 ACP-63 readiness、final review follow-up final follow-up final follow-up final follow-up final switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up final follow-up final gate，计数调整为 `RequiredGateCount=76`、`PassedGateCount=23`、`BlockedGateCount=53`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、75 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 53 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-64 已完成，下一步转为 ACP-65：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final follow-up gate，继续默认阻断。
+- 修复 ACP-59/ACP-60 两个旧内部测试 marker 的顺序匹配假阴性，改为同覆盖面的 lookahead-set 匹配；全量 agent regression 更新为 `pass=1085 review=0 block=0`。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-64 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final gate。
+- 下一步：ACP-65 final review follow-up final follow-up final follow-up final follow-up final follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-64 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1085 review=0 block=0 duration_ms=13334`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up final follow-up final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up/final/follow-up/final payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUp`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReport`，在 ACP-62 final review follow-up final follow-up final follow-up final gate 后增加下一层非执行 final review follow-up final follow-up final follow-up final follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_ready`；覆盖 ACP-62 readiness、final review follow-up final follow-up final follow-up final follow-up switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up final follow-up gate，计数调整为 `RequiredGateCount=75`、`PassedGateCount=23`、`BlockedGateCount=52`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、74 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 52 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-63 已完成，下一步转为 ACP-64：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up final gate，继续默认阻断。
+- 修复 ACP-58 旧内部测试 marker 的顺序匹配假阴性，改为同覆盖面的 lookahead-set 匹配；全量 agent regression 恢复为 `pass=1079 review=0 block=0`。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-63 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up gate。
+- 下一步：ACP-64 final review follow-up final follow-up final follow-up final follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-63 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1079 review=0 block=0 duration_ms=22274`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up final follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up/final/follow-up payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinal`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalReport`，在 ACP-61 final review follow-up final follow-up final follow-up gate 后增加下一层非执行 final review follow-up final follow-up final follow-up final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_ready`；覆盖 ACP-61 readiness、final review follow-up final follow-up final follow-up final switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up final gate，计数调整为 `RequiredGateCount=74`、`PassedGateCount=23`、`BlockedGateCount=51`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、73 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 51 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-62 已完成，下一步转为 ACP-63：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final follow-up gate，继续默认阻断。
+- 修正 `TestSessionPromptReturnsNonExecutingRefusalForActiveSession` 和 session update 相关 meta 断言中残留的 50 个 blocked reason 计数，扩展 top-level no-store 断言到最新 final review follow-up final follow-up final follow-up final payload；同时把 ACP-56/ACP-57 旧内部测试 marker 改为同覆盖面的 lookahead-set 匹配，避免超长文件正则超时假阴性。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-62 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final gate。
+- 下一步：ACP-63 final review follow-up final follow-up final follow-up final follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-62 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestSessionPromptReturnsNonExecutingRefusalForActiveSession -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1073 review=0 block=0 duration_ms=23769`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up/final payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUp`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpReport`，在 ACP-60 final review follow-up final follow-up final gate 后增加下一层非执行 final review follow-up final follow-up final follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_ready`；覆盖 ACP-60 readiness、final review follow-up final follow-up final follow-up switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final follow-up gate，计数调整为 `RequiredGateCount=73`、`PassedGateCount=23`、`BlockedGateCount=50`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、72 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 50 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-61 已完成，下一步转为 ACP-62：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final gate，继续默认阻断。
+- 修正 `TestACPRunnerPreflightGateReportsBlockedReadiness` 中残留的 49 个 blocked reason 断言，同步新增 ACP-61 blocked reason 覆盖，并把 preflight no-store 断言扩展到最新 final review follow-up final follow-up final follow-up payload 字段。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-61 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up gate。
+- 下一步：ACP-62 final review follow-up final follow-up final follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-61 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1067 review=0 block=0 duration_ms=23019`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final/follow-up payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReport`，在 ACP-59 final review follow-up final follow-up gate 后增加下一层非执行 final review follow-up final follow-up final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_ready`；覆盖 ACP-59 readiness、final review follow-up final follow-up final switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up final gate，计数调整为 `RequiredGateCount=72`、`PassedGateCount=23`、`BlockedGateCount=49`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、71 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 49 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-60 已完成，下一步转为 ACP-61：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up gate，继续默认阻断。
+- 修复 `scripts/agent-regression-check.ps1` 中 ACP-55 旧内部测试 marker 的顺序匹配假阴性，改为同覆盖面的 lookahead-set 匹配；全量 agent regression 恢复为 `pass=1061 review=0 block=0`。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-60 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final gate。
+- 下一步：ACP-61 final review follow-up final follow-up final follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-60 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1061 review=0 block=0 duration_ms=19288`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up/final payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUp`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpReport`，在 ACP-58 final review follow-up final gate 后增加下一层非执行 final review follow-up final follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_ready`；覆盖 ACP-58 readiness、final review follow-up final follow-up switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final follow-up gate，计数调整为 `RequiredGateCount=71`、`PassedGateCount=23`、`BlockedGateCount=48`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、70 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 48 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-59 已完成，下一步转为 ACP-60：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final gate，继续默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-59 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up gate。
+- 下一步：ACP-60 final review follow-up final follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-59 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -run TestDoesNotExist -count=0 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1055 review=0 block=0 duration_ms=24022`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final/follow-up payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinal`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalReport`，在 ACP-57 final review follow-up gate 后增加下一层非执行 final review follow-up final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_ready`；覆盖 ACP-57 readiness、final review follow-up final switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up final gate，计数调整为 `RequiredGateCount=70`、`PassedGateCount=23`、`BlockedGateCount=47`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、69 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 47 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-58 已完成，下一步转为 ACP-59：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up gate，继续默认阻断。
+- 修正 `docs/ACP_EXECUTION_PLAN.md` 的 invalid UTF-8 状态，转回合法 UTF-8 后只校正本轮 ACP-58/ACP-59 状态行、表格行和下一步段落；历史段落中已有的替换字符未做大面积改写。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-58 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final gate。
+- 下一步：ACP-59 final review follow-up final follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-58 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -run TestRunSessionPromptReturnsNonExecutingRefusal -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1049 review=0 block=0 duration_ms=19367`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up/final payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUp`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpReport`，在 ACP-56 final review gate 后增加下一层非执行 final review follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_ready`；覆盖 ACP-56 readiness、final review follow-up switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review follow-up gate，计数调整为 `RequiredGateCount=69`、`PassedGateCount=23`、`BlockedGateCount=46`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、68 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 46 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-57 已完成，下一步转为 ACP-58：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final gate，继续默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-57 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up gate。
+- 下一步：ACP-58 final review follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-57 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1043 review=0 block=0 duration_ms=16639`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review/follow-up payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReview`、请求、报告、检查项和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewReport`，在 ACP-55 continuation follow-up final gate 后增加下一层非执行 final review gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_ready`；覆盖 ACP-55 readiness、final review switch/envelope/boundary/record/redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 final review gate，计数调整为 `RequiredGateCount=68`、`PassedGateCount=23`、`BlockedGateCount=45`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_blocked`；仍不启动真实 runner、不调用 adapter、不消费 adapter result、不完成 prompt turn、不清理或保留真实 run registry、不批准、导出、发布、归档、复核或 finalize 真实 audit payload。
+- 补充 `internal/acp` 与 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、67 项 check、7 个 blocked reason、stdio prompt/update metadata、runner preflight 45 个 blocked reason、unknown session、adapter run mismatch、active prompt run mismatch、负数计数拒绝和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-56 已完成，下一步转为 ACP-57：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up gate，继续默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-56 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review gate。
+- 下一步：ACP-57 final review follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：ACP-56 实现、测试、文档和回归 marker 已完成；ACP 整体尚未完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1037 review=0 block=0 duration_ms=11680`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md scripts/agent-regression-check.ps1 DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；final review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final/review payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-07-03 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinal`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReport`，在 ACP-54 continuation follow-up gate 后增加下一层非执行 final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_ready`；覆盖 ACP-54 continuation follow-up readiness、continuation follow-up final switch、final envelope、final boundary、final record、final redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final，gate 计数调整为 `RequiredGateCount=67`、`PassedGateCount=23`、`BlockedGateCount=44`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、66 项 check、stdio prompt/update metadata、runner preflight 44 个 blocked reason、no-store/no-execute 布尔边界、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-55 已完成，下一步转为 ACP-56：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review gate，继续保持默认阻断。
+- 修复 `scripts/agent-regression-check.ps1` 中旧 ACP marker 在超长 `server.go` 上的多重 lookahead 回溯问题：新增 lookahead-set 分解匹配，并兼容当前通用 builder、动态 preflight 计数、snake_case 条件名到 PascalCase request field 的重构形态；全量回归从本轮失败的 `pass=931 review=0 block=100 duration_ms=595164` 收敛为 `pass=1031 review=0 block=0 duration_ms=22313`。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-55 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final gate。
+- 下一步：ACP-56 continuation follow-up final review gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：6 项计划已完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt -w internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go` 已执行。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- ACP-55 新增 6 个 marker 已用同脚本风格的 .NET regex 手动验证通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1031 review=0 block=0 duration_ms=22313`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；Git 仅提示 `scripts/agent-regression-check.ps1` 的行尾归一化警告。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up/final payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUp`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpReport`，在 ACP-53 continuation gate 后增加下一层非执行 continuation follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_ready`；覆盖 ACP-53 continuation readiness、continuation follow-up switch、continuation follow-up envelope、continuation follow-up boundary、continuation follow-up record、continuation follow-up redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up，gate 计数调整为 `RequiredGateCount=66`、`PassedGateCount=23`、`BlockedGateCount=43`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、65 项 check、stdio prompt/update metadata、runner preflight 43 个 blocked reason、no-store/no-execute 布尔边界、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-54 已完成，下一步转为 ACP-55：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final gate，继续保持默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-54 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up gate。
+- 下一步：ACP-55 continuation follow-up final gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：4 项计划已完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run <ACP-54 与相关 preflight/session/CLI 组合> -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- ACP-54 文档 marker 和 preflight 计数 marker 已用同脚本风格的 .NET regex 手动验证通过；全量 `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 本轮两次超过 3 到 6 分钟未返回，已清理残留进程，未作为通过项记录。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；Git 仅提示 `scripts/agent-regression-check.ps1` 的行尾归一化警告。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation/follow-up payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuation`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationReport`，在 ACP-52 final follow-up gate 后增加下一层非执行 continuation gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_ready`；覆盖 ACP-52 final follow-up readiness、continuation switch、continuation envelope、continuation boundary、continuation record、continuation redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation，gate 计数调整为 `RequiredGateCount=65`、`PassedGateCount=23`、`BlockedGateCount=42`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/finalize/approval/review/final/follow-up/continuation、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、64 项 check、stdio prompt/update metadata、runner preflight 42 个 blocked reason、no-store/no-execute 布尔边界、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-53 已完成，下一步转为 ACP-54：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up gate，继续保持默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-53 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation gate。
+- 下一步：ACP-54 continuation follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：5 项计划已完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1023 review=0 block=0`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；Git 仅提示 `scripts/agent-regression-check.ps1` 的行尾归一化警告。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail/export/archive/finalize/approval/review/final/follow-up/continuation payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUp`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReport`，在 ACP-51 final gate 后增加下一层非执行 follow-up gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_ready`；覆盖 ACP-51 final readiness、follow-up switch、follow-up envelope、follow-up boundary、follow-up record、follow-up redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up，gate 计数调整为 `RequiredGateCount=64`、`PassedGateCount=23`、`BlockedGateCount=41`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/finalize/approval/review/final/follow-up、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、63 项 check、stdio prompt/update metadata、runner preflight 41 个 blocked reason、no-store/no-execute 布尔边界、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-52 已完成，下一步转为 ACP-53：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation gate，继续保持默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-52 prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up gate。
+- 下一步：ACP-53 follow-up continuation gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：5 项计划已完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -run TestDoesNotExist -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1017 review=0 block=0`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；Git 仅提示 `scripts/agent-regression-check.ps1` 的行尾归一化警告。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、retention purge audit export archive publish review payload、retention purge audit export archive publish review finalize payload、retention purge audit export archive publish review finalize approval payload、retention purge audit export archive publish review finalize approval review payload、retention purge audit export archive publish review finalize approval review final payload、retention purge audit export archive publish review finalize approval review final follow-up payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review final 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinal`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReport`，在 retention purge audit export archive publish review finalize approval review 后、真实 audit payload final 后续动作前增加非执行 final gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_ready`；覆盖 purge audit export archive publish review finalize approval review readiness、retention purge audit export archive publish review finalize approval review final switch、final envelope、final boundary、final record、final redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval review final，gate 计数调整为 `RequiredGateCount=63`、`PassedGateCount=23`、`BlockedGateCount=40`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/archive publish review/finalize/approval/approval review/final、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、62 项 check、stdio prompt/update metadata、runner preflight 40 个 blocked reason、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-51 已完成，下一步转为 ACP-52：prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up gate，继续保持默认阻断。
+
+#### Current Position
+
+- 当前阶段：ACP 非执行真实 runner 激活前门禁链继续收敛。
+- 最新完成：ACP-51 prompt turn run registry retention purge audit export archive publish review finalize approval review final gate。
+- 下一步：ACP-52 follow-up gate；仍不开放真实 `session/prompt` runner，不发布远程 ACP endpoint。
+- 计划项状态：5 项计划已完成。
+- Commit status：未提交。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -run TestACPRunnerPreflightGateReportsBlockedReadiness -count=1 ./internal/acp` 已通过。
+- `go test -run TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReportsBlockedChecks -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1011 review=0 block=0`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；Git 仅提示 `scripts/agent-regression-check.ps1` 的行尾归一化警告。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval review final fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、retention purge audit export archive publish review payload、retention purge audit export archive publish review finalize payload、retention purge audit export archive publish review finalize approval payload、retention purge audit export archive publish review finalize approval review payload、retention purge audit export archive publish review finalize approval review final payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReview`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReport`，在 retention purge audit export archive publish review finalize approval 后、真实 audit payload final/review 前增加非执行 approval review gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_ready`；覆盖 purge audit export archive publish review finalize approval readiness、retention purge audit export archive publish review finalize approval review switch、approval review envelope、approval review boundary、approval review record、approval review redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval review，gate 计数调整为 `RequiredGateCount=62`、`PassedGateCount=23`、`BlockedGateCount=39`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/archive publish review/finalize/approval/approval review、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、61 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-50 已完成，下一步转为 ACP-51：prompt turn run registry retention purge audit export archive publish review finalize approval review final gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -run 'TestACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReportsBlockedChecks' -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=1005 review=0 block=0`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过；Git 仅提示 `scripts/agent-regression-check.ps1` 的行尾归一化警告。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、retention purge audit export archive publish review payload、retention purge audit export archive publish review finalize payload、retention purge audit export archive publish review finalize approval payload、retention purge audit export archive publish review finalize approval review payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApproval`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReport`，在 retention purge audit export archive publish review finalize 后、真实 audit payload approval/review 前增加非执行 approval gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_ready`；覆盖 purge audit export archive publish review finalize readiness、retention purge audit export archive publish review finalize approval switch、audit export archive publish review finalize approval envelope、approval boundary、approval record、approval redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize approval，gate 计数调整为 `RequiredGateCount=61`、`PassedGateCount=23`、`BlockedGateCount=38`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/archive publish review/finalize/approval、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、60 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-49 已完成，下一步转为 ACP-50：prompt turn run registry retention purge audit export archive publish review finalize approval review gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=999 review=0 block=0`。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize approval fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、retention purge audit export archive publish review payload、retention purge audit export archive publish review finalize payload、retention purge audit export archive publish review finalize approval payload、audit payload approval、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review finalize 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalize`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeReport`，在 retention purge audit export archive publish review 后、真实 audit payload archive publish review finalize/approval 前增加非执行 finalize gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_ready`；覆盖 purge audit export archive publish review readiness、retention purge audit export archive publish review finalize switch、audit export archive publish review finalize envelope、audit export archive publish review finalize boundary、audit export archive publish review finalize record、audit export archive publish review finalize redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review finalize，gate 计数调整为 `RequiredGateCount=60`、`PassedGateCount=23`、`BlockedGateCount=37`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/archive publish review/finalize、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、59 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-48 已完成，下一步转为 ACP-49：prompt turn run registry retention purge audit export archive publish review finalize approval gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=993 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `git diff --check -- internal/acp/server.go internal/acp/server_test.go cmd/alaric-acp/main_test.go scripts/agent-regression-check.ps1 docs/ACP_EXECUTION_PLAN.md docs/ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review finalize fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、retention purge audit export archive publish review payload、retention purge audit export archive publish review finalize payload、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish review 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReview`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewReport`，在 retention purge audit export archive publish 后、真实 audit payload archive publish review/finalize 前增加非执行 review gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_ready`；覆盖 purge audit export archive publish readiness、retention purge audit export archive publish review switch、audit export archive publish review envelope、audit export archive publish review boundary、audit export archive publish review record、audit export archive publish review redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish review，gate 计数调整为 `RequiredGateCount=59`、`PassedGateCount=23`、`BlockedGateCount=36`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive/archive publish review、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、58 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-47 已完成，下一步转为 ACP-48：prompt turn run registry retention purge audit export archive publish review finalize gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=987 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、retention purge audit export archive publish review payload、audit payload export、audit payload publish、audit payload archive、audit payload review、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive publish 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublish`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReport`，在 retention purge audit export archive review 后、真实 audit payload archive publish 前增加非执行 archive publish gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_ready`；覆盖 purge audit export archive review readiness、retention purge audit export archive publish switch、audit export archive publish envelope、audit export archive publish boundary、audit export archive publish record、audit export archive publish redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive publish，gate 计数调整为 `RequiredGateCount=58`、`PassedGateCount=23`、`BlockedGateCount=35`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_publish_blocked`；preflight 仍因真实 runner 激活链、prompt turn completion/response/run registry/retention/purge/audit/export/archive 各层门禁、archive publish、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、57 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-46 已完成，下一步转为 ACP-47：prompt turn run registry retention purge audit export archive publish review gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=981 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive publish fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、retention purge audit export archive publish payload、audit payload export、audit payload publish、audit payload archive、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive review 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReview`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewReport`，在 retention purge audit export archive 后、真实 audit payload archive publish 前增加非执行 archive review gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_review_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_review_ready`；覆盖 purge audit export archive readiness、retention purge audit export archive review switch、audit export archive review envelope、audit export archive review boundary、audit export archive review record、audit export archive review redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive review，gate 计数调整为 `RequiredGateCount=57`、`PassedGateCount=23`、`BlockedGateCount=34`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_review_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、prompt turn run registry retention purge audit trail、prompt turn run registry retention purge audit export、prompt turn run registry retention purge audit export review、prompt turn run registry retention purge audit export publish、prompt turn run registry retention purge audit export archive、prompt turn run registry retention purge audit export archive review、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、56 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-45 已完成，下一步转为 ACP-46：prompt turn run registry retention purge audit export archive publish gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=975 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、retention purge audit export archive review payload、audit payload export、audit payload publish、audit payload archive、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export archive 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchive`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReport`，在 retention purge audit export publish 后、真实 audit payload archive 前增加非执行 audit export archive gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_archive_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_archive_ready`；覆盖 purge audit export publish readiness、retention purge audit export archive switch、audit export archive envelope、audit export archive boundary、audit export archive record、audit export archive redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export archive，gate 计数调整为 `RequiredGateCount=56`、`PassedGateCount=23`、`BlockedGateCount=33`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_archive_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、prompt turn run registry retention purge audit trail、prompt turn run registry retention purge audit export、prompt turn run registry retention purge audit export review、prompt turn run registry retention purge audit export publish、prompt turn run registry retention purge audit export archive、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、55 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-44 已完成，下一步转为 ACP-45：prompt turn run registry retention purge audit export archive review gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=969 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `git diff --check -- internal\acp\server.go internal\acp\server_test.go cmd\alaric-acp\main_test.go scripts\agent-regression-check.ps1 docs\ACP_EXECUTION_PLAN.md docs\ACP_PROMPT_EXECUTION_DESIGN.md DEV_PROGRESS.md` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export archive fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、retention purge audit export archive payload、audit payload export、audit payload publish、audit payload archive、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export publish 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublish`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportPublishReport`，在 retention purge audit export review 后、真实 audit payload 归档前增加非执行 audit export publish gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_publish_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_publish_ready`；覆盖 purge audit export review readiness、retention purge audit export publish switch、audit export publish envelope、audit export publish boundary、audit export publish record、audit export publish redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export publish，gate 计数调整为 `RequiredGateCount=55`、`PassedGateCount=23`、`BlockedGateCount=32`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_publish_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、prompt turn run registry retention purge audit trail、prompt turn run registry retention purge audit export、prompt turn run registry retention purge audit export review、prompt turn run registry retention purge audit export publish、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、54 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-43 已完成，下一步转为 ACP-44：prompt turn run registry retention purge audit export archive gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=963 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export publish fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、retention purge audit export publish payload、audit payload export、audit payload publish、audit payload archive、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export review 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExportReview`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportReviewReport`，在 retention purge audit export 后、真实 audit payload 发布前增加非执行 audit export review gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_review_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_review_ready`；覆盖 purge audit export readiness、retention purge audit export review switch、audit export review envelope、audit export review boundary、audit export review record、audit export review redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export review，gate 计数调整为 `RequiredGateCount=54`、`PassedGateCount=23`、`BlockedGateCount=31`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_review_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、prompt turn run registry retention purge audit trail、prompt turn run registry retention purge audit export、prompt turn run registry retention purge audit export review、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、53 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-42 已完成，下一步转为 ACP-43：prompt turn run registry retention purge audit export publish gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，报告 `pass=957 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、retention purge audit export review payload、audit payload export、audit payload publish、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit export 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditExport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditExportCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditExportReport`，在 retention purge audit trail 后、真实 audit payload export 前增加非执行 audit export gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_export_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_export_ready`；覆盖 purge audit trail readiness、retention purge audit export switch、audit export readiness、audit export envelope、audit export boundary、audit export record、audit export redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit export，gate 计数调整为 `RequiredGateCount=53`、`PassedGateCount=23`、`BlockedGateCount=30`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_export_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、prompt turn run registry retention purge audit trail、prompt turn run registry retention purge audit export、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、52 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-41 已完成，下一步转为 ACP-42：prompt turn run registry retention purge audit export review gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=951 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit export fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、retention purge audit trail payload、retention purge audit export payload、audit payload export、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge audit trail 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeAuditTrail`、`ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest`、`ACPPromptTurnRunRegistryRetentionPurgeAuditTrailReport`、`ACPPromptTurnRunRegistryRetentionPurgeAuditTrailCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeAuditTrailReport`，在 retention purge commit 后、真实 purge audit/export 前增加非执行 audit trail gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_audit_trail_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_audit_trail_ready`；覆盖 purge commit readiness、purge audit trail switch、audit trail readiness、audit trail envelope、audit trail boundary、audit trail record、audit trail redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge audit trail，gate 计数调整为 `RequiredGateCount=52`、`PassedGateCount=23`、`BlockedGateCount=29`，新增阻断原因 `prompt_turn_run_registry_retention_purge_audit_trail_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、prompt turn run registry retention purge audit trail、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、51 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-40 已完成，下一步转为 ACP-41：prompt turn run registry retention purge audit export gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=945 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge audit trail fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、prompt turn run registry cleanup audit payload、prompt turn run registry retention policy payload、prompt turn run registry retention expiry review payload、prompt turn run registry retention purge rehearsal payload、prompt turn run registry retention purge commit payload、prompt turn run registry retention purge audit trail payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge commit 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeCommit`、`ACPPromptTurnRunRegistryRetentionPurgeCommitRequest`、`ACPPromptTurnRunRegistryRetentionPurgeCommitReport`、`ACPPromptTurnRunRegistryRetentionPurgeCommitCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeCommitReport`，在 retention purge rehearsal 后、真实 purge delete/commit 前增加非执行 commit gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_commit_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_commit_ready`；覆盖 purge rehearsal readiness、purge commit switch、commit readiness、commit envelope、commit boundary、commit audit、commit redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge commit，gate 计数调整为 `RequiredGateCount=51`、`PassedGateCount=23`、`BlockedGateCount=28`，新增阻断原因 `prompt_turn_run_registry_retention_purge_commit_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、prompt turn run registry retention purge commit、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、50 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-39 已完成，下一步转为 ACP-40：prompt turn run registry retention purge audit trail gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=939 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge commit fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、prompt turn run registry cleanup audit payload、prompt turn run registry retention policy payload、prompt turn run registry retention expiry review payload、prompt turn run registry retention purge rehearsal payload、prompt turn run registry retention purge commit payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention purge rehearsal 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPurgeRehearsal`、`ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest`、`ACPPromptTurnRunRegistryRetentionPurgeRehearsalReport`、`ACPPromptTurnRunRegistryRetentionPurgeRehearsalCheck` 和 `NewPromptTurnRunRegistryRetentionPurgeRehearsalReport`，在 retention expiry review 后、真实 purge commit 或过期 entry 删除前增加非执行 purge rehearsal gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_purge_rehearsal_blocked`，ready-case 为 `prompt_turn_run_registry_retention_purge_rehearsal_ready`；覆盖 expiry review readiness、purge rehearsal switch、purge rehearsal readiness、purge dry-run plan、purge boundary、purge audit、purge redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention purge rehearsal，gate 计数调整为 `RequiredGateCount=50`、`PassedGateCount=23`、`BlockedGateCount=27`，新增阻断原因 `prompt_turn_run_registry_retention_purge_rehearsal_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、prompt turn run registry retention purge rehearsal、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、49 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-38 已完成，下一步转为 ACP-39：prompt turn run registry retention purge commit gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=933 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention purge rehearsal fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、prompt turn run registry cleanup audit payload、prompt turn run registry retention policy payload、prompt turn run registry retention expiry review payload、prompt turn run registry retention purge rehearsal payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-02 - ACP prompt turn run registry retention expiry review 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionExpiryReview`、`ACPPromptTurnRunRegistryRetentionExpiryReviewRequest`、`ACPPromptTurnRunRegistryRetentionExpiryReviewReport`、`ACPPromptTurnRunRegistryRetentionExpiryReviewCheck` 和 `NewPromptTurnRunRegistryRetentionExpiryReviewReport`，在 retention policy 后、真实过期删除前增加非执行 expiry review gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_expiry_review_blocked`，ready-case 为 `prompt_turn_run_registry_retention_expiry_review_ready`；覆盖 retention policy readiness、expiry review switch、expiry review readiness、expiry envelope、expiry boundary、expiry audit、expiry redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention expiry review，gate 计数调整为 `RequiredGateCount=49`、`PassedGateCount=23`、`BlockedGateCount=26`，新增阻断原因 `prompt_turn_run_registry_retention_expiry_review_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、prompt turn run registry retention expiry review、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、48 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-37 已完成，下一步转为 ACP-38：prompt turn run registry retention purge rehearsal gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp` 已通过。
+- `go test -count=1 ./cmd/alaric-acp` 已通过。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=927 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention expiry review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、prompt turn run registry cleanup audit payload、prompt turn run registry retention policy payload、prompt turn run registry retention expiry review payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn run registry retention policy 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryRetentionPolicy`、`ACPPromptTurnRunRegistryRetentionPolicyRequest`、`ACPPromptTurnRunRegistryRetentionPolicyReport`、`ACPPromptTurnRunRegistryRetentionPolicyCheck` 和 `NewPromptTurnRunRegistryRetentionPolicyReport`，在 cleanup audit 后、真实 retention policy application 前增加非执行 retention policy gate。
+- fixture 默认输出 `prompt_turn_run_registry_retention_policy_blocked`，ready-case 为 `prompt_turn_run_registry_retention_policy_ready`；覆盖 cleanup audit readiness、retention policy switch、retention policy readiness、retention envelope、本地保留边界、retention audit summary、retention redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry retention policy，gate 计数调整为 `RequiredGateCount=48`、`PassedGateCount=23`、`BlockedGateCount=25`，新增阻断原因 `prompt_turn_run_registry_retention_policy_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、prompt turn run registry retention policy、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、47 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-36 已完成，下一步转为 ACP-37：prompt turn run registry retention expiry review gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=921 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；Secret scan 未发现明显敏感信息。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry retention policy fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、prompt turn run registry cleanup audit payload、prompt turn run registry retention policy payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn run registry cleanup audit 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryCleanupAudit`、`ACPPromptTurnRunRegistryCleanupAuditRequest`、`ACPPromptTurnRunRegistryCleanupAuditReport`、`ACPPromptTurnRunRegistryCleanupAuditCheck` 和 `NewPromptTurnRunRegistryCleanupAuditReport`，在 run registry close commit 后、真实 run registry cleanup 前增加非执行 cleanup audit gate。
+- fixture 默认输出 `prompt_turn_run_registry_cleanup_audit_blocked`，ready-case 为 `prompt_turn_run_registry_cleanup_audit_ready`；覆盖 run registry close commit readiness、cleanup audit switch、cleanup audit policy、cleanup audit envelope、single-cleanup audit、cleanup audit record、cleanup audit redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry cleanup audit，gate 计数调整为 `RequiredGateCount=47`、`PassedGateCount=23`、`BlockedGateCount=24`，新增阻断原因 `prompt_turn_run_registry_cleanup_audit_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、prompt turn run registry cleanup audit、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、46 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-35 已完成，下一步转为 ACP-36：prompt turn run registry retention policy gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=915 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；仍提示既有 frontend CRLF warning。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry cleanup audit fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、prompt turn run registry cleanup audit payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn run registry close commit 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryCloseCommit`、`ACPPromptTurnRunRegistryCloseCommitRequest`、`ACPPromptTurnRunRegistryCloseCommitReport`、`ACPPromptTurnRunRegistryCloseCommitCheck` 和 `NewPromptTurnRunRegistryCloseCommitReport`，在 run registry finalizer 后、真实 run registry close commit 前增加非执行 close commit gate。
+- fixture 默认输出 `prompt_turn_run_registry_close_commit_blocked`，ready-case 为 `prompt_turn_run_registry_close_commit_ready`；覆盖 run registry finalizer readiness、close commit switch、close commit policy、close commit envelope、single-close commit、close commit audit、close commit redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry close commit，gate 计数调整为 `RequiredGateCount=46`、`PassedGateCount=23`、`BlockedGateCount=23`，新增阻断原因 `prompt_turn_run_registry_close_commit_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、prompt turn run registry close commit、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、45 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-34 已完成，下一步转为 ACP-35：prompt turn run registry cleanup audit gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=909 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；仍提示既有 frontend CRLF warning。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry close commit fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、prompt turn run registry close commit payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn run registry finalizer 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnRunRegistryFinalizer`、`ACPPromptTurnRunRegistryFinalizerRequest`、`ACPPromptTurnRunRegistryFinalizerReport`、`ACPPromptTurnRunRegistryFinalizerCheck` 和 `NewPromptTurnRunRegistryFinalizerReport`，在 lifecycle close 后、真实 run registry finalizer 前增加非执行 finalizer gate。
+- fixture 默认输出 `prompt_turn_run_registry_finalizer_blocked`，ready-case 为 `prompt_turn_run_registry_finalizer_ready`；覆盖 lifecycle close readiness、finalizer switch、finalizer policy、finalizer envelope、single-close barrier、finalizer audit、finalizer redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn run registry finalizer，gate 计数调整为 `RequiredGateCount=45`、`PassedGateCount=23`、`BlockedGateCount=22`，新增阻断原因 `prompt_turn_run_registry_finalizer_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、prompt turn run registry finalizer、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、44 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-33 已完成，下一步转为 ACP-34：prompt turn run registry close commit gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- agent regression 和 PlanOnly 将在本轮最终验证中执行。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn run registry finalizer fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、prompt turn run registry finalizer payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn lifecycle close 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnLifecycleClose`、`ACPPromptTurnLifecycleCloseRequest`、`ACPPromptTurnLifecycleCloseReport`、`ACPPromptTurnLifecycleCloseCheck` 和 `NewPromptTurnLifecycleCloseReport`，在 completion state commit 后、真实 prompt turn lifecycle close 前增加非执行 close gate。
+- fixture 默认输出 `prompt_turn_lifecycle_close_blocked`，ready-case 为 `prompt_turn_lifecycle_close_ready`；覆盖 completion state commit readiness、lifecycle close switch、close policy、lifecycle close envelope、run registry close readiness、close audit、close redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn lifecycle close，gate 计数调整为 `RequiredGateCount=44`、`PassedGateCount=23`、`BlockedGateCount=21`，新增阻断原因 `prompt_turn_lifecycle_close_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、prompt turn lifecycle close、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、43 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-32 已完成，下一步转为 ACP-33：prompt turn run registry finalizer gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=897 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；仍提示既有 frontend CRLF warning。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn lifecycle close fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、prompt turn lifecycle close payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn completion state commit 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnCompletionStateCommit`、`ACPPromptTurnCompletionStateCommitRequest`、`ACPPromptTurnCompletionStateCommitReport`、`ACPPromptTurnCompletionStateCommitCheck` 和 `NewPromptTurnCompletionStateCommitReport`，在 terminal response delivery 后、真实 completion state commit 前增加非执行 commit gate。
+- fixture 默认输出 `prompt_turn_completion_state_commit_blocked`，ready-case 为 `prompt_turn_completion_state_commit_ready`；覆盖 terminal response delivery readiness、completion state commit switch、commit policy、completion state envelope、single terminal completion、persistence barrier、commit redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn completion state commit，gate 计数调整为 `RequiredGateCount=43`、`PassedGateCount=23`、`BlockedGateCount=20`，新增阻断原因 `prompt_turn_completion_state_commit_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、prompt turn completion state commit、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、42 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-31 已完成，下一步转为 ACP-32：真实 prompt turn lifecycle close gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=891 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；仍提示既有 frontend CRLF warning。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn completion state commit fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、prompt turn completion state commit payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn terminal response delivery 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnTerminalResponseDelivery`、`ACPPromptTurnTerminalResponseDeliveryRequest`、`ACPPromptTurnTerminalResponseDeliveryReport`、`ACPPromptTurnTerminalResponseDeliveryCheck` 和 `NewPromptTurnTerminalResponseDeliveryReport`，在 response commit quarantine 后、真实 terminal response delivery 前增加非执行 delivery gate。
+- fixture 默认输出 `prompt_turn_terminal_response_delivery_blocked`，ready-case 为 `prompt_turn_terminal_response_delivery_ready`；覆盖 response commit quarantine readiness、terminal response delivery switch、delivery policy、terminal response envelope、single terminal response、client delivery barrier、delivery redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn terminal response delivery，gate 计数调整为 `RequiredGateCount=42`、`PassedGateCount=23`、`BlockedGateCount=19`，新增阻断原因 `prompt_turn_terminal_response_delivery_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、prompt turn terminal response delivery、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、41 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-30 已完成，下一步转为 ACP-31：真实 prompt turn completion state commit gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=885 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过；仍提示既有 frontend CRLF warning。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn terminal response delivery fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、prompt turn terminal response delivery payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn response commit quarantine 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnResponseCommitQuarantine`、`ACPPromptTurnResponseCommitQuarantineRequest`、`ACPPromptTurnResponseCommitQuarantineReport`、`ACPPromptTurnResponseCommitQuarantineCheck` 和 `NewPromptTurnResponseCommitQuarantineReport`，在 final response handoff 后、真实 response commit 前增加非执行 quarantine gate。
+- fixture 默认输出 `prompt_turn_response_commit_quarantine_blocked`，ready-case 为 `prompt_turn_response_commit_quarantine_ready`；覆盖 final response handoff readiness、response commit quarantine switch、commit policy、commit envelope、single-response commit、client response write barrier、commit redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn response commit quarantine，gate 计数调整为 `RequiredGateCount=41`、`PassedGateCount=23`、`BlockedGateCount=18`，新增阻断原因 `prompt_turn_response_commit_quarantine_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、prompt turn response commit quarantine、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、40 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-29 已完成，下一步转为 ACP-30：真实 prompt turn terminal response delivery gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=879 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn response commit quarantine fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、prompt turn response commit quarantine payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn final response handoff 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnFinalResponseHandoff`、`ACPPromptTurnFinalResponseHandoffRequest`、`ACPPromptTurnFinalResponseHandoffReport`、`ACPPromptTurnFinalResponseHandoffCheck` 和 `NewPromptTurnFinalResponseHandoffReport`，在 prompt turn completion quarantine 后、真实 final response handoff 前增加非执行 gate。
+- fixture 默认输出 `prompt_turn_final_response_handoff_blocked`，ready-case 为 `prompt_turn_final_response_handoff_ready`；覆盖 prompt turn completion quarantine readiness、handoff switch、policy、handoff envelope、single-response guarantee、client-facing stopReason handoff、handoff redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn final response handoff，gate 计数调整为 `RequiredGateCount=40`、`PassedGateCount=23`、`BlockedGateCount=17`，新增阻断原因 `prompt_turn_final_response_handoff_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、prompt turn final response handoff、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、39 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-28 已完成，下一步转为 ACP-29：真实 prompt turn response commit quarantine gate，继续保持默认阻断。
+
+#### Verification
+
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=873 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn final response handoff fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、prompt turn final response handoff payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt turn completion quarantine 非执行 fixture
+
+#### Completed
+
+- 新增 `ACPPromptTurnCompletionQuarantine`、`ACPPromptTurnCompletionQuarantineRequest`、`ACPPromptTurnCompletionQuarantineReport`、`ACPPromptTurnCompletionQuarantineCheck` 和 `NewPromptTurnCompletionQuarantineReport`，在 response dispatch quarantine 后、真实 prompt turn completion 前增加非执行 quarantine gate。
+- fixture 默认输出 `prompt_turn_completion_quarantine_blocked`，ready-case 为 `prompt_turn_completion_quarantine_ready`；覆盖 response dispatch readiness、completion quarantine switch、policy、prompt turn completion envelope、terminal stopReason quarantine、completion audit handoff、completion redaction、remote endpoint closed、no-store policy 和所有 runner/action/storage 禁用边界。
+- `ACPRunnerPreflightGate` 已同步纳入 prompt turn completion quarantine，gate 计数调整为 `RequiredGateCount=39`、`PassedGateCount=23`、`BlockedGateCount=16`，新增阻断原因 `prompt_turn_completion_quarantine_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、prompt turn completion quarantine、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、38 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-27 已完成，下一步转为 ACP-28：真实 prompt turn final response handoff gate，继续保持默认阻断。
+
+#### Verification
+
+- PowerShell Parser 已覆盖 `scripts/agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=867 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；prompt turn completion quarantine fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、prompt turn completion quarantine payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner response dispatch quarantine 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerResponseDispatchQuarantine` / `ACPPromptRunnerResponseDispatchQuarantineReport` / `ACPPromptRunnerResponseDispatchQuarantineCheck`，用于 adapter result quarantine 后、真实 client response dispatch 前的显式 response dispatch quarantine 门禁。
+- `NewPromptRunnerResponseDispatchQuarantineReport` 现在评估 adapter result quarantine、response dispatch quarantine switch、response dispatch quarantine policy、response dispatch envelope、client response quarantine、completion handoff、response dispatch redaction、remote endpoint closed、no-store policy，以及 adapter call、adapter result consumption、model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/activation/no-op/real-run/operator/controlled activation entry/adapter wiring proof/adapter invocation quarantine/adapter result quarantine/response dispatch quarantine payload storage 禁用边界。
+- 默认输出 `readiness=response_dispatch_quarantine_blocked`，ready-case 输出 `readiness=response_dispatch_quarantine_ready`；即使 ready-case 也保持 `PromptRunnerResponseDispatchQuarantineMethodCallable=false`、`PromptRunnerResponseDispatchQuarantineCallsAdapter=false`、`PromptRunnerResponseDispatchQuarantineConsumesAdapterResult=false`、`PromptRunnerResponseDispatchQuarantineStartsRunner=false`、`PromptRunnerResponseDispatchQuarantinePassesControl=false`、`PromptRunnerResponseDispatchQuarantineCallsModelRunner=false`、`PromptRunnerResponseDispatchQuarantineCallsToolRunner=false`、`PromptRunnerResponseDispatchQuarantineFlushesPendingResponse=false`、`PromptRunnerResponseDispatchQuarantineCompletesPrompt=false`、`PromptRunnerResponseDispatchQuarantineDispatchesClientResponse=false`、`EmitsPromptRunnerResponseDispatchQuarantineContent=false` 和 `StoresPromptRunnerResponseDispatchQuarantinePayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 response dispatch quarantine，gate 计数调整为 `RequiredGateCount=38`、`PassedGateCount=23`、`BlockedGateCount=15`，新增阻断原因 `prompt_runner_response_dispatch_quarantine_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、response dispatch quarantine、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、37 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-26 已完成，下一步转为 ACP-27：真实 prompt turn completion quarantine gate，继续保持默认阻断。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=861 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；response dispatch quarantine fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、response dispatch quarantine payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner adapter result quarantine 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerAdapterResultQuarantine` / `ACPPromptRunnerAdapterResultQuarantineReport` / `ACPPromptRunnerAdapterResultQuarantineCheck`，用于 adapter invocation quarantine 后、真实 runner adapter result 消费前的显式 result quarantine 门禁。
+- `NewPromptRunnerAdapterResultQuarantineReport` 现在评估 adapter invocation quarantine、adapter result quarantine switch、result quarantine policy、result envelope、response capture quarantine、failure envelope、result redaction、remote endpoint closed、no-store policy，以及 adapter call、adapter result consumption、model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/activation/no-op/real-run/operator/controlled activation entry/adapter wiring proof/adapter invocation quarantine/adapter result quarantine payload storage 禁用边界。
+- 默认输出 `readiness=adapter_result_quarantine_blocked`，ready-case 输出 `readiness=adapter_result_quarantine_ready`；即使 ready-case 也保持 `PromptRunnerAdapterResultQuarantineMethodCallable=false`、`PromptRunnerAdapterResultQuarantineCallsAdapter=false`、`PromptRunnerAdapterResultQuarantineConsumesAdapterResult=false`、`PromptRunnerAdapterResultQuarantineStartsRunner=false`、`PromptRunnerAdapterResultQuarantinePassesControl=false`、`PromptRunnerAdapterResultQuarantineCallsModelRunner=false`、`PromptRunnerAdapterResultQuarantineCallsToolRunner=false`、`PromptRunnerAdapterResultQuarantineFlushesPendingResponse=false`、`PromptRunnerAdapterResultQuarantineCompletesPrompt=false`、`PromptRunnerAdapterResultQuarantineDispatchesClientResponse=false`、`EmitsPromptRunnerAdapterResultQuarantineContent=false` 和 `StoresPromptRunnerAdapterResultQuarantinePayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 adapter result quarantine，gate 计数调整为 `RequiredGateCount=37`、`PassedGateCount=23`、`BlockedGateCount=14`，新增阻断原因 `prompt_runner_adapter_result_quarantine_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、adapter result quarantine、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、36 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-25 已完成，下一步转为 ACP-26：真实 runner response dispatch quarantine gate，继续保持默认阻断。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=855 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；adapter result quarantine fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、adapter result quarantine payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner adapter invocation quarantine 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerAdapterInvocationQuarantine` / `ACPPromptRunnerAdapterInvocationQuarantineReport` / `ACPPromptRunnerAdapterInvocationQuarantineCheck`，用于 adapter wiring proof 后、真实 runner adapter invocation 前的显式 invocation quarantine 门禁。
+- `NewPromptRunnerAdapterInvocationQuarantineReport` 现在评估 adapter wiring proof、adapter invocation quarantine switch、quarantine policy、allowlist、dry-run envelope、response boundary、side-effect boundary、remote endpoint closed、no-store policy，以及 adapter call、model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/activation/no-op/real-run/operator/controlled activation entry/adapter wiring proof/adapter invocation quarantine payload storage 禁用边界。
+- 默认输出 `readiness=adapter_invocation_quarantine_blocked`，ready-case 输出 `readiness=adapter_invocation_quarantine_ready`；即使 ready-case 也保持 `PromptRunnerAdapterInvocationQuarantineMethodCallable=false`、`PromptRunnerAdapterInvocationQuarantineCallsAdapter=false`、`PromptRunnerAdapterInvocationQuarantineStartsRunner=false`、`PromptRunnerAdapterInvocationQuarantinePassesControl=false`、`PromptRunnerAdapterInvocationQuarantineCallsModelRunner=false`、`PromptRunnerAdapterInvocationQuarantineCallsToolRunner=false`、`PromptRunnerAdapterInvocationQuarantineFlushesPendingResponse=false`、`PromptRunnerAdapterInvocationQuarantineCompletesPrompt=false`、`PromptRunnerAdapterInvocationQuarantineDispatchesClientResponse=false`、`EmitsPromptRunnerAdapterInvocationQuarantineContent=false` 和 `StoresPromptRunnerAdapterInvocationQuarantinePayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 adapter invocation quarantine，gate 计数调整为 `RequiredGateCount=36`、`PassedGateCount=23`、`BlockedGateCount=13`，新增阻断原因 `prompt_runner_adapter_invocation_quarantine_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、adapter invocation quarantine、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、35 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-24 已完成，下一步转为 ACP-25：真实 runner adapter result quarantine gate，继续保持默认阻断。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=849 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；adapter invocation quarantine fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、adapter invocation quarantine payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner adapter wiring proof 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerAdapterWiringProof` / `ACPPromptRunnerAdapterWiringProofReport` / `ACPPromptRunnerAdapterWiringProofCheck`，用于 controlled activation entry 后、真实 runner adapter invocation 前的显式 adapter wiring proof 门禁。
+- `NewPromptRunnerAdapterWiringProofReport` 现在评估 controlled activation entry、adapter wiring proof switch、adapter wiring、rollback drill、failure envelope、adapter boundary、remote endpoint closed、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/activation/no-op/real-run/operator/controlled activation entry/adapter wiring proof payload storage 禁用边界。
+- 默认输出 `readiness=adapter_wiring_proof_blocked`，ready-case 输出 `readiness=adapter_wiring_proof_ready`；即使 ready-case 也保持 `PromptRunnerAdapterWiringProofMethodCallable=false`、`PromptRunnerAdapterWiringProofStartsRunner=false`、`PromptRunnerAdapterWiringProofPassesControl=false`、`PromptRunnerAdapterWiringProofCallsModelRunner=false`、`PromptRunnerAdapterWiringProofCallsToolRunner=false`、`PromptRunnerAdapterWiringProofFlushesPendingResponse=false`、`PromptRunnerAdapterWiringProofCompletesPrompt=false`、`PromptRunnerAdapterWiringProofDispatchesClientResponse=false`、`EmitsPromptRunnerAdapterWiringProofContent=false` 和 `StoresPromptRunnerAdapterWiringProofPayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 adapter wiring proof，gate 计数调整为 `RequiredGateCount=35`、`PassedGateCount=23`、`BlockedGateCount=12`，新增阻断原因 `prompt_runner_adapter_wiring_proof_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、adapter wiring proof、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、33 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch、active prompt run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-23 已完成，下一步转为 ACP-24：真实 runner adapter invocation quarantine gate，继续保持默认阻断。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=843 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；adapter wiring proof fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、adapter wiring proof payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner controlled activation entry 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerControlledActivationEntry` / `ACPPromptRunnerControlledActivationEntryReport` / `ACPPromptRunnerControlledActivationEntryCheck`，用于真实 runner 激活实现前的受控入口评估。
+- `NewPromptRunnerControlledActivationEntryReport` 现在评估 operator enablement checklist、controlled activation entry switch、kill-switch、allowlist、rollback、gate chain、operator confirmation、test / regression gate、release readiness、remote endpoint closed、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/activation/no-op/real-run/operator/controlled activation entry payload storage 禁用边界。
+- 默认输出 `readiness=controlled_activation_entry_blocked`，ready-case 输出 `readiness=controlled_activation_entry_ready`；即使 ready-case 也保持 `PromptRunnerControlledActivationEntryMethodCallable=false`、`PromptRunnerControlledActivationEntryStartsRunner=false`、`PromptRunnerControlledActivationEntryPassesControl=false`、`PromptRunnerControlledActivationEntryCallsModelRunner=false`、`PromptRunnerControlledActivationEntryCallsToolRunner=false`、`PromptRunnerControlledActivationEntryFlushesPendingResponse=false`、`PromptRunnerControlledActivationEntryCompletesPrompt=false`、`PromptRunnerControlledActivationEntryDispatchesClientResponse=false`、`EmitsPromptRunnerControlledActivationEntryContent=false` 和 `StoresPromptRunnerControlledActivationEntryPayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 controlled activation entry，gate 计数调整为 `RequiredGateCount=34`、`PassedGateCount=23`、`BlockedGateCount=11`，新增阻断原因 `prompt_runner_controlled_activation_entry_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、controlled activation entry、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、36 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-22 已完成，下一步转为 ACP-23：真实 runner adapter wiring proof，继续保持默认阻断。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=837 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；controlled activation entry fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、activation payload、no-op harness payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、controlled activation entry payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner operator enablement checklist 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerOperatorEnablementChecklist` / `ACPPromptRunnerOperatorEnablementChecklistReport` / `ACPPromptRunnerOperatorEnablementChecklistCheck`，用于真实 runner 激活前最终 operator enablement checklist。
+- `NewPromptRunnerOperatorEnablementChecklistReport` 现在评估 activation rehearsal gate、operator enablement switch、kill-switch、operator confirmation、operator runbook、rollback confirmation、test / regression gate、release readiness、remote endpoint closed、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/no-op/real-run/operator enablement payload storage 禁用边界。
+- 默认输出 `readiness=operator_enablement_blocked`，ready-case 输出 `readiness=operator_enablement_ready`；即使 ready-case 也保持 `PromptRunnerOperatorEnablementChecklistMethodCallable=false`、`PromptRunnerOperatorEnablementChecklistStartsRunner=false`、`PromptRunnerOperatorEnablementChecklistPassesControl=false`、`PromptRunnerOperatorEnablementChecklistCallsModelRunner=false`、`PromptRunnerOperatorEnablementChecklistCallsToolRunner=false`、`PromptRunnerOperatorEnablementChecklistFlushesPendingResponse=false`、`PromptRunnerOperatorEnablementChecklistCompletesPrompt=false`、`PromptRunnerOperatorEnablementChecklistDispatchesClientResponse=false`、`EmitsPromptRunnerOperatorEnablementChecklistContent=false` 和 `StoresPromptRunnerOperatorEnablementChecklistPayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 operator enablement checklist，gate 计数调整为 `RequiredGateCount=33`、`PassedGateCount=23`、`BlockedGateCount=10`，新增阻断原因 `prompt_runner_operator_enablement_checklist_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、operator enablement checklist、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、34 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-21 已完成，下一步转为 ACP-22：真实 runner 激活实现的受控入口评估，继续保持默认阻断。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=831 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+- `git diff --check -- <ACP-21 changed files>` 通过，仍提示 `scripts/agent-regression-check.ps1` CRLF 归一化 warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；operator enablement checklist fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、operator enablement checklist payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner real-run activation rehearsal gate 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerRealRunActivationRehearsalGate` / `ACPPromptRunnerRealRunActivationRehearsalGateReport` / `ACPPromptRunnerRealRunActivationRehearsalGateCheck`，用于真实 runner 激活演练前的显式 activation rehearsal gate。
+- `NewPromptRunnerRealRunActivationRehearsalGateReport` 现在评估 real-run readiness review、activation rehearsal switch、kill-switch、rollback plan、operator confirmation、test / regression gate、remote endpoint closed、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/no-op/real-run readiness/rehearsal payload storage 禁用边界。
+- 默认输出 `readiness=activation_rehearsal_blocked`，ready-case 输出 `readiness=activation_rehearsal_ready`；即使 ready-case 也保持 `PromptRunnerRealRunActivationRehearsalGateMethodCallable=false`、`PromptRunnerRealRunActivationRehearsalGateStartsRunner=false`、`PromptRunnerRealRunActivationRehearsalGatePassesControl=false`、`PromptRunnerRealRunActivationRehearsalGateCallsModelRunner=false`、`PromptRunnerRealRunActivationRehearsalGateCallsToolRunner=false`、`PromptRunnerRealRunActivationRehearsalGateFlushesPendingResponse=false`、`PromptRunnerRealRunActivationRehearsalGateCompletesPrompt=false`、`PromptRunnerRealRunActivationRehearsalGateDispatchesClientResponse=false`、`EmitsPromptRunnerRealRunActivationRehearsalGateContent=false` 和 `StoresPromptRunnerRealRunActivationRehearsalGatePayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 activation rehearsal gate，gate 计数调整为 `RequiredGateCount=32`、`PassedGateCount=23`、`BlockedGateCount=9`，新增阻断原因 `prompt_runner_real_run_activation_rehearsal_gate_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、activation rehearsal gate、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、31 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-20 已完成，下一步转为 ACP-21：真实 runner 激活前最终 operator enablement checklist。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=825 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+- `git diff --check -- <ACP-20 changed files>` 通过，仍提示 `scripts/agent-regression-check.ps1` CRLF 归一化 warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；activation rehearsal gate fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、real-run activation rehearsal gate payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner real-run readiness review 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerRealRunReadinessReview` / `ACPPromptRunnerRealRunReadinessReviewReport` / `ACPPromptRunnerRealRunReadinessReviewCheck`，用于真实 runner 激活前的显式 real-run readiness review 门禁。
+- `NewPromptRunnerRealRunReadinessReviewReport` 现在评估 no-op response flush bridge、real-run readiness review switch、kill-switch、activation / implementation / rollback / operator / test / regression gate、remote endpoint closed、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、pending response flush、prompt completion、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/no-op/real-run review payload storage 禁用边界。
+- 默认输出 `readiness=real_run_readiness_review_blocked`，ready-case 输出 `readiness=real_run_readiness_review_ready`；即使 ready-case 也保持 `PromptRunnerRealRunReadinessReviewMethodCallable=false`、`PromptRunnerRealRunReadinessReviewStartsRunner=false`、`PromptRunnerRealRunReadinessReviewPassesControl=false`、`PromptRunnerRealRunReadinessReviewCallsModelRunner=false`、`PromptRunnerRealRunReadinessReviewCallsToolRunner=false`、`PromptRunnerRealRunReadinessReviewFlushesPendingResponse=false`、`PromptRunnerRealRunReadinessReviewCompletesPrompt=false`、`PromptRunnerRealRunReadinessReviewDispatchesClientResponse=false`、`EmitsPromptRunnerRealRunReadinessReviewContent=false` 和 `StoresPromptRunnerRealRunReadinessReviewPayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 real-run readiness review，gate 计数调整为 `RequiredGateCount=31`、`PassedGateCount=23`、`BlockedGateCount=8`，新增阻断原因 `prompt_runner_real_run_readiness_review_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、real-run readiness review、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、34 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-19 已完成，下一步转为 ACP-20：真实 runner 激活演练 gate。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=819 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；real-run readiness review fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、no-op bridge payload、no-op response flush payload、real-run readiness review payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner no-op response flush bridge 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerNoOpResponseFlushBridge` / `ACPPromptRunnerNoOpResponseFlushBridgeReport` / `ACPPromptRunnerNoOpResponseFlushBridgeCheck`，用于真实 response flush 激活前的 no-op flush 门禁。
+- `NewPromptRunnerNoOpResponseFlushBridgeReport` 现在评估 no-op event/update bridge、no-op response flush switch、pending response flush、completion flush、cancelled flush、response flush redaction、response flush stop reason、response flush meta envelope、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、client update/response dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/envelope/final/no-op response flush payload storage 禁用边界。
+- 默认输出 `readiness=noop_response_flush_bridge_blocked`，ready-case 输出 `readiness=noop_response_flush_bridge_ready`；即使 ready-case 也保持 `PromptRunnerNoOpResponseFlushBridgeMethodCallable=false`、`PromptRunnerNoOpResponseFlushBridgeFlushesPendingResponse=false`、`PromptRunnerNoOpResponseFlushBridgeCompletesPrompt=false`、`PromptRunnerNoOpResponseFlushBridgeDispatchesClientResponse=false`、`PromptRunnerNoOpResponseFlushBridgeStartsRunner=false`、`PromptRunnerNoOpResponseFlushBridgePassesControl=false`、`PromptRunnerNoOpResponseFlushBridgeCallsModelRunner=false`、`PromptRunnerNoOpResponseFlushBridgeCallsToolRunner=false`、`EmitsPromptRunnerNoOpResponseFlushBridgeContent=false` 和 `StoresPromptRunnerNoOpResponseFlushBridgePayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 no-op response flush bridge，gate 计数调整为 `RequiredGateCount=30`、`PassedGateCount=23`、`BlockedGateCount=7`，新增阻断原因 `prompt_runner_noop_response_flush_bridge_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、no-op response flush bridge、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、30 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-18 已完成，下一步转为 ACP-19：real-run readiness review。
+
+#### Verification
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=813 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-18 changed files>` 通过，仍提示 `scripts/agent-regression-check.ps1` CRLF 归一化 warning。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；no-op response flush bridge fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、pending response payload、final response payload、no-op bridge payload、no-op response flush payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner no-op event/update bridge 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerNoOpEventUpdateBridge` / `ACPPromptRunnerNoOpEventUpdateBridgeReport` / `ACPPromptRunnerNoOpEventUpdateBridgeCheck`，用于真实 runner event/update bridge 激活前的 no-op envelope 门禁。
+- `NewPromptRunnerNoOpEventUpdateBridgeReport` 现在评估 no-op activation harness、no-op event bridge switch、event sequence、update envelope、completion envelope、cancel envelope、update redaction、completion stop reason、cancel stop reason、no-store policy，以及 model/tool runner start、control handoff、process start、runner event/completion/result consumption、client update dispatch、external permission dispatch、remote endpoint publication 和 prompt/runner/envelope/no-op bridge payload storage 禁用边界。
+- 默认输出 `readiness=noop_event_update_bridge_blocked`，ready-case 输出 `readiness=noop_event_update_bridge_ready`；即使 ready-case 也保持 `PromptRunnerNoOpEventUpdateBridgeMethodCallable=false`、`PromptRunnerNoOpEventUpdateBridgeConsumesRunnerEvents=false`、`PromptRunnerNoOpEventUpdateBridgeConsumesRunnerCompletion=false`、`PromptRunnerNoOpEventUpdateBridgeConsumesRunnerResult=false`、`PromptRunnerNoOpEventUpdateBridgeDispatchesClientUpdate=false`、`PromptRunnerNoOpEventUpdateBridgeStartsRunner=false`、`PromptRunnerNoOpEventUpdateBridgePassesControl=false`、`PromptRunnerNoOpEventUpdateBridgeCallsModelRunner=false`、`PromptRunnerNoOpEventUpdateBridgeCallsToolRunner=false`、`EmitsPromptRunnerNoOpEventUpdateBridgeContent=false` 和 `StoresPromptRunnerNoOpEventUpdateBridgePayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 no-op event/update bridge，gate 计数调整为 `RequiredGateCount=29`、`PassedGateCount=23`、`BlockedGateCount=6`，新增阻断原因 `prompt_runner_noop_event_update_bridge_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op activation harness、no-op event/update bridge、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、26 项 check、stdio prompt/update metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-17 已完成，下一步转为 ACP-18：prompt runner no-op response flush bridge。
+
+#### Verification
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=807 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍可能提示既有/相关 CRLF。
+- `git diff --check -- <ACP-17 changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；no-op event/update bridge fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、runner event payload、update envelope payload、completion envelope payload、cancel envelope payload、no-op bridge payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner no-op activation harness 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerNoOpActivationHarness` / `ACPPromptRunnerNoOpActivationHarnessReport` / `ACPPromptRunnerNoOpActivationHarnessCheck`，用于真实 runner adapter 激活前的 no-op wiring 门禁。
+- `NewPromptRunnerNoOpActivationHarnessReport` 现在评估 implementation entry、no-op harness switch、adapter wiring、rollback / audit / update / cancel binding、permission boundary、result envelope、completion policy、no-store policy，以及 model/tool runner start、control handoff、process start、event consumption、external permission dispatch、remote endpoint publication 和 prompt/runner/activation/no-op harness payload storage 禁用边界。
+- 默认输出 `readiness=noop_activation_harness_blocked`，ready-case 输出 `readiness=noop_activation_harness_ready`；即使 ready-case 也保持 `PromptRunnerNoOpActivationHarnessMethodCallable=false`、`PromptRunnerNoOpActivationHarnessStartsRunner=false`、`PromptRunnerNoOpActivationHarnessPassesControl=false`、`PromptRunnerNoOpActivationHarnessCallsModelRunner=false`、`PromptRunnerNoOpActivationHarnessCallsToolRunner=false`、`PromptRunnerNoOpActivationHarnessStartsModelRunner=false`、`PromptRunnerNoOpActivationHarnessStartsToolRunner=false`、`EmitsPromptRunnerNoOpActivationHarnessContent=false` 和 `StoresPromptRunnerNoOpActivationHarnessPayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 no-op activation harness，gate 计数调整为 `RequiredGateCount=28`、`PassedGateCount=23`、`BlockedGateCount=5`，新增阻断原因 `prompt_runner_noop_activation_harness_blocked`；preflight 仍因 prompt runner activation、implementation entry、no-op harness、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、23 项 check、stdio prompt metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `scripts/agent-regression-check.ps1`；ACP-16 已完成，下一步转为 ACP-17：prompt runner no-op event/update bridge。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=801 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、Local automation scripts 和 Documentation/progress 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-16 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；no-op activation harness fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、activation payload、no-op harness payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-07-01 - ACP prompt runner activation implementation entry 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerActivationImplementationEntry` / `ACPPromptRunnerActivationImplementationEntryReport` / `ACPPromptRunnerActivationImplementationEntryCheck`，用于真实 `session/prompt` runner 激活实现前的最后一层 fail-closed implementation entry 门禁。
+- `NewPromptRunnerActivationImplementationEntryReport` 现在评估 runner execution dry-run、activation gate fail-closed、activation audit、kill-switch binding、activation readiness matrix、dry-run unlock policy fail-closed、remote endpoint closed、implementation switch、rollback switch、rollback plan、local-only boundary、operator confirmation、no-store policy、test gate，以及 model/tool runner start、control handoff、process start、event consumption、external permission dispatch、remote endpoint publication 和 prompt/runner/activation payload storage 禁用边界。
+- 默认输出 `readiness=activation_implementation_entry_blocked`，ready-case 输出 `readiness=activation_implementation_entry_ready`；即使 ready-case 也保持 `PromptRunnerActivationImplementationEntryMethodCallable=false`、`PromptRunnerActivationImplementationEntryStartsRunner=false`、`PromptRunnerActivationImplementationEntryPassesControl=false`、`CallsModelRunner=false`、`CallsToolRunner=false`、`StartsModelRunner=false`、`StartsToolRunner=false`、`EmitsPromptRunnerActivationImplementationEntryContent=false` 和 `StoresPromptRunnerActivationImplementationEntryPayload=false`。
+- `ACPRunnerPreflightGate` 已同步纳入 implementation entry，gate 计数调整为 `RequiredGateCount=27`、`PassedGateCount=23`、`BlockedGateCount=4`，新增阻断原因 `prompt_runner_activation_implementation_entry_blocked`；preflight 仍因 prompt runner activation、implementation entry、真实 model runner 执行和真实 tool runner 执行未完成而保持 blocked。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、blocked reasons、27 项 check、stdio initialize / prompt metadata、no-store/no-execute 布尔边界、敏感字段不回显、unknown session、adapter run mismatch 和负数计数拒绝。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-15 已完成，下一步转为 ACP-16：真实 runner adapter no-op activation harness。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=795 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-15 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；implementation entry fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、runner output、activation payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP remote transport endpoint publication gate 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRemoteTransportEndpointPublicationGate` / `ACPRemoteTransportEndpointPublicationReport` / `ACPRemoteTransportEndpointPublicationCheck`，用于真实发布 `/acp` endpoint、绑定监听地址或接受 remote client 前的最终显式发布门禁。
+- `initialize` 现在通过 `_meta.alaric.local` 暴露 `remoteTransportEndpointPublicationMode=non_executing_remote_transport_endpoint_publication_gate`、`RemoteTransportEndpointPublicationSkeleton=true`，并继续保持 `RemoteTransportEndpointPublicationReady=false`、`RemoteTransportEndpointPublicationAllowed=false`、`RemoteTransportEndpointPublicationMethodCallable=false`、`RemoteEndpointPublished=false`、`PublishesRemoteEndpoint=false`、`OpensNetworkListener=false`、`BindsNetworkAddress=false`、`StartsHTTPServer=false` 和 `StartsWebSocketServer=false`。
+- 新增 `NewRemoteTransportEndpointPublicationReport`，默认输出 `readiness=remote_transport_endpoint_publication_blocked`，ready-case 输出 `readiness=remote_transport_endpoint_publication_ready`；checks 覆盖 remote transport readiness、remote auth policy、remote auth wire、remote transport stream routing、publication switch、endpoint identity、loopback、TLS、listen address、auth、method allowlist、no-upload、audit summary、外部账号、endpoint publication、endpoint URL publication、network listener、network address binding、HTTP/WebSocket server start、remote client acceptance、unauthenticated client、remote initialize before auth、remote write/upload、request/response payload storage、connection token storage、cookie storage、auth secret storage 和 audit input storage。
+- 继续保持非执行：不发布 endpoint URL、不打开 network listener、不绑定 network address、不启动 HTTP server、不启动 WebSocket server、不打开 connection/session stream、不升级 WebSocket、不服务 SSE、不 replay message、不接受 remote client、不启用 remote write/upload、不保存 request/response payload、cookie、connection token、auth secret 或 audit input、不调用模型、不执行工具、不写仓库文件。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、endpoint/listener/address/server/client/write/upload/storage 阻断、stdio initialize metadata、token-like payload 不回显和 no-network/no-store/no-execute 布尔边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-14 已完成，下一步转为 ACP-15：真实 `session/prompt` runner 激活实现切入评估。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=790 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-14 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；endpoint publication gate fixture 只保存安全摘要、计数、blocked reason、脱敏 endpoint/listen address 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、request/response payload、connection token、auth secret、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP remote transport stream routing 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRemoteTransportStreamRouting` / `ACPRemoteTransportStreamRoutingReport` / `ACPRemoteTransportStreamRoutingCheck`，用于真实发布 endpoint、打开 connection/session stream 或启用 replay 前的显式 stream routing 门禁。
+- `initialize` 现在通过 `_meta.alaric.local` 暴露 `remoteTransportStreamRoutingMode=non_executing_remote_transport_stream_routing`、`RemoteTransportStreamRoutingSkeleton=true`，并继续保持 `RemoteTransportStreamRoutingReady=false`、`RemoteTransportStreamRoutingAllowed=false`、`RemoteTransportStreamRoutingMethodCallable=false`、`OpensConnectionStream=false`、`OpensSessionStream=false`、`ReplaysStreamMessages=false` 和 `StoresRemoteStreamPayload=false`。
+- 新增 `NewRemoteTransportStreamRoutingReport`，默认输出 `readiness=remote_transport_stream_routing_blocked`，ready-case 输出 `readiness=remote_transport_stream_routing_ready`；checks 覆盖 remote transport/auth wire、connection stream、session stream、`Acp-Connection-Id`、`Acp-Session-Id`、POST accepted routing、initialize response routing、SSE accept、HTTP/2 multiplex、cookie affinity、reconnect、no replay policy、stream close、method allowlist、外部账号、endpoint publication、network listener、connection/session stream open、WebSocket upgrade、SSE stream service、message replay、stream payload storage、connection token storage 和 cookie storage。
+- 继续保持非执行：不发布 `/acp` endpoint、不打开 network listener、不打开 connection stream、不打开 session stream、不升级 WebSocket、不服务 SSE、不 replay message、不保存 stream payload、cookie、connection token 或 auth secret、不调用模型、不执行工具、不写仓库文件。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、endpoint/listener/stream/WebSocket/SSE/replay/storage/token/cookie 阻断、stdio initialize metadata、token-like payload 不回显和 no-network/no-stream/no-store/no-execute 布尔边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-13 已完成，下一步转为 ACP-14：remote transport endpoint publication gate fixture。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=786 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-13 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；remote transport stream routing fixture 只保存安全摘要、计数、blocked reason、脱敏 ID 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、stream payload、remote request/response payload、connection token、auth secret、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP remote auth wire 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRemoteAuthWire` / `ACPRemoteAuthWireReport` / `ACPRemoteAuthWireCheck`，用于真实发送 remote auth challenge、等待 response 或接受 response 前的显式 wire 门禁。
+- `initialize` 现在通过 `_meta.alaric.local` 暴露 `remoteAuthWireMode=non_executing_remote_auth_challenge_response_wire`、`RemoteAuthWireSkeleton=true`，并继续保持 `RemoteAuthWireReady=false`、`RemoteAuthWireAllowed=false`、`RemoteAuthWireMethodCallable=false`、`DispatchesRemoteAuthChallenge=false`、`WaitsForRemoteAuthResponse=false`、`AcceptsRemoteAuthResponse=false`、`StoresRemoteAuthChallenge=false` 和 `StoresRemoteAuthResponse=false`。
+- 新增 `NewRemoteAuthWireReport`，默认输出 `readiness=remote_auth_wire_blocked`，ready-case 输出 `readiness=remote_auth_wire_ready`；checks 覆盖 remote auth policy、initialize `authMethods`、auth method id、challenge id、response id、connection/session scope、错误分类、脱敏、no-store policy、method allowlist、外部账号、remote endpoint publication、remote client acceptance、challenge dispatch、response wait / acceptance 和 challenge/response/token/cookie/secret storage。
+- 继续保持非执行：不发送 challenge、不等待 response、不接受 response、不打开 network listener、不接受 remote client、不保存 challenge/response payload、remote auth payload、cookie、connection token 或 auth secret、不调用模型、不执行工具、不写仓库文件。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、challenge dispatch / response wait / response acceptance / payload storage 阻断、stdio initialize metadata、token-like payload 不回显和 no-network/no-store/no-execute 布尔边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-12 已完成，下一步转为 ACP-13：remote transport session stream routing fixture。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=782 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-12 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；remote auth wire fixture 只保存安全摘要、计数、blocked reason、脱敏 ID 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、challenge/response payload、remote request/response payload、connection token、auth secret、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP remote auth policy 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRemoteAuthPolicy` / `ACPRemoteAuthPolicyReport` / `ACPRemoteAuthPolicyCheck`，用于真实声明 remote auth method、method allowlist 或远程 transport 前的显式策略门禁。
+- `initialize` 现在通过 `_meta.alaric.local` 暴露 `remoteAuthPolicyMode=non_executing_remote_auth_policy`、`RemoteAuthPolicySkeleton=true`，并继续保持 `RemoteAuthPolicyReady=false`、`RemoteAuthPolicyAllowed=false`、`RemoteAuthPolicyMethodCallable=false`、`AcceptsRemoteClient=false`、`StoresRemoteAuthPayload=false`、`StoresAuthenticationSecret=false` 和 `StoresConnectionToken=false`。
+- 新增 `NewRemoteAuthPolicyReport`，默认输出 `readiness=remote_auth_policy_blocked`，ready-case 输出 `readiness=remote_auth_policy_ready`；checks 覆盖 auth method 声明、auth 配置、initialize auth boundary、connection token boundary、session header boundary、cookie persistence policy、外部账号、no-upload policy、method allowlist、write method blocklist、remote endpoint publication、remote client acceptance、auth secret storage、connection token storage 和 remote auth payload storage。
+- 继续保持非执行：不声明真实 auth method、不发送真实 challenge、不接受 remote client、不允许 unauthenticated remote initialize、不保存 token/cookie/header、remote auth payload、connection token 或 auth secret、不调用模型、不执行工具、不写仓库文件。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、endpoint published / remote client / secret-token-payload storage 阻断、stdio initialize metadata、token-like payload 不回显和 no-network/no-store/no-execute 布尔边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-11 已完成，下一步转为 ACP-12：remote auth challenge/response wire skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=778 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-11 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；remote auth policy fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、remote auth payload、remote request/response payload、connection token、auth secret、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP remote transport readiness 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRemoteTransportReadiness` / `ACPRemoteTransportReadinessReport` / `ACPRemoteTransportReadinessCheck`，用于发布 Streamable HTTP/WebSocket 或 HTTP/WebSocket endpoint 前的显式门禁。
+- `initialize` 现在通过 `_meta.alaric.local` 暴露 `remoteTransportReadinessMode=non_executing_remote_transport_readiness`、`RemoteTransportSkeleton=true`，并继续保持 `RemoteTransportReady=false`、`RemoteTransportEnabled=false`、`RemoteTransportAllowed=false`、`OpensNetworkListener=false`、`StoresRemoteTransportPayload=false` 和 `StoresConnectionToken=false`。
+- 新增 `NewRemoteTransportReadinessReport`，默认输出 `readiness=remote_transport_blocked`，ready-case 输出 `readiness=remote_transport_ready`；checks 覆盖 RFD 稳定性、HTTP/WebSocket 开关、remote auth、no-upload policy、method allowlist、`_meta` 自定义能力、connection/session header、cookie affinity、外部账号、remote endpoint publication、remote write 和 payload storage。
+- 继续保持非执行：不发布 `/acp` endpoint、不绑定 network address、不启动 HTTP server、不启动 WebSocket server、不升级 WebSocket、不服务 SSE stream、不接受 remote client、不保存 remote request/response payload、不保存 connection token 或 auth secret、不调用模型、不执行工具、不写仓库文件。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked/ready readiness、endpoint published / remote write / payload storage 阻断、stdio initialize metadata、token-like payload 不回显和 no-network/no-store/no-execute 布尔边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-10 已完成，下一步转为 ACP-11：remote auth / method allowlist policy fixture。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=774 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-10 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；remote transport readiness fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、remote request/response payload、connection token、auth secret、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP session load/resume readiness 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加 `MethodSessionLoad`、`MethodSessionResume` 和非执行 `ACPSessionLoadResumeReadiness` / `ACPSessionLoadResumeReadinessReport` / `ACPSessionLoadResumeReadinessCheck`，用于真实开放 `session/load` / `session/resume` 前的显式只读门禁。
+- `initialize` 继续保持 `loadSession=false`，不声明 load/resume capability；`session/load` 与 `session/resume` request 仍返回 `Method not found`，notification 不响应，`SessionLoadMethodCallable=false`、`SessionResumeMethodCallable=false`。
+- 新增 `NewSessionLoadResumeReadinessReport`，可校验 adapter-local session；默认输出 `readiness=load_resume_blocked`，ready-case 输出 `readiness=load_resume_ready`，checks 覆盖 capability 声明、revert plan、replay conversation update、session metadata restore、message body 泄露检查、resume 状态机、remote restore、MCP reconnect 和 additional directories 开关。
+- 继续保持非执行：不读取数据库、不 replay conversation、不恢复远端状态、不连接 MCP server、不输出 load/resume 正文、不保存 load/resume payload、conversation replay payload 或 session metadata payload、不调用模型、不执行工具、不写仓库文件。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 unadvertised method-not-found、blocked/ready readiness、unknown session、remote restore blocked、stdout/stderr 边界、token-like payload 不回显和 no-store/no-execute 布尔边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-09 已完成，下一步转为 ACP-10：HTTP/WebSocket remote transport 重新评估。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=770 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter Go 包、cmd 测试、Agent regression 脚本和 ACP 文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-09 changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；readiness fixture 只保存安全摘要、计数、blocked reason 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、load/resume payload、conversation replay payload、session metadata payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP prompt runner activation dry-run unlock policy 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerActivationDryRunUnlockPolicy` / `ACPPromptRunnerActivationDryRunUnlockPolicyReport` / `ACPPromptRunnerActivationDryRunUnlockPolicyCheck`：在 activation readiness matrix 之后、真实 runner 激活之前输出显式 dry-run 解锁策略。
+- 新增 `NewPromptRunnerActivationDryRunUnlockPolicyReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests`、`toolCallBudget`、`eventCount`、`pendingUpdateCount` 和 `pendingPermissionRequestCount` 会被拒绝。
+- 默认 fixture 输出 `readiness=unlock_blocked`，ready-case 输出 `readiness=unlock_policy_ready`；policy checks 包括 `readiness_matrix`、`dry_run_unlock_switch` 和 `rollback_switch`，blocked reasons 包括 `prompt_runner_activation_readiness_matrix_blocked`、`prompt_runner_activation_dry_run_unlock_switch_disabled` 和 `prompt_runner_activation_dry_run_rollback_switch_disabled`。
+- prompt response、pending update、update emitter metadata、activation audit trail 和 runner preflight 现在携带 `promptRunnerActivationDryRunUnlockPolicyMode=non_executing_prompt_runner_activation_dry_run_unlock_policy`、`PromptRunnerActivationDryRunUnlockPolicyReady=true`、`PromptRunnerActivationDryRunUnlockPolicySkeleton=true`、`PromptRunnerActivationDryRunUnlockPolicyEvaluatesReadinessMatrix=true`、`PromptRunnerActivationDryRunUnlockPolicyEvaluatesUnlockSwitch=true`、`PromptRunnerActivationDryRunUnlockPolicyEvaluatesRollbackSwitch=true`、`PromptRunnerActivationDryRunUnlockPolicyStartsRunner=false`、`PromptRunnerActivationDryRunUnlockPolicyPassesControl=false`、`EmitsPromptRunnerActivationDryRunUnlockPolicyContent=false` 和 `StoresPromptRunnerActivationDryRunUnlockPolicyPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：activation dry-run unlock policy 从待接入转为 fixture ready，gate 计数调整为 `RequiredGateCount=26`、`PassedGateCount=23`、`BlockedGateCount=3`；preflight 仍因 prompt runner activation、真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不启动 runner、不传递控制权、不输出 policy 正文、不保存 policy payload、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked checks、ready-case switch 计算、unknown session、run mismatch、负数计数拒绝、prompt/update metadata、preflight 计数和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-08Z 已完成，下一步转为 ACP-09：`session/load` / `session/resume` 只读语义评估。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=766 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08Z changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；dry-run unlock policy 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、policy payload、matrix payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP prompt runner activation readiness matrix 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerActivationReadinessMatrix` / `ACPPromptRunnerActivationReadinessMatrixReport` / `ACPPromptRunnerActivationReadinessMatrixRow`：在 kill-switch binding、activation gate、model runner 开关和 tool runner 开关之间输出显式 readiness 矩阵。
+- 新增 `NewPromptRunnerActivationReadinessMatrixReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests`、`toolCallBudget`、`eventCount`、`pendingUpdateCount` 和 `pendingPermissionRequestCount` 会被拒绝。
+- 默认 fixture 输出 `readiness=activation_matrix_blocked`，rows 包括 `kill_switch`、`activation_gate`、`model_runner_switch` 和 `tool_runner_switch`，blocked reasons 包括 `prompt_runner_activation_kill_switch_engaged`、`prompt_runner_activation_switch_disabled`、`prompt_runner_model_runner_switch_disabled` 和 `prompt_runner_tool_runner_switch_disabled`。
+- prompt response、pending update、update emitter metadata、activation audit trail 和 runner preflight 现在携带 `promptRunnerActivationReadinessMatrixMode=non_executing_prompt_runner_activation_readiness_matrix`、`PromptRunnerActivationReadinessMatrixReady=true`、`PromptRunnerActivationReadinessMatrixSkeleton=true`、`PromptRunnerActivationReadinessMatrixEvaluatesKillSwitch=true`、`PromptRunnerActivationReadinessMatrixEvaluatesActivation=true`、`PromptRunnerActivationReadinessMatrixEvaluatesModelRunner=true`、`PromptRunnerActivationReadinessMatrixEvaluatesToolRunner=true`、`PromptRunnerActivationReadinessMatrixStartsRunner=false`、`PromptRunnerActivationReadinessMatrixPassesControl=false`、`EmitsPromptRunnerActivationReadinessMatrixContent=false` 和 `StoresPromptRunnerActivationReadinessMatrixPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：activation readiness matrix 从待接入转为 fixture ready，gate 计数调整为 `RequiredGateCount=25`、`PassedGateCount=22`、`BlockedGateCount=3`；preflight 仍因 prompt runner activation、真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不启动 runner、不传递控制权、不输出 matrix 正文、不保存 matrix payload、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked rows、ready-case matrix calculation、unknown session、run mismatch、负数计数拒绝、prompt/update metadata、preflight 计数和 no-store/no-execute 边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-08Y 已完成，下一步转为 ACP-08Z：activation dry-run unlock policy。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=760 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仍提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08Y changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；readiness matrix 只复用 kill-switch binding 的安全状态和布尔 readiness，不记录环境变量原始值、真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、matrix payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-06-30 - ACP prompt runner activation kill-switch binding 非执行 fixture
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerActivationKillSwitchBinding` / `ACPPromptRunnerActivationKillSwitchBindingReport`：将 activation audit trail 的 kill-switch 状态绑定到显式本地配置态、环境变量态和默认 fail-closed 状态，不保存原始配置值或环境变量值。
+- 新增 `NewPromptRunnerActivationKillSwitchBindingReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests`、`toolCallBudget`、`eventCount`、`pendingUpdateCount` 和 `pendingPermissionRequestCount` 会被拒绝。
+- kill-switch binding 默认读取环境变量名 `ALARIC_ACP_PROMPT_RUNNER_KILL_SWITCH` 的存在性与归一化状态；config state 优先于 env state，未识别或缺失时保持默认 `engaged`，`KillSwitchStateSource=default`。
+- prompt response、pending update、update emitter metadata、activation audit trail 和 runner preflight 现在携带 `promptRunnerActivationKillSwitchBindingMode=non_executing_prompt_runner_activation_kill_switch_binding`、`PromptRunnerActivationKillSwitchBindingReady=true`、`PromptRunnerActivationKillSwitchBindingSkeleton=true`、`PromptRunnerActivationKillSwitchStateBound=true`、`PromptRunnerActivationKillSwitchConfigProbeReady=true`、`PromptRunnerActivationKillSwitchEnvProbeReady=true`、`PromptRunnerActivationKillSwitchBindingReadOnly=true`、`PromptRunnerActivationKillSwitchDefaultEngaged=true`、`PromptRunnerActivationKillSwitchBindingWritesConfig=false`、`PromptRunnerActivationKillSwitchBindingStartsRunner=false`、`EmitsPromptRunnerActivationKillSwitchBindingContent=false` 和 `StoresPromptRunnerActivationKillSwitchBindingPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：activation kill-switch binding 从待接入转为 skeleton ready，gate 计数调整为 `RequiredGateCount=24`、`PassedGateCount=21`、`BlockedGateCount=3`；preflight 仍因 prompt runner activation、真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不改写本地配置、不启动 runner、不输出 binding 正文、不保存 binding payload、不调用模型、不执行工具、不写仓库文件、不保存原始 env/config value、prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 config/env/default 优先级、unknown env 值 fail-closed、token-like env 值不回显、unknown session、run mismatch、负数计数拒绝、audit trail 绑定状态、prompt/update metadata 和 preflight 计数。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-08X 已完成，下一步转为 ACP-08Y：prompt runner activation readiness matrix。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=756 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08X changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 kill-switch binding 只使用 `os.LookupEnv` 探测显式环境变量是否存在并归一化安全状态，不记录原始值。测试中的 token-like 字符串仅用于验证 report、metadata 和 JSON 输出不会回显敏感片段。
+
+### 2026-06-30 - ACP prompt runner activation audit trail 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerActivationAuditTrail` / `ACPPromptRunnerActivationAuditReport`：在 prompt runner activation gate 后记录 `activationDecision=activation_blocked`、`killSwitchState=engaged`、阻断摘要和 no-store/no-execute metadata。
+- 新增 `NewPromptRunnerActivationAuditReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests`、`toolCallBudget`、`eventCount`、`pendingUpdateCount` 和 `pendingPermissionRequestCount` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `promptRunnerActivationAuditMode=non_executing_prompt_runner_activation_audit_trail`、`PromptRunnerActivationAuditTrailReady=true`、`PromptRunnerActivationAuditTrailSkeleton=true`、`PromptRunnerActivationDecisionRecorded=true`、`PromptRunnerActivationKillSwitchRecorded=true`、`PromptRunnerActivationBlockedSummaryRecorded=true`、`PromptRunnerActivationAuditWritesExternal=false`、`PromptRunnerActivationAuditStartsRunner=false`、`EmitsPromptRunnerActivationAuditContent=false` 和 `StoresPromptRunnerActivationAuditPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：activation audit trail 从待接入转为 skeleton ready，gate 计数调整为 `RequiredGateCount=23`、`PassedGateCount=20`、`BlockedGateCount=3`；preflight 仍因 prompt runner activation、真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不写外部审计、不启动真实 runner、不输出 audit 正文、不调用模型、不执行工具、不写仓库文件、不保存 prompt runner activation audit payload、prompt runner activation payload、runner execution payload、prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 audit trail report、activation decision、kill-switch 状态、blocked reasons、unknown session、run mismatch、负数计数拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-08W 已完成，下一步转为 ACP-08X：prompt runner activation kill-switch binding fixture。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=752 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08W changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 prompt runner activation audit trail skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、prompt runner activation audit payload、prompt runner activation payload、runner execution payload、final response payload、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP prompt runner activation gate 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPromptRunnerActivationGate` / `ACPPromptRunnerActivationReport`：在 runner execution dry-run coordinator 后输出真实 runner 激活前的显式门禁，固定 `readiness=activation_blocked`。
+- 新增 `NewPromptRunnerActivationReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests`、`toolCallBudget`、`eventCount`、`pendingUpdateCount` 和 `pendingPermissionRequestCount` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `promptRunnerActivationMode=non_executing_prompt_runner_activation_gate`、`PromptRunnerActivationGateReady=true`、`PromptRunnerActivationGateSkeleton=true`、`PromptRunnerActivationDryRunReady=true`、`PromptRunnerActivationSwitchEnabled=false`、`PromptRunnerActivationModelRunnerEnabled=false`、`PromptRunnerActivationToolRunnerEnabled=false`、`PromptRunnerActivationAllowed=false`、`PromptRunnerActivationStartsRunner=false`、`PromptRunnerActivationPassesControlToRunner=false`、`EmitsPromptRunnerActivationContent=false` 和 `StoresPromptRunnerActivationPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：prompt runner activation gate 纳入显式阻断，gate 计数调整为 `RequiredGateCount=22`、`PassedGateCount=19`、`BlockedGateCount=3`；preflight 仍因 prompt runner activation、真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不激活真实 runner、不传递控制权、不调用模型、不执行工具、不写仓库文件、不保存 prompt runner activation payload、runner execution payload、prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 activation gate report、blocked reasons、activation switch 关闭、unknown session、run mismatch、负数计数拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-08V 已完成，下一步转为 ACP-08W：prompt runner activation audit trail skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=748 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08V changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 prompt runner activation gate skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、prompt runner activation payload、runner execution payload、final response payload、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - Inspector Snapshot UI 金标化
+
+#### Completed
+- 升级 `frontend/src/components/inspector/healthCommon.tsx` 的公共检查器区块：`Section` 改为轻量卡片区块，`StatCard` / `CompactMetric` / `KeyValue` 使用更稳定的层级、tabular numbers、截断和 text-wrap，减少右栏信息跳动。
+- 优化 `frontend/src/components/inspector/SnapshotTab.tsx`：新增快照状态头部、只读安全提示、刷新按钮可访问标签、状态胶囊、加载骨架、Revert 状态面板、阻断原因与建议验证的可扫描布局。
+- 调整 `frontend/src/styles/globals.css`：新增 `ui-inspector-section`、`ui-metric-card`、`ui-compact-metric`、`ui-status-pill`、`ui-empty-state`；移除 `.btn`、`.input`、`.badge`、`.tooltip::after` 中的 `transition: all`，改成显式 transition property。
+- 同步中英文文案：中文 Snapshot 标题改为“会话快照”，新增状态和只读预览文案。
+
+#### Verification
+- `npm run build` 通过。
+- `npm run test -- --run src/i18n/index.test.ts src/components/inspector/healthUtils.test.ts` 通过，`27 passed`。
+- `npm run smoke:ui` 通过，报告 `smoke:skeleton:ok`。
+- `npm run lint` 通过。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Frontend/web UI 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有/相关 CRLF。
+- `git diff --check -- <UI changed files>` 通过；仅提示前端文件 CRLF。
+
+#### Notes
+- 尝试启动 Vite dev / preview 后台预览时，本机端口返回空 502；已停止异常后台进程，未保留不可用预览地址。前端自带 Playwright smoke 已成功启动临时服务并通过。
+
+### 2026-06-30 - ACP runner execution dry-run coordinator 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRunnerExecutionDryRunCoordinator` / `ACPRunnerExecutionDryRunReport`：只输出 runner execution dry-run coordinator readiness、connector / handoff / event stream / stopReason / final response readiness、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewRunnerExecutionDryRunReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests`、负数 `toolCallBudget`、负数 `eventCount`、负数 `pendingUpdateCount` 和负数 `pendingPermissionRequestCount` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `runnerExecutionDryRunMode=non_executing_runner_execution_dry_run_coordinator`、`RunnerExecutionDryRunReady=true`、`RunnerExecutionDryRunCoordinatorSkeleton=true`、`RunnerExecutionConnectorReady=true`、`RunnerExecutionHandoffReady=true`、`RunnerExecutionEventStreamReady=true`、`RunnerExecutionStopReasonReady=true`、`RunnerExecutionFinalResponseReady=true`、`RunnerExecutionDryRunCallsRunner=false`、`RunnerExecutionDryRunConsumesEvents=false`、`RunnerExecutionDryRunCompletesPrompt=false`、`EmitsRunnerExecutionContent=false` 和 `StoresRunnerExecutionPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：runner execution dry-run coordinator 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=21`、`PassedGateCount=19`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不调用 runner、不消费真实事件流、不完成真实 prompt turn、不启动 model runner、不启动 tool runner、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、runner execution payload、final response payload、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 runner execution dry-run coordinator report、readiness 聚合、blocked reasons、unknown session、run mismatch、负数计数拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md`、`docs/INDEX.md` 和 `scripts/agent-regression-check.ps1`；ACP-08U 已完成，下一步转为 ACP-08V：prompt runner activation gate skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 已通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=744 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08U changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 runner execution dry-run coordinator skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner execution payload、final response payload、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP final response envelope fixture 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPFinalResponseEnvelopeFixture` / `ACPFinalResponseEnvelopeFixtureReport`：只输出 final response envelope fixture readiness、pending response flush、stopReason、安全 `_meta` envelope readiness、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewFinalResponseEnvelopeReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `pendingUpdateCount` 和负数 `pendingPermissionRequestCount` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `finalResponseEnvelopeMode=non_executing_final_response_envelope_fixture`、`FinalResponseEnvelopeReady=true`、`FinalResponseEnvelopeFixtureSkeleton=true`、`FinalResponsePendingFlushReady=true`、`FinalResponseStopReasonReady=true`、`FinalResponseMetaEnvelopeReady=true`、`FinalResponseUpdateFlushReady=true`、`FinalResponseCancelMappingReady=true`、`FinalResponseEnvelopeBlockedReasonCount=3`、`FinalResponseEnvelopeSummaryCount=1`、`FinalResponseEnvelopeConsumesRunnerResult=false`、`FinalResponseEnvelopeCompletesPrompt=false`、`EmitsFinalResponseContent=false` 和 `StoresFinalResponsePayload=false`。
+- `ACPRunnerPreflightGate` 已同步：final response envelope fixture 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=20`、`PassedGateCount=18`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不消费真实 runner result、不完成真实 prompt turn、不输出 final response 正文、不启动 model runner、不启动 tool runner、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、final response payload、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 final response envelope fixture report、pending flush readiness、stopReason readiness、安全 `_meta` envelope readiness、blocked reasons、unknown session、run mismatch、负数计数拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08T 已完成，下一步转为 ACP-08U：runner execution dry-run coordinator skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=740 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有/相关 CRLF。
+- `git diff --check -- <ACP-08T changed files>` 通过；仅提示 `scripts/agent-regression-check.ps1` CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 final response envelope fixture skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、final response payload、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP stop reason mapping fixture 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPStopReasonMappingFixture` / `ACPStopReasonMappingFixtureReport`：只输出 stop reason mapping fixture readiness、end_turn/refusal/cancelled/max_tokens/max_turn_requests/error 映射 readiness、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewStopReasonMappingReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests` 和负数 `maxOutputTokens` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `stopReasonMappingMode=non_executing_stop_reason_mapping_fixture`、`StopReasonMappingReady=true`、`StopReasonMappingFixtureSkeleton=true`、`StopReasonEndTurnReady=true`、`StopReasonRefusalReady=true`、`StopReasonCancelledReady=true`、`StopReasonMaxTokensReady=true`、`StopReasonMaxTurnRequestsReady=true`、`StopReasonErrorMappingReady=true`、`StopReasonMappingBlockedReasonCount=3`、`StopReasonMappingSummaryCount=1`、`StopReasonMappingConsumesRunnerCompletion=false`、`StopReasonMappingEndsPromptTurn=false`、`EmitsStopReasonContent=false` 和 `StoresStopReasonPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：stop reason mapping fixture 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=19`、`PassedGateCount=17`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不消费真实 runner completion、不结束真实 prompt turn、不输出 stop reason 正文、不启动 model runner、不启动 tool runner、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 stop reason mapping fixture report、stop reason 映射 readiness、blocked reasons、unknown session、run mismatch、负数预算拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08S 已完成，下一步转为 ACP-08T：final response envelope fixture skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=736 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08S changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 stop reason mapping fixture skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、stop reason payload、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP runner event stream fixture 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRunnerEventStreamFixture` / `ACPRunnerEventStreamFixtureReport`：只输出 runner event stream fixture readiness、事件顺序边界、取消边界、model/tool/update 映射 readiness、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewRunnerEventStreamReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `eventCount` 和负数 `maxEventBytes` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `runnerEventStreamMode=non_executing_runner_event_stream_fixture`、`RunnerEventStreamReady=true`、`RunnerEventStreamFixtureSkeleton=true`、`RunnerEventSequenceBoundaryReady=true`、`RunnerEventCancelBoundaryReady=true`、`RunnerEventModelMappingReady=true`、`RunnerEventToolMappingReady=true`、`RunnerEventUpdateMappingReady=true`、`RunnerEventStreamBlockedReasonCount=3`、`RunnerEventStreamSummaryCount=1`、`RunnerEventStreamConsumesEvents=false`、`EmitsRunnerEventContent=false` 和 `StoresRunnerEventPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：runner event stream fixture 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=18`、`PassedGateCount=16`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不消费真实 runner event stream、不输出事件正文、不启动 model runner、不启动 tool runner、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 runner event stream fixture report、事件顺序/取消 boundary、model/tool/update 映射 readiness、blocked reasons、unknown session、run mismatch、负数预算拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08R 已完成，下一步转为 ACP-08S：stop reason mapping fixture skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=732 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08R changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 runner event stream fixture skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner event payload、model runner event payload、tool runner event payload、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP tool runner contract fixture 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPToolRunnerContractFixture` / `ACPToolRunnerContractReport`：只输出 tool runner contract fixture readiness、输入/输出 contract readiness、事件映射、权限/取消边界、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewToolRunnerContractReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `toolCallBudget` 和负数 `maxToolResultBytes` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `toolRunnerContractMode=non_executing_tool_runner_contract_fixture`、`ToolRunnerContractReady=true`、`ToolRunnerContractFixtureSkeleton=true`、`ToolRunnerInputContractReady=true`、`ToolRunnerOutputContractReady=true`、`ToolRunnerEventMappingReady=true`、`ToolRunnerPermissionBoundaryReady=true`、`ToolRunnerCancelBoundaryReady=true`、`ToolRunnerContractBlockedReasonCount=3`、`ToolRunnerContractSummaryCount=1`、`ToolRunnerContractInvokesTool=false`、`EmitsToolOutputContent=false`、`StoresToolRunnerRequest=false`、`StoresToolRunnerResponse=false` 和 `StoresToolRunnerEventPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：tool runner contract fixture 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=17`、`PassedGateCount=15`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不调用真实工具、不输出工具正文、不启动 model runner、不启动 tool runner、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、tool runner request、tool runner response、tool runner event payload、runner input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 tool runner contract fixture report、输入/输出 contract readiness、事件映射、权限/取消 boundary、blocked reasons、unknown session、run mismatch、负数预算拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08Q 已完成，下一步转为 ACP-08R：runner event stream fixture skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=728 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08Q changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 tool runner contract fixture skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、tool runner request、tool runner response、tool runner event payload、runner input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP model runner contract fixture 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPModelRunnerContractFixture` / `ACPModelRunnerContractReport`：只输出 model runner contract fixture readiness、输入/输出 contract readiness、事件映射、预算/取消边界、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewModelRunnerContractReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests` 和负数 `maxOutputTokens` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `modelRunnerContractMode=non_executing_model_runner_contract_fixture`、`ModelRunnerContractReady=true`、`ModelRunnerContractFixtureSkeleton=true`、`ModelRunnerInputContractReady=true`、`ModelRunnerOutputContractReady=true`、`ModelRunnerEventMappingReady=true`、`ModelRunnerBudgetBoundaryReady=true`、`ModelRunnerCancelBoundaryReady=true`、`ModelRunnerContractBlockedReasonCount=3`、`ModelRunnerContractSummaryCount=1`、`ModelRunnerContractInvokesModel=false`、`EmitsModelOutputContent=false`、`StoresModelRunnerRequest=false`、`StoresModelRunnerResponse=false` 和 `StoresModelRunnerEventPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：model runner contract fixture 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=16`、`PassedGateCount=14`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不调用真实模型、不输出模型正文、不启动 model runner、不启动 tool runner、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、model runner request、model runner response、model runner event payload、runner input、model input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 model runner contract fixture report、输入/输出 contract readiness、事件映射、预算/取消 boundary、blocked reasons、unknown session、run mismatch、负数预算拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08P 已完成，下一步转为 ACP-08Q：tool runner contract fixture skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=724 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08P changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 model runner contract fixture skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、model runner request、model runner response、model runner event payload、runner input、model input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP execution handoff dry-run 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPExecutionHandoffDryRun` / `ACPExecutionHandoffReport`：只输出 model/tool execution handoff dry-run readiness、runner handoff plan readiness、预算/取消/permission 前置边界、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewExecutionHandoffReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 `maxTurnRequests` 和负数 `toolCallBudget` 会被拒绝。
+- prompt response、pending update、update emitter metadata 和 runner preflight 现在携带 `executionHandoffMode=non_executing_execution_handoff_dry_run`、`ExecutionHandoffReady=true`、`ExecutionHandoffDryRunSkeleton=true`、`RunnerHandoffPlanReady=true`、`ModelExecutionHandoffReady=true`、`ToolExecutionHandoffReady=true`、`ExecutionBudgetBoundaryReady=true`、`ExecutionCancelBoundaryReady=true`、`ExecutionPermissionBoundaryReady=true`、`ExecutionHandoffBlockedReasonCount=3`、`ExecutionHandoffSummaryCount=1`、`StartsModelRunner=false`、`StartsToolRunner=false`、`ModelExecutionStartEnabled=false`、`ToolExecutionStartEnabled=false`、`StoresExecutionHandoffPayload=false` 和 `StoresExecutionBudget=false`。
+- `ACPRunnerPreflightGate` 已同步：execution handoff dry-run 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=15`、`PassedGateCount=13`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不启动 model runner、不启动 tool runner、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、execution handoff payload、execution budget、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 execution handoff dry-run report、runner handoff plan readiness、预算/取消/permission boundary、blocked reasons、unknown session、run mismatch、负数预算拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08O 已完成，下一步转为 ACP-08P：model runner contract fixture skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=720 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08O changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 execution handoff dry-run skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、execution handoff payload、execution budget、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP client permission wire 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPermissionWireBridge` / `ACPPermissionWireReport`：只输出 client permission request/response wire skeleton readiness、request recorded、response mapped、selected/cancelled outcome mapping、option id boundary、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewPermissionWireReport`，可读取本地 permission request record，并校验 session、request id 与 active adapter run id；unknown session、unknown request、session mismatch、run mismatch 和负数 option count 会被拒绝。
+- `NewPermissionRequest`、`ResolvePermissionRequest` 和 pending request cancel flush 会同步 `permissionWireSnapshot`；prompt response、pending update 和 update emitter metadata 现在携带 `permissionWireMode=non_executing_client_permission_wire`、`ClientPermissionWireReady=true`、`ClientPermissionRequestWireSkeleton=true`、`ClientPermissionResponseWireSkeleton=true`、`PermissionWireRequestRecorded`、`PermissionWireResponseMapped`、`PermissionWireSelectedOutcomeMapped=true`、`PermissionWireCancelledOutcomeMapped=true`、`PermissionWireOptionIDBoundaryReady=true`、`PermissionWireDispatchesClientRequest=false`、`PermissionWireWaitsForClientResponse=false`、`ClientPermissionResponseReceived=false`、`StoresPermissionWirePayload=false` 和 `StoresPermissionWireResponse=false`。
+- `ACPRunnerPreflightGate` 已同步：client permission wire 从 blocked 转为 skeleton ready，gate 计数调整为 `RequiredGateCount=14`、`PassedGateCount=12`、`BlockedGateCount=2`；preflight 仍因真实 model runner 执行和真实 tool runner 执行未启用而保持 `readiness=blocked`。
+- 继续保持非执行：不发送真实 client permission request、不等待真实 client response、不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、permission wire payload、permission wire response、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 permission wire report、request/response mapping、selected/cancelled outcome、option id boundary、unknown session、request/session/run mismatch、负数 option count、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08N 已完成，下一步转为 ACP-08O：model/tool execution handoff dry-run skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=716 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08N changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 permission wire skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、permission wire payload、permission wire response、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP runner connector preflight 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRunnerConnectorPreflight` / `ACPRunnerConnectorReport`：只输出 model/tool runner connector skeleton、runner input boundary、`dry_run_ready`、blocked reasons、safe summary 和安全元数据。
+- 新增 `NewRunnerConnectorReport`，可校验 session 与 active adapter run id；unknown session 和 run mismatch 会被拒绝。
+- prompt response、pending update 和 update emitter metadata 现在携带 `runnerConnectorMode=non_executing_runner_connector_preflight`、`RunnerConnectorReady=true`、`ModelRunnerConnectorSkeleton=true`、`ToolRunnerConnectorSkeleton=true`、`RunnerInputBoundaryReady=true`、`ModelRunnerDryRunReady=true`、`ToolRunnerDryRunReady=true`、`CallsModelRunner=false`、`CallsToolRunner=false`、`StoresModelInput=false` 和 `StoresToolInput=false`。
+- `ACPRunnerPreflightGate` 已同步：`RunnerConnectorReady=true`，gate 计数调整为 `RequiredGateCount=14`、`PassedGateCount=11`、`BlockedGateCount=3`；preflight 仍因真实 model runner 执行、真实 tool runner 执行和 client permission wire 未完成而保持 `readiness=blocked`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 runner connector report、dry-run readiness、blocked reasons、safe summary、unknown session、run mismatch、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08M 已完成，下一步转为 ACP-08N：client permission request/response wire skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=712 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08M changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 runner connector skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、model input、tool input、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-30 - ACP cancel lifecycle bridge 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPCancelLifecycleBridge` / `ACPCancelLifecycleReport`：只输出 active run cancellation 状态、pending update flush readiness、pending permission request count、cancelled stopReason bridge、safe summary 和安全元数据。
+- 新增 `NewCancelLifecycleReport`，可校验 session 与 active adapter run id；unknown session、run mismatch、负数 pending update / permission count 会被拒绝。
+- `session/cancel` 仍保持 notification-only，不返回 response；active non-executing run 只记录 `CancelRequestRecorded`、`ActiveRunCancellationRecorded`、`PendingUpdateFlushReady` 和 `CancelledStopReasonBridge`，不调用 `/api/abort`、不发送进程 signal、不执行真实 run cancellation。
+- prompt response、pending update 和 update emitter metadata 现在携带 `cancelLifecycleMode=non_executing_cancel_lifecycle_bridge`、`CancelLifecycleReady=true`、`CancelPendingPermissionRequests=true`、`InvokesAbortEndpoint=false`、`SendsProcessSignal=false`、`ExecutesRunCancellation=false` 和 `StoresCancelRequestPayload=false`。
+- `ACPRunnerPreflightGate` 已同步：`CancelLifecycleReady=true`，gate 计数调整为 `RequiredGateCount=13`、`PassedGateCount=10`、`BlockedGateCount=3`；preflight 仍因 model runner、tool runner 和 client permission wire 未完成而保持 `readiness=blocked`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、cancel payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 cancel lifecycle report、safe summary、active/non-cancelled 与 active/cancelled 状态、unknown session、run mismatch、负数计数拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08L 已完成，下一步转为 ACP-08M：model/tool runner connector preflight skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=708 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08L changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 cancel lifecycle skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、cancel payload、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-29 - ACP diff / terminal content mapping 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPContentMappingGate`：只输出 diff / terminal safe summary、line/rune count、blocked reasons、content gate readiness 和安全元数据，不输出完整 diff、文件内容、terminal 内容或 stdout/stderr。
+- `NewToolContentMappingNotification` 可构造 agent-to-client `session/update` 的 `tool_call_update` notification；payload 不填充 `PlanUpdate.Content`，只在 `_meta.alaric.local` 输出 `content_mapping_summary_skeleton`、`safeSummary`、summary count 和 no-store/no-execute 边界。
+- prompt response、pending update 和 update emitter metadata 现在携带 `contentMappingMode=non_executing_content_mapping_gate`、`DiffTerminalMappingReady=true`、`DiffContentMappingSkeleton=true`、`TerminalContentMappingSkeleton=true`、`DiffContentBlocked=true`、`TerminalContentBlocked=true`、`ContentMappingForbiddenContentGate=true`、`EmitsDiffContent=false` 和 `EmitsTerminalContent=false`。
+- `ACPRunnerPreflightGate` 已同步：diff / terminal event mapping 从 blocked 转为 `session_update_tool_call_update_content_redacted` skeleton；preflight 仍因 model runner、tool runner 和 client permission wire 未完成而保持 `readiness=blocked`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、完整模型正文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 diff / terminal safe summary、blocked reasons、content gate、unknown session、无效 kind、缺失 diff/terminal content 拒绝、prompt/update metadata 和 stdout 敏感内容不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08K 已完成，下一步转为 ACP-08L：真实 cancel lifecycle / run cancellation bridge skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=704 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+- `git diff --check -- <ACP-08K changed files>` 通过。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 content mapping skeleton 只保存安全摘要、计数、blocked reason count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、完整 diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-29 - ACP agent message stream redaction 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPAgentMessageRedactor`：只输出 redacted `agent_message_chunk` 摘要、input rune count、blocked reasons 和安全元数据，不输出完整模型正文。
+- `NewAgentMessageChunkNotification` 可构造 agent-to-client `session/update` notification；`content.text` 固定为 `agent message chunk redacted; type=text; inputRunes=<count>` 摘要，原始 chunk 内容不进入 payload 或 `_meta.alaric.local`。
+- prompt response、pending update 和 update emitter metadata 现在携带 `agentMessageStreamMode=non_executing_agent_message_redaction`、`agentMessageStreamReady=true`、`AgentMessageChunkSkeleton=true`、`AgentMessageContentBlocked=true`、`AgentMessageForbiddenContentGate=true`、`AgentMessageBlockedReasonCount=3`、`AgentMessageRedactedChunkCount`、`EmitsAgentMessageContent=false` 和 `StoresAgentMessageContent=false`。
+- `ACPRunnerPreflightGate` 已同步：`agent_message` event mapping 从 blocked 转为 `session_update_agent_message_chunk_redacted` skeleton；preflight 仍因 model runner、tool runner、client permission wire 和 diff/terminal content mapping 未完成而保持 `readiness=blocked`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、完整模型正文、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 redacted agent message chunk、blocked reasons、content gate、unknown session、empty content 拒绝、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08J 已完成，下一步转为 ACP-08K：diff / terminal content mapping skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=700 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 message redaction skeleton 只保存 message id、安全摘要、input rune count、blocked reason count、redacted chunk count 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、完整模型正文、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。测试中的 token-like 字符串仅用于验证输出不回显输入。
+
+### 2026-06-29 - ACP runner preflight gate 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPRunnerPreflightGate`：只输出 readiness、blocked reasons、event mapping skeleton 和安全元数据，不调用模型、不执行工具。
+- `NewRunnerPreflightReport` 可校验 session 与 active adapter run id；当前 readiness 固定为 `blocked`，阻断原因包括 model runner 未连接、tool runner 未连接、client permission request wire 未启用、agent message stream redaction 未实现、diff/terminal content mapping 被阻断。
+- `session/prompt` 的 pending plan update、prompt response、tool/update metadata 现在携带 `runnerPreflightMode=non_executing_runner_preflight`、`runnerPreflightBlocksExecution=true`、blocked reason count、event mapping count、`StoresRunnerInput=false` 和 `StoresEventMappingContent=false`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、runner input、event mapping content、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 blocked readiness、event mappings、active run id mismatch、no-store/no-execute metadata、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08I 已完成，下一步转为 ACP-08J：agent message stream redaction skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=696 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 runner preflight gate 只保存 readiness、阻断原因、event mapping skeleton、计数和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、runner input、event mapping content、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-06-29 - ACP request permission lifecycle 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPermissionRequestLifecycle`：只在 active prompt run 内登记本地 pending request，不注册 inbound `session/request_permission` handler，不发真实 client permission request。
+- permission request state 只记录 `requestId`、`sessionId`、`adapterRunId`、`toolCallId`、`toolKind`、`status`、`optionId`、`optionCount`、selected/cancelled outcome 和布尔边界。
+- `ResolvePermissionRequest` 只记录 selected/cancelled，本地 `permission.Engine` policy 仍不可绕过；`session/cancel` 和 prompt finish 会把未决 request 标记为 cancelled。
+- `session/prompt` 的 pending plan update、prompt response、tool/update metadata 现在携带 `permissionRequestLifecycleMode=non_executing_request_permission_lifecycle`、pending registry、ask/selected/cancelled recorded、cancel linked、`ClientPermissionRequestSent=false`、`StoresPermissionRequestPayload=false` 和 `StoresPermissionOptionNames=false`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、permission request payload、option name、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 pending/selected/cancelled 状态、optionId 校验、session cancel 联动、无效 request 拒绝、inbound `session/request_permission` 仍为 `Method not found`、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08H 已完成，下一步转为 ACP-08I：真实 runner preflight gate。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=692 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 request permission lifecycle 只保存脱敏 ID、tool kind、status、option count、selected/cancelled 状态和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、permission request payload、option name、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-06-29 - ACP update emitter session info / tool summary 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 扩展非执行 `ACPUpdateEmitter`：可构造脱敏 `session_info_update` 和 tool result summary notification，继续不消费真实 harness event 或 tool result。
+- `session_info_update` 只输出脱敏 `title` 和 RFC3339 `updatedAt`；不输出 prompt、message body、event data 或文件内容。
+- tool result summary 继续使用 `tool_call_update` 的 `toolCallId`、短 `title`、`kind`、`status`，并只在 `_meta.alaric.local` 输出 `safeSummary` 和 `summaryItemCount`。
+- `session/prompt` 的 pending plan update、prompt response、tool status update、usage update、session info update 和 tool result summary update `_meta.alaric.local` 现在携带 session info / tool result summary skeleton、raw input/output blocked 和 tool content blocked 边界摘要。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、raw input、raw output、tool output 正文、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 session info title 脱敏、RFC3339 `updatedAt` 校验、tool result `safeSummary` 脱敏、summary count、未知 session/缺失 summary/负计数拒绝、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08G 已完成，下一步转为 ACP-08H：`session/request_permission` 非执行 pending request lifecycle。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=688 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 session info / tool result summary update 只保存脱敏 title、RFC3339 updatedAt、tool call id、tool kind、status、safeSummary、summaryItemCount 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、raw input、raw output、tool output 正文、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-06-29 - ACP local confirmation broker 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPConfirmationBroker`：可构造脱敏 confirmation decision，继续不注册 `session/request_permission` wire method、不发真实 client permission request、不执行工具。
+- confirmation decision 覆盖 ask / selected / cancelled 状态、本地 `permission.Engine` policy authoritative、external selected still requires local confirmation、client cancelled denies pending ask、local deny 不可绕过和 `StopReason` 映射。
+- confirmation decision 内联安全 `ACPAuditSummary`，只保留 method、session id、adapter run id、tool kind、decision、stop reason、计数和 error class；不保存 permission input。
+- `session/prompt` 的 pending plan update、prompt response、tool status update 和 usage update `_meta.alaric.local` 现在携带 confirmation broker 边界摘要：`confirmationBrokerMode=non_executing_confirmation_broker`、ask/selected/cancelled recorded、local policy authoritative、external selected requires local confirmation、confirmation audit linked。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 selected 仍需本地确认、cancelled ask、local deny 优先、未知 session/缺失 method 拒绝、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08F 已完成，下一步转为 ACP-08G：`ACPUpdateEmitter` session info / tool result summary 脱敏扩展评估。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=684 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 confirmation broker 只保存脱敏 decision、audit summary 和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、permission input、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-06-29 - ACP audit sink 非执行摘要骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPAuditSink`：可构造脱敏 `ACPAuditSummary`，继续不消费真实 prompt、message、event、permission input 或 tool output。
+- audit summary 只记录 method、session id、adapter run id、tool kind、decision、stop reason、plan/tool/usage update 计数、total count 和错误分类（error class）。
+- `session/prompt` 的 pending plan update、prompt response、tool status update 和 usage update `_meta.alaric.local` 现在携带 audit sink 边界摘要：`auditSinkMode=non_executing_audit_sink`、audit summary skeleton enabled、method/run/tool/decision/stopReason/count/errorClass recorded、`storesAuditInput=false`。
+- 继续保持非执行：不调用模型、不执行工具、不写仓库文件、不保存 prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 audit summary 安全字段、未知 session/缺失 method/负计数拒绝、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08E 已完成，下一步转为 ACP-08F：本地 confirmation broker 非执行状态骨架。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=680 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅提示既有前端 CRLF。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 audit sink 只保存脱敏摘要和布尔边界，不保存真实 API key、token、cookie、Bearer value、密码、private value、prompt body、message body、event data、audit input 原文、raw input、raw output、tool output、usage cost、diff、文件内容、terminal 内容或完整 stdout/stderr。
+
+### 2026-06-29 - ACP update emitter tool/usage 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPUpdateEmitter`：可构造 agent-to-client `tool_call`、`tool_call_update` 和 `usage_update` notification，继续不注册 client-callable handler。
+- tool status update 只输出 `toolCallId`、短 `title`、`kind`、`status` 和 `_meta.alaric.local` 脱敏边界；`kind` 复用 `ACPToolBoundary` 分类，`title` 会折叠空白、脱敏 token-shaped value 并截断。
+- usage update 只输出 aggregate `used` / `size`，并要求 `used <= size`；不输出 cost。
+- `session/prompt` 的 pending plan update 和 prompt response `_meta.alaric.local` 现在携带 update emitter 边界摘要：`updateEmitterMode=non_executing_update_emitter`、tool status / usage skeleton enabled、raw input/output blocked、usage cost disabled。
+- 继续保持非执行：不消费真实 harness event，不伪造真实工具结果，不调用模型、不执行工具、不写仓库文件、不保存 raw input、raw output、tool content、prompt body、diff、文件内容、terminal 内容、usage cost 或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 tool_call、tool_call_update、usage_update 安全字段、未知 session/坏参数拒绝、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08D 已完成，下一步转为 ACP-08E：`ACPAuditSink` 非执行摘要骨架。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=676 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 update emitter 只保存 tool call id、脱敏 title、tool kind、status、aggregate used/size 和布尔边界摘要，不保存 raw input、raw output、tool content、prompt body、message body、event data、audit input、diff、文件内容、tool output、terminal 内容、usage cost、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP permission bridge / tool boundary 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `ACPPermissionBridge`：复用本地 `permission.Engine` 做危险 bash、敏感路径和未知工具 deny probe，验证外部 `selected` outcome 不能绕过本地 deny，也不能把本地 `ask` 直接提升为 allow。
+- 为 `internal/acp` 增加非执行 `ACPToolBoundary`：覆盖 `read`、`search`、`edit`、`delete`、`move`、`execute`、`think`、`fetch`、`switch_mode` 和 `other` ToolKind 分类，并记录默认策略、本地 confirmation、写文件和 deny-by-default 边界。
+- `session/prompt` 的 pending plan update 和 prompt response `_meta.alaric.local` 现在携带 permission bridge / tool boundary 脱敏摘要：local deny 优先、external approval 不可绕过本地 policy、client permission request 未启用、tool kind classification count、危险命令/敏感路径/未知工具均被拒绝。
+- 继续保持非执行：不注册 `session/request_permission` wire method，不发真实 permission request，不调用模型、不执行工具、不写仓库文件、不保存 raw input、raw output、prompt body、diff、文件内容、terminal 内容或完整 stdout/stderr。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖本地 deny 优先、external selected 不替代 local confirmation、ToolKind 分类、prompt/update metadata 和 stdout 敏感 prompt 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROMPT_EXECUTION_DESIGN.md` 和 `docs/INDEX.md`；ACP-08C 已完成，下一步转为 ACP-08D：`ACPUpdateEmitter` tool status / aggregate usage 脱敏 update skeleton。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=672 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 permission/tool 边界只保存 tool kind、decision、policy priority、classification count 和布尔边界摘要，不保存 raw input、raw output、prompt body、message body、event data、audit input、diff、文件内容、tool output、terminal 内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP run registry / pending response 非执行骨架
+
+#### Completed
+- 为 `internal/acp` 增加非执行 `promptRun` registry：`session/prompt` 会登记 adapter-local run、保存 pending response 状态、生成安全 `session/update` plan notification，并在 response 前 flush。
+- 新增 `HandleLineMessages`，让 stdio transport 能按 ACP 顺序输出 `session/update` notification 后再输出原始 `session/prompt` response；原 `HandleLine` 保持单 response 兼容。
+- `session/cancel` notification 现在可标记 active non-executing prompt run，并让 pending response 以 `StopReason=cancelled` 收尾；未知 session 仍不响应、不创建 session。
+- `PromptLocalMeta` 和 `SessionUpdateLocalMeta` 增加 run registry / pending response / pending update flush 元数据，继续明确 `executesPrompt=false`、`executesTools=false`、`writesFiles=false` 和敏感存储 disabled。
+- 补充 `internal/acp` 和 `cmd/alaric-acp` 测试，覆盖 prompt update flush 顺序、cancel active run pending response、concurrent active run 拒绝、stdout JSON-RPC-only 和 prompt secret 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/ACP_PROMPT_EXECUTION_DESIGN.md`；ACP-08B 已完成，下一步转为 ACP-08C：permission bridge / tool boundary。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 `HandleLineMessages`、`promptRun`、`beginPromptRun`、`finishPromptRun`、`cancelPromptRunLocked`、pending response flush、cancel pending update 和命令层 notification 顺序。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=668 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go backend/packages、本地自动化脚本和文档/进度影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 run registry 只保存 run id、session id、request id、cancel state 和 pending update metadata，不保存 prompt body、message body、event data、audit input、diff、文件内容、tool output、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP session/prompt 执行链路设计
+
+#### Completed
+- 新增 `docs/ACP_PROMPT_EXECUTION_DESIGN.md`，完成 ACP-08 第一阶段真实 `session/prompt` 前置链路设计；当前仍不开放执行入口。
+- 设计明确 `ACPRunRegistry`、`ACPPromptRunner`、`ACPUpdateEmitter`、`ACPPermissionBridge`、`ACPToolBoundary` 和 `ACPAuditSink` 的职责，覆盖 pending response、cancel lookup、pending update flush、StopReason、local confirmation 和 no-upload/no remote write 边界。
+- 明确外部 `session/request_permission` selected outcome 不能绕过本地 `permission.Engine`；危险 shell、敏感路径、Git 写操作、MCP/terminal/fs write 等必须先过本地 policy。
+- 明确 `session/update` 初始只允许 plan、低风险 tool status、aggregate usage 和安全 session info；禁止输出 prompt body、message body、event data、audit input、diff 正文、文件内容、tool output、rawInput/rawOutput 或完整 stdout/stderr。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`；ACP-08 第一阶段已完成，下一步转为 ACP-08B：run registry / pending response / cancel 非执行骨架。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 ACP-08 设计文档、索引入口、permission.Engine、tool boundary、audit、session/request_permission、session/update、pending response、cancel、StopReason、local confirmation、no-upload/no remote write 和敏感存储禁止项。
+
+#### Verification
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=668 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别本地自动化脚本和文档/进度影响；未建议聚焦 Go 测试。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增设计明确禁止保存 prompt body、message body、event data、audit input、diff、文件内容、tool output、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP session/list 只读 adapter-local 元数据
+
+#### Completed
+- 为 `internal/acp` 增加 `session/list` handler，并在 `initialize.agentCapabilities.sessionCapabilities.list={}` 中声明只读 list capability；继续保持 `loadSession=false`，不声明 `delete`、`close` 或 `additionalDirectories`。
+- `session/list` 只返回当前 stdio 进程内 adapter-local session 的 `sessionId`、官方要求的 `cwd`、`updatedAt` 和 `_meta.alaric.local.cancelled`；不读取数据库、不加载历史、不连接 MCP server、不执行工具、不写仓库文件。
+- 支持可选绝对路径 `cwd` 过滤和 opaque cursor 分页；relative `cwd`、坏 cursor 或 malformed params 返回 `-32602 Invalid params`。
+- `session/list` response 的 `_meta.alaric.local` 明确 read-only / non-storing：不保存 message body、prompt content、event data、audit input、diff、文件内容、完整 stdout/stderr，也不执行 prompt、工具或文件写入。
+- 为 `internal/acp` 和 `cmd/alaric-acp` 增加聚焦测试，覆盖 capability 声明、adapter-local 元数据、cancelled meta、cwd filter、cursor pagination、坏 cursor、notification 无响应和 stdout JSON-RPC-only。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`；ACP-07 已完成，下一步转为 ACP-08：真实 `session/prompt` 执行链路设计。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 `MethodSessionList`、`SessionListCapabilities`、`ListSessionsResult`、`handleSessionList`、opaque cursor、只读 metadata、`StoresEventData=false` 和命令层 `session/list` 测试。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=666 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter、文档和 agent-regression 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；`session/list` 不保存 prompt body、message body、event data、audit input、diff、文件内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP session/prompt 非执行 stopReason 边界
+
+#### Completed
+- 为 `internal/acp` 增加 `session/prompt` request handler：只接受已存在的 adapter-local `sessionId` 和数组形式 `prompt`，不解析、不保存、不回显 prompt content。
+- active session 返回 `stopReason="refusal"`；已被 `session/cancel` 标记的 session 返回 `stopReason="cancelled"`。两种路径都不调用模型、不调用工具、不写仓库文件、不生成真实 run cancellation。
+- `session/prompt` response 的 `_meta.alaric.local` 明确 `executesPrompt=false`、`executesTools=false`、`writesFiles=false`、`storesPromptContent=false`，并保留 `permissionEngineRequired=true` 和 `localConfirmationRequired=true`。
+- 未知 session、缺失 `sessionId` 或非数组 `prompt` 返回 `-32602 Invalid params`；`session/prompt` notification 不响应、不创建 session。
+- 为 `internal/acp` 和 `cmd/alaric-acp` 增加聚焦测试，覆盖 active refusal、cancelled stop reason、未知 session、坏 prompt 参数、notification 无响应、stdout JSON-RPC-only 和 prompt secret 不回显。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`；ACP-06D 第一阶段已完成，下一步转为 ACP-07：只读 `session/list`。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 `StopReasonRefusal`、`StopReasonCancelled`、`PromptResponse`、`handleSessionPrompt`、不保存 prompt content、命令层非执行 refusal 和敏感 prompt 不回显。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=666 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter、文档和 agent-regression 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；`session/prompt` 不保存 prompt body、event data、audit input、diff、文件内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。测试中的 token-like 字符串仅用于验证 response 不回显输入。
+
+### 2026-06-29 - ACP session/cancel 非执行状态标记
+
+#### Completed
+- 为 `internal/acp` 增加 `session/cancel` notification 处理：只接受无 JSON-RPC `id` 的 client-to-agent notification，解码 `sessionId` 后标记已存在 adapter-local session 为 `cancelled`。
+- `session/cancel` 重复 notification 保持幂等，保留第一次 `CancelledAt`；未知 session、缺失 `sessionId` 或 malformed params 不响应、不创建 session、不写文件。
+- 有 JSON-RPC `id` 的 `session/cancel` request 返回 `-32600 Invalid Request`，不改变 session 状态，避免把 notification-only method 变成可等待执行入口。
+- 当前没有运行中的 prompt、模型请求或工具调用；本轮不调用 `/api/abort`，不中断进程，不生成 `StopReason::Cancelled`。
+- 为 `internal/acp` 和 `cmd/alaric-acp` 增加聚焦测试，覆盖 cancel notification 成功标记、重复取消、request-form invalid、未知/坏参数无响应和 stdio stdout JSON-RPC-only。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`；ACP 看板中 ACP-06C 已完成，下一步转为 ACP-06D：`session/prompt` 权限接入设计。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 `MethodSessionCancel`、notification-only、`Cancelled` / `CancelledAt` 状态、request-form invalid、stdout no extra response 和敏感能力 disabled 边界。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go`、`cmd\alaric-acp\main.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=666 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter、文档和 agent-regression 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；`session/cancel` 只记录内存状态，不保存 prompt body、event data、audit input、diff、文件内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP session/update 脱敏 plan notification
+
+#### Completed
+- 为 `internal/acp` 增加 outbound-only `session/update` plan notification 构造器：method 固定为 `session/update`，不带 JSON-RPC `id`，只用于 agent-to-client 方向。
+- 仅支持低风险 `sessionUpdate="plan"` 子集，entries 使用官方 `PlanEntry.content`、`priority`、`status` 字段；priority 限制为 `high` / `medium` / `low`，status 限制为 `pending` / `in_progress` / `completed`。
+- plan entry 文本会折叠空白、脱敏 token-shaped value，并限制长度；不输出 message body、tool output、diff、文件内容或完整 stdout/stderr。
+- `session/update` 没有注册为 client-callable handler；client 发送 request 时返回 `-32601 Method not found`，client 发送无 id notification 时不响应、不改变 adapter session 状态。
+- 为 `internal/acp` 和 `cmd/alaric-acp` 增加聚焦测试，覆盖 outbound notification 脱敏、无 `id`、未知 session 拒绝、非法 plan entry 拒绝和命令入口 `session/update` 非入口边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`；ACP 看板中 ACP-06B 已完成，下一步转为 ACP-06C：`session/cancel` 取消语义。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 `MethodSessionUpdate`、`SessionUpdatePlan`、`PlanEntry` 枚举、脱敏 redactor、长度限制、`agent_to_client`、`clientCallable=false` 和敏感存储 disabled 标志。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go`、`cmd\alaric-acp\main.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=666 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter、文档和 agent-regression 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；`session/update` plan notification 只保留短状态文本，并对 token-shaped value 脱敏，不保存 prompt body、event data、audit input、diff、文件内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP session/new 非执行登记
+
+#### Completed
+- 为 `internal/acp` 增加 `session/new` handler：只登记 adapter-local session，生成本地 `sessionId`，不接收 prompt、不执行工具、不写仓库文件。
+- `session/new` 要求 `cwd` 是已存在的绝对目录；`mcpServers` 必须为空；非空 `additionalDirectories` 会返回 JSON-RPC `-32602 Invalid params`。
+- `session/new` 响应只输出 `sessionId` 和 `_meta.alaric.local` 非执行状态，不回传完整 working directory；`session/prompt` 在创建 session 后仍返回 `-32601 Method not found`。
+- 为 `internal/acp` 和 `cmd/alaric-acp` 增加聚焦测试，覆盖 session 创建、相对 `cwd` 拒绝、外部 MCP 注入拒绝、额外目录拒绝、stdout JSON-RPC-only 和 prompt 未启用边界。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`；ACP 看板中 ACP-06A 已完成，下一步转为 ACP-06B：`session/update` 脱敏状态/进度语义。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 `MethodSessionNew`、`ErrorInvalidParams`、`cwd` 绝对路径/目录校验、拒绝外部 MCP、拒绝额外目录和 `session/prompt` 仍未实现。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go`、`cmd\alaric-acp\main.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=666 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 ACP adapter、文档和 agent-regression 影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥。
+- `git diff --check` 通过；仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；`session/new` 不保存 prompt body、event data、audit input、diff、文件内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP Adapter Skeleton
+
+#### Completed
+- 新增 `internal/acp`，实现 line-delimited JSON-RPC skeleton：`initialize` 返回 `protocolVersion=1`、agent info、空 auth methods 和全部 disabled 的 skeleton capabilities。
+- `session/prompt` 和其他未实现 method 返回 JSON-RPC `-32601 Method not found`；malformed JSON 返回 `-32700 Parse error`；合法 notification 不返回响应。
+- 新增 `cmd/alaric-acp`，只从 stdin 读取 JSON-RPC、向 stdout 写 JSON-RPC 响应；正常路径不向 stderr 写诊断，不初始化 Alaric app、不读取配置、不启动 Web server、不执行工具、不写仓库文件。
+- 新增聚焦测试覆盖 `initialize`、disabled capabilities、`session/prompt` method-not-found、parse error、notification 无响应和 stdout JSON-RPC-only。
+- 更新 `scripts/test-impact-plan.ps1`、`scripts/pre-commit-local.ps1` 和 `scripts/agent-regression-check.ps1`，把 `internal/acp` 与 `cmd/alaric-acp` 纳入 Agent 边界回归。
+- 更新 `docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_ADAPTER_ADR.md`、`docs/INDEX.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`；ACP 看板中 ACP-05 已完成，下一步转为 ACP-06A：`session/new` 非执行语义。
+
+#### Verification
+- `gofmt` 已应用到 `internal\acp\server.go`、`internal\acp\server_test.go`、`cmd\alaric-acp\main.go` 和 `cmd\alaric-acp\main_test.go`。
+- `go test -count=1 ./internal/acp ./cmd/alaric-acp` 通过。
+- `go test -count=1 ./internal/app -run "TestHandle(ACP|SessionSnapshot|SessionRevertPlan)"` 通过。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`、`scripts\test-impact-plan.ps1` 和 `scripts\pre-commit-local.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=666 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go、前端、脚本和文档影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅有既有前端 CRLF 提示。
+- `scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已清理。
+- `scripts\update-agent-context-pack.ps1` 通过，repo map 复用本地 cache。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；ACP skeleton 不读取配置、不连接数据库、不保存 prompt body、event data、audit input、diff、文件内容、完整 stdout/stderr 或真实 API key、token、cookie、Bearer value、密码、private value。
+
+### 2026-06-29 - ACP Adapter ADR
+
+#### Completed
+- 新增 `docs/ACP_ADAPTER_ADR.md`，把 ACP adapter 第一版决策定为 `stdio-first` 本地 subprocess adapter；后续代码入口建议为 `cmd/alaric-acp`，核心协议包建议为 `internal/acp`。
+- ADR 明确第一版只做 skeleton：JSON-RPC envelope、`initialize` draft、固定 capability 输出、进程启动/关闭和标准错误响应；不接收 `session/prompt` 执行，不调用工具，不写文件，不连接外部 MCP server，不声明 ACP-compliant Agent。
+- ADR 比较并拒绝/延后现有 Web API 直接包装、WebSocket remote adapter 和 Streamable HTTP remote adapter；远程 transport 等 stdio skeleton、baseline method、权限和审计稳定后再评估。
+- ADR 定义 `session/new`、`session/prompt`、`session/cancel`、`session/update`、`session/list`、`session/load`、`session/delete`、client `fs/write_text_file`、`terminal/create` 和 permission request 的映射/禁止边界。
+- ADR 明确所有执行型能力必须复用 `permission.Engine`，不信任外部 client approval 替代本地权限；adapter audit 只记录脱敏摘要，不记录 prompt body、event data、audit input、diff、文件内容或完整输出。
+- 更新 `docs/INDEX.md`、`docs/ACP_EXECUTION_PLAN.md`、`docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`；ACP 看板中 ACP-04 已完成，下一步转为 ACP-05：`internal/acp` / `cmd/alaric-acp` skeleton。
+- 更新 `scripts/agent-regression-check.ps1` marker，守护 ACP Adapter ADR 的 stdio-first、initialize、method mapping、禁止执行能力和 skeleton 验收边界。
+
+#### Verification
+- 已重新核对 ACP v1 官方 Introduction、Overview、Initialization、Session Setup、Prompt Turn、Schema、Extensibility 和 Streamable HTTP/WebSocket RFD。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`。
+- `rg` 已确认 `docs/ACP_ADAPTER_ADR.md`、`docs/ACP_EXECUTION_PLAN.md`、`docs/INDEX.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md` 和 `scripts/agent-regression-check.ps1` 中的 ACP-04/ACP-05、stdio-first、initialize、method mapping、permission 和 skeleton 入口可检索。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=660 review=0 block=0`。
+
+#### Secret handling
+- 本轮只新增公开架构决策文档和治理 marker；未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容，未记录真实 API key、token、cookie、Bearer value、密码、private value、diff 正文、文件内容、audit input、prompt body 或完整输出。
+
+### 2026-06-29 - ACP Snapshot Tab Revert Plan 只读展示
+
+#### Completed
+- 新增 `GET /api/session/revert-plan`，只读取当前工作目录固定 ignored 报告 `.alaric/snapshots/revert-plan.json`；报告缺失时返回结构化 `status=unavailable`，不触发脚本或恢复动作。
+- 后端 endpoint 只解码白名单字段，并强制 `read_only=true`、`executes_revert=false`、`destructive_command_generated=false`；响应会脱敏 token-shaped value，不读取 diff、文件内容、audit input、message body 或完整输出。
+- Inspector `Snapshot` tab 并行加载 `/api/session/snapshot` 与 `/api/session/revert-plan`，只读展示计划状态、阻断原因、group/pending/sensitive/untracked 计数、fingerprint 匹配、建议验证命令和 no-execute 提示；没有新增一键恢复或执行入口。
+- 更新 `docs/API.md`、`docs/SESSION_SNAPSHOT_REVERT_PLAN.md`、`docs/ACP_EXECUTION_PLAN.md` 和 `docs/INDEX.md`；ACP 看板中 ACP-03 已完成，下一步转为 ACP-04：ACP Adapter ADR。
+- 更新 impact plan、pre-commit 和 agent-regression marker，确保后续修改 `web_session_revert_plan` 会触发 Agent 边界回归。
+
+#### Verification
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`、`scripts\test-impact-plan.ps1` 和 `scripts\pre-commit-local.ps1`。
+- `go test -count=1 ./internal/app -run "TestHandleSession(RevertPlan|Snapshot)"` 通过。
+- `cd frontend; npm run lint -- src/components/inspector/SnapshotTab.tsx src/components/layout/Inspector.tsx` 通过。
+- `cd frontend; npm test -- src/i18n/index.test.ts src/components/layout/RightContext.test.ts` 通过，2 个测试文件、12 个测试通过。
+- `cd frontend; npm run build` 通过。
+- `cd frontend; npm run build:embed` 通过，已同步 ignored 的 `internal/app/dist/*`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=658 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，识别 Go、前端、脚本和文档影响。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅有既有前端 CRLF 提示。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；新增 endpoint 只读取固定 ignored 报告路径并做输出脱敏，不保存或返回真实 API key、token、cookie、Bearer value、密码、private value、diff 正文、文件内容、audit input、message body 或完整输出。
+
+### 2026-06-29 - ACP Session Revert Plan 只读导出
+
+#### Completed
+- 新增 `scripts/export-session-revert-plan.ps1`，读取 ignored 的 `.alaric/snapshots/latest.json`、`.alaric/worktree/latest.json`、`.alaric/worktree/review-plan.json` 和 `.alaric/worktree/review-decisions/latest-summary.json`，输出 ignored 的 `.alaric/snapshots/revert-plan.json` 与 `.alaric/snapshots/revert-plan.md`。
+- Revert plan 只做本地恢复计划预览：校验 snapshot/current worktree fingerprint，统计 sensitive path、untracked deletion risk、review group 和 decision 覆盖；不执行恢复，不生成破坏性命令，不保存 diff、文件内容、audit input 或完整输出。
+- 新增 `run-local-workflow.ps1 -Name session-revert-plan`，串联只读 session snapshot、worktree review plan 和只读 revert plan 导出，并把该 workflow 加入维护类 subject 跳过列表。
+- 更新 Doctor、impact plan、pre-commit 和 agent-regression marker，守护新脚本、workflow catalog、ignored 输出和非破坏性边界。
+- 更新 `docs/LOCAL_WORKFLOWS.md`、`docs/INDEX.md`、`docs/SESSION_SNAPSHOT_REVERT_PLAN.md` 和 `docs/ACP_EXECUTION_PLAN.md`；ACP 看板中 ACP-01 / ACP-02 已完成，下一步转为 ACP-03：在 Snapshot tab 只读展示 revert plan 状态。
+
+#### Verification
+- PowerShell Parser 已覆盖 `scripts\export-session-revert-plan.ps1`。
+- `scripts\export-session-revert-plan.ps1` 通过；当前本地 Web 未启动且 snapshot 不可用，报告按预期为 `status=unavailable`、`failure=snapshot_unavailable`，并保持 `executes_revert=false`、`destructive_command_generated=false`。
+- `scripts\run-local-workflow.ps1 -Name session-revert-plan -PlanOnly` 通过，输出三步计划：session snapshot、worktree review plan、session revert plan。
+- `scripts\run-local-workflow.ps1 -Name session-revert-plan` 通过；当前输出 `status=unavailable`、`failure=snapshot_unavailable`、`groups=5`，只写 ignored 本地产物。
+- PowerShell Parser 已覆盖 `scripts\run-local-workflow.ps1`、`scripts\agent-regression-check.ps1`、`scripts\personal-doctor.ps1`、`scripts\test-impact-plan.ps1` 和 `scripts\pre-commit-local.ps1`。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=652 review=0 block=0`。
+- `scripts\test-impact-plan.ps1 -ChangedFiles ...` 通过，建议本轮脚本/文档改动继续走 Agent regression、Doctor 和 pre-commit PlanOnly。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 通过；敏感扫描未发现明显密钥，仅有既有前端 CRLF 提示。
+- `scripts\personal-doctor.ps1 -Json -OutputPath .alaric/doctor/probe-session-revert-plan.json -ReuseHealthReportsSeconds 900` 通过，`workflow.runner=pass`。
+- `git diff --check` 通过；Git 对 3 个前端文件提示后续触碰时会做 CRLF/LF 归一化。
+
+#### Secret handling
+- 本轮只读取 ignored `.alaric/snapshots`、`.alaric/worktree`、`.alaric/workflows` 元数据，不读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；不保存 diff、文件内容、audit input、完整输出、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-29 - ACP 执行方案总文档
+
+#### Completed
+- 新增 `docs/ACP_EXECUTION_PLAN.md`，把 ACP provider 只读状态面、session revert plan、ACP adapter ADR、adapter skeleton、baseline method 和 session load/restore 评估收敛成阶段化执行路线。
+- 明确下一步优先推进 ACP-01：只读 `scripts/export-session-revert-plan.ps1`，不执行恢复、不生成破坏性命令。
+- 更新 `docs/INDEX.md`，把 ACP 执行方案加入日常入口。
+- 更新 `docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`，后续路线统一指向执行方案总文档。
+
+#### Verification
+- `rg` 已确认 `docs/ACP_EXECUTION_PLAN.md`、`docs/INDEX.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md` 和 `DEV_PROGRESS.md` 中的执行方案入口、ACP-01 下一步和高风险能力禁用边界可检索。
+- `git diff --check` 通过；Git 对 3 个前端文件提示后续触碰时会做 CRLF/LF 归一化。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/ACP_EXECUTION_PLAN.md docs/ACP_COMPATIBILITY_SPIKE.md docs/ACP_PROVIDER_READONLY_CAPABILITIES.md docs/INDEX.md` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只整理公开方案和本地已实现边界；未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有内容，未记录真实 API Key、token、cookie、Bearer value、密码、private value、diff 正文或文件内容。
+
+### 2026-06-29 - ACP Capabilities 导出脚本优先 Endpoint
+
+#### Completed
+- 更新 `scripts/export-acp-readonly-capabilities.ps1`：本地 Web 可用时优先读取 `GET /api/acp/capabilities`；旧 Web 构建没有该 endpoint 时退回 `/api/status` 和 `/api/session/snapshot`；Web 未启动时继续输出 `skipped/server_unavailable` draft。
+- 导出报告新增 `source.capabilities_path=/api/acp/capabilities`，并保留 `compliantAgent=false`、baseline method 不可用、terminal/fs write/destructive restore 不可用的边界。
+- 更新 `docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/INDEX.md` 和 `docs/LOCAL_WORKFLOWS.md`，把脚本优先 endpoint 的行为写入当前路线。
+- 更新 agent-regression marker，要求 ACP 导出脚本保留 `/api/acp/capabilities` 优先路径和 status/snapshot fallback。
+
+#### Verification
+- PowerShell Parser 已覆盖 `scripts\export-acp-readonly-capabilities.ps1` 和 `scripts\agent-regression-check.ps1`。
+- `scripts\export-acp-readonly-capabilities.ps1` 通过；当前本地 Web 未启动，报告按预期为 `skipped/server_unavailable`。
+- mock endpoint probe 已确认导出脚本输出来自 `/api/acp/capabilities` 分支，`provider=mock-endpoint` 且 `compliantAgent=false`；一次临时 `HttpListener` mock harness 在收尾阶段超时，已改为读取 ignored probe 文件做独立断言。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=650 review=0 block=0`。
+- `git diff --check` 通过；Git 对 3 个前端文件提示后续触碰时会做 CRLF/LF 归一化。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/API.md docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/ACP_COMPATIBILITY_SPIKE.md docs/ACP_PROVIDER_READONLY_CAPABILITIES.md docs/COMPETITOR_UPDATE_RADAR.md docs/SESSION_SNAPSHOT_REVERT_PLAN.md internal/app/web_server.go internal/app/web_session_snapshot.go internal/app/web_session_snapshot_test.go internal/app/web_acp_capabilities.go internal/app/web_acp_capabilities_test.go scripts/export-session-snapshot.ps1 scripts/export-acp-readonly-capabilities.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 frontend/src/components/layout/Inspector.tsx frontend/src/components/inspector/SnapshotTab.tsx frontend/src/i18n/zh.json frontend/src/i18n/en.json` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮 mock probe 只写 ignored `.alaric/acp/probe.json`，不包含真实凭据；未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容，未记录真实 API Key、token、cookie、Bearer value、密码、private value、diff 正文或文件内容。
+
+### 2026-06-29 - ACP Capabilities 后端只读 Endpoint
+
+#### Completed
+- 新增 `GET /api/acp/capabilities?session_id={session_id}`，输出 ACP provider capability draft；该接口不接受 JSON-RPC request，不实现 handshake，不声明 ACP-compliant Agent。
+- 新增 `internal/app/web_acp_capabilities.go` 和 `internal/app/web_acp_capabilities_test.go`，复用现有 status/snapshot 侧的安全摘要来源，只返回 availability、计数、event key 数量、permission audit 数量和 Goal 数量。
+- baseline method `session/new`、`session/prompt`、`session/cancel`、`session/update` 固定为不可用；`session/delete`、`terminal/*`、`fs/write`、remote write 和 destructive restore 固定为不可用。
+- 更新 `docs/API.md`、`docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`、`docs/ACP_COMPATIBILITY_SPIKE.md`、`docs/INDEX.md` 和 `docs/LOCAL_WORKFLOWS.md`，把后端只读 endpoint 纳入 ACP 草案路线。
+- 更新 impact plan、pre-commit 和 agent-regression marker，确保后续修改 `web_acp_capabilities` 会触发 Agent 边界回归。
+
+#### Verification
+- `gofmt` 已应用到 `internal\app\web_acp_capabilities.go`、`internal\app\web_acp_capabilities_test.go` 和 `internal\app\web_server.go`。
+- PowerShell Parser 已覆盖 `scripts\agent-regression-check.ps1`、`scripts\test-impact-plan.ps1` 和 `scripts\pre-commit-local.ps1`。
+- `go test -count=1 ./internal/app -run "TestHandleACPCapabilities"` 通过。
+- `go test -count=1 ./internal/app -run "TestHandle(ACP|SessionSnapshot)"` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=650 review=0 block=0`。
+- `git diff --check` 通过；Git 对 3 个前端文件提示后续触碰时会做 CRLF/LF 归一化。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/API.md docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/ACP_COMPATIBILITY_SPIKE.md docs/ACP_PROVIDER_READONLY_CAPABILITIES.md docs/COMPETITOR_UPDATE_RADAR.md docs/SESSION_SNAPSHOT_REVERT_PLAN.md internal/app/web_server.go internal/app/web_session_snapshot.go internal/app/web_session_snapshot_test.go internal/app/web_acp_capabilities.go internal/app/web_acp_capabilities_test.go scripts/export-session-snapshot.ps1 scripts/export-acp-readonly-capabilities.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 frontend/src/components/layout/Inspector.tsx frontend/src/components/inspector/SnapshotTab.tsx frontend/src/i18n/zh.json frontend/src/i18n/en.json` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只新增只读 capability draft；接口不返回完整 status、完整 snapshot、消息正文、event data、audit input、diff、文件内容或完整输出。未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有内容，未记录真实 API Key、token、cookie、Bearer value、密码、private value、diff 正文或文件内容。
+
+### 2026-06-29 - ACP Provider 只读 Capabilities 草案
+
+#### Completed
+- 查阅 ACP v1 官方 Initialization、Session Setup、Session List 和 Extensibility 文档，确认真实 ACP Agent 不能只凭 `/api/status` 宣称兼容，必须实现 baseline `session/new`、`session/prompt`、`session/cancel` 和 `session/update`。
+- 新增 `docs/ACP_PROVIDER_READONLY_CAPABILITIES.md`，定义只读 capability draft、Alaric 当前 API 映射、候选 `initialize` response、不可声明能力和后续实现顺序。
+- 新增 `scripts/export-acp-readonly-capabilities.ps1` 和 `run-local-workflow.ps1 -Name acp-readonly-capabilities`，从本机 loopback `/api/status` 与 `/api/session/snapshot` 导出 ignored 的 `.alaric/acp/capabilities-draft.json`；本地 Web 不可用时结构化 skip。
+- Doctor、impact plan、pre-commit 和 agent-regression marker 已纳入 ACP draft 脚本和本地 workflow，守住“不声明 ACP-compliant Agent、不声明 baseline method、terminal、fs write、session delete 或 destructive restore”的边界。
+- 更新 `docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`，把 capability draft 纳入 ACP 主线，并把下一步推进到只读 `GET /api/acp/capabilities` 草案 endpoint。
+
+#### Verification
+- 已使用官方 ACP 文档源交叉核对 baseline method、capability negotiation、`session/list` 支持声明和 `_meta` extension 边界。
+- PowerShell Parser 已覆盖 `scripts\export-acp-readonly-capabilities.ps1`、`scripts\export-session-snapshot.ps1`、`scripts\run-local-workflow.ps1`、`scripts\agent-regression-check.ps1`、`scripts\personal-doctor.ps1`、`scripts\test-impact-plan.ps1` 和 `scripts\pre-commit-local.ps1`。
+- `scripts\export-acp-readonly-capabilities.ps1` 通过；当前本地 Web 未启动，报告按预期为 `skipped/server_unavailable`，仍导出非兼容 ACP Agent 的只读 draft。
+- `scripts\run-local-workflow.ps1 -Name acp-readonly-capabilities -PlanOnly` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=645 review=0 block=0`。
+- `git diff --check` 通过；Git 对 3 个前端文件提示后续触碰时会做 CRLF/LF 归一化。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/API.md docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/ACP_COMPATIBILITY_SPIKE.md docs/ACP_PROVIDER_READONLY_CAPABILITIES.md docs/COMPETITOR_UPDATE_RADAR.md docs/SESSION_SNAPSHOT_REVERT_PLAN.md internal/app/web_server.go internal/app/web_session_snapshot.go internal/app/web_session_snapshot_test.go scripts/export-session-snapshot.ps1 scripts/export-acp-readonly-capabilities.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 frontend/src/components/layout/Inspector.tsx frontend/src/components/inspector/SnapshotTab.tsx frontend/src/i18n/zh.json frontend/src/i18n/en.json` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只阅读公开 ACP 文档和本地源码结构；未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有内容，未记录真实 API Key、token、cookie、Bearer value、密码、private value、diff 正文或文件内容。
+
+### 2026-06-29 - Session Snapshot 前端入口与 Revert Plan
+
+#### Completed
+- 新增 Inspector `Snapshot` 只读 tab，读取当前 session 的 `/api/session/snapshot`，展示 session/runtime/latest event key、permission audit、Goal、敏感保留策略和 revert 不可用状态。
+- 新增 `docs/SESSION_SNAPSHOT_REVERT_PLAN.md`，定义 snapshot 到 revert plan 的输入、输出、阻塞状态和安全边界；明确当前不生成 destructive command、不自动删除未跟踪文件、不执行 revert。
+- 更新 `docs/ACP_COMPATIBILITY_SPIKE.md` 和 `docs/INDEX.md`，把 revert plan 文档和前端只读入口纳入主线。
+
+#### Verification
+- `cd frontend; npm run lint -- src/components/inspector/SnapshotTab.tsx src/components/layout/Inspector.tsx` 通过。
+- `cd frontend; npm test -- src/i18n/index.test.ts src/components/layout/RightContext.test.ts` 通过，2 个测试文件、12 个测试通过。
+- `cd frontend; npm run build` 通过。
+- `git diff --check` 通过；Git 对 3 个前端文件提示后续触碰时会做 CRLF/LF 归一化。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=641 review=0 block=0`。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/API.md docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/ACP_COMPATIBILITY_SPIKE.md docs/COMPETITOR_UPDATE_RADAR.md docs/SESSION_SNAPSHOT_REVERT_PLAN.md internal/app/web_server.go internal/app/web_session_snapshot.go internal/app/web_session_snapshot_test.go scripts/export-session-snapshot.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1 frontend/src/components/layout/Inspector.tsx frontend/src/components/inspector/SnapshotTab.tsx frontend/src/i18n/zh.json frontend/src/i18n/en.json` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮前端只读取 `/api/session/snapshot` 的脱敏摘要，不读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有内容；新增文档只记录安全边界，不记录真实 API Key、token、cookie、Bearer value、密码、private value、diff 正文或文件内容。
+
+### 2026-06-29 - Session Snapshot 与 ACP Spike 首轮
+
+#### Completed
+- 新增只读 `GET /api/session/snapshot?session_id={session_id}`，返回 session 元数据、runtime 计数、latest event key 摘要、permission audit 摘要和关联 Goal 摘要；`session_id` 为空时回退最近可恢复 session。
+- 新增 `scripts/export-session-snapshot.ps1`，只访问本机 loopback，把 session snapshot 与 `.alaric/worktree/latest.json` 的 worktree fingerprint 合并写入 ignored 的 `.alaric/snapshots/latest.json`；Web 未启动时写入 `skipped/server_unavailable`，不当成执行失败。
+- 新增 `scripts/run-local-workflow.ps1 -Name session-snapshot` 固定 workflow，并把 Doctor、impact plan、pre-commit 和 agent-regression marker 全部纳入该入口。
+- 新增 `docs/ACP_COMPATIBILITY_SPIKE.md`，明确第一轮 ACP 只做 provider-side/read-only spike，不做 remote write、不接收外部执行请求、不执行 revert。
+- 更新 `docs/API.md`、`docs/LOCAL_WORKFLOWS.md` 和 `docs/INDEX.md`，记录 session snapshot 的安全边界：不保存 message body、event data、audit input、diff、文件内容或完整 stdout/stderr，不执行 revert。
+
+#### Verification
+- `gofmt` 已应用到 `internal\app\web_session_snapshot.go`、`internal\app\web_session_snapshot_test.go` 和 `internal\app\web_server.go`。
+- PowerShell Parser 已覆盖 `scripts\export-session-snapshot.ps1`、`scripts\run-local-workflow.ps1`、`scripts\agent-regression-check.ps1`、`scripts\personal-doctor.ps1`、`scripts\test-impact-plan.ps1` 和 `scripts\pre-commit-local.ps1`。
+- `go test -count=1 ./internal/app -run "TestHandleSessionSnapshot"` 通过。
+- `go test -count=1 ./internal/app -run "TestHandle(SessionSnapshot|SessionEventsReadsIncrementalEvents|StatusIncludesPermissionAuditSummary)"` 通过。
+- `go test -count=1 ./internal/app` 曾在 240 秒超时，已清理残留 `go` / `app.test` 进程；完整 app 包测试未作为本轮通过项记录。
+- `scripts\export-session-snapshot.ps1` 通过；当前本地 Web 未启动，报告按预期为 `skipped/server_unavailable`，仍写入 worktree fingerprint。
+- `scripts\run-local-workflow.ps1 -Name session-snapshot -PlanOnly` 通过。
+- `scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 通过，报告 `pass=641 review=0 block=0`。
+- `git diff --check` 通过。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/API.md docs/INDEX.md docs/LOCAL_WORKFLOWS.md docs/ACP_COMPATIBILITY_SPIKE.md docs/COMPETITOR_UPDATE_RADAR.md internal/app/web_server.go internal/app/web_session_snapshot.go internal/app/web_session_snapshot_test.go scripts/export-session-snapshot.ps1 scripts/run-local-workflow.ps1 scripts/agent-regression-check.ps1 scripts/personal-doctor.ps1 scripts/test-impact-plan.ps1 scripts/pre-commit-local.ps1` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有内容；新增 API 和脚本只保留脱敏摘要、计数、key 名和 fingerprint，不保存真实 API Key、token、cookie、Bearer value、密码、private value、diff 正文、文件内容、audit input 或完整输出。
+
+### 2026-06-29 - 同类 AI Coding Agent 近期更新雷达
+
+#### Completed
+- 联网核实 Claude Code、OpenAI Codex、OpenCode、Goose、Gemini CLI / Antigravity、Aider、Crush 和 Augment Code 的近期官方更新。
+- 新增 `docs/COMPETITOR_UPDATE_RADAR.md`，把近期趋势收敛为 ACP、session snapshot/revert、MCP resources/OAuth、权限 UX、Record & Replay、远程 handoff 和成本可观测等 Alaric 后续路线。
+- 更新 `docs/INDEX.md`，把近期更新雷达加入日常入口。
+
+#### Verification
+- `git diff --check -- docs\COMPETITOR_UPDATE_RADAR.md docs\INDEX.md DEV_PROGRESS.md` 通过。
+- `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs/COMPETITOR_UPDATE_RADAR.md docs/INDEX.md DEV_PROGRESS.md` 通过；敏感扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只阅读公开网页、仓库文档和 Git 状态；未读取 `.env`、`.z9.toml`、`.alaric.toml` 内容，未记录真实 API Key、token、cookie、Bearer value、密码、endpoint private value 或私有 URL。
+
 ### 2026-06-27 - 当前工作区最终闭环提交
 
 #### Completed

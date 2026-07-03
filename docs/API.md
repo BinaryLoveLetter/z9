@@ -6,6 +6,12 @@
 - 认证: Bearer Token 或 Query Parameter
 - 响应格式: `{ ok: boolean, data?: any, error?: string }`
 
+## RAC-12 ACP 只读边界
+
+截至 2026-07-03，本文档里的 `GET /api/session/snapshot`、`GET /api/session/revert-plan` 和 `GET /api/acp/capabilities` 只描述当前本地只读 HTTP 接口。它们不是 ACP JSON-RPC handshake，不发布 remote ACP endpoint，不声明 ACP-compliant Agent，也不代表真实 runner、自动恢复、文件写入或 destructive restore 已开放。
+
+这些接口和对应导出脚本只输出安全摘要、计数、状态、fingerprint、blocked reason 和能力草案；不会返回真实 API Key、token、cookie、Bearer value、prompt body、message body、event payload、audit input、完整 diff、文件内容、runner payload、tool output 或完整 stdout/stderr。
+
 ## 核心 API
 
 ### 会话管理
@@ -34,6 +40,27 @@ GET /api/session?id={session_id}
 ```http
 GET /api/session/events?session_id={session_id}
 ```
+
+#### 获取只读会话快照
+```http
+GET /api/session/snapshot?session_id={session_id}
+```
+
+`session_id` 为空时返回最近可用于生成只读快照的会话。响应只包含 session 元数据、runtime 计数、latest event 的 key 摘要、permission audit 摘要和关联 Goal 摘要；不返回消息正文、event data、audit input、diff 或文件内容。脚本入口 `scripts/export-session-snapshot.ps1` 会把该接口结果和 worktree fingerprint 合并写入 ignored 的 `.alaric/snapshots/latest.json`，供后续只读 revert plan 风险判断使用。
+
+#### 获取只读 Session Revert Plan
+```http
+GET /api/session/revert-plan
+```
+
+该接口只读取当前工作目录固定 ignored 报告 `.alaric/snapshots/revert-plan.json`；报告缺失、工作目录缺失或读取失败时仍返回 200，并以 `status=unavailable`、`failure_category=input_missing` 等字段说明原因。响应只返回白名单字段，并强制 `sensitive_policy.read_only=true`、`revert_plan.executes_revert=false`、`revert_plan.destructive_command_generated=false`；不运行脚本、不生成或执行恢复命令、不读取 diff、文件内容、audit input、message body 或完整输出。
+
+#### 获取 ACP 只读能力草案
+```http
+GET /api/acp/capabilities?session_id={session_id}
+```
+
+该接口只返回 Alaric 当前可安全公开的 ACP provider capability draft，不是 ACP JSON-RPC `initialize`，也不接受 JSON-RPC request。响应会明确 `compliantAgent=false`，并把 `session/new`、`session/prompt`、`session/cancel`、`session/update`、`session/delete`、`terminal/*`、`fs/write` 等未实现或危险能力标记为不可用。`statusMapping` 和 `snapshotMapping` 只包含状态可用性、计数、event key 数量、permission audit 数量和 Goal 数量；不返回完整 `/api/status`、完整 snapshot、消息正文、event data、audit input、diff、文件内容或完整输出。
 
 ### 聊天交互
 
