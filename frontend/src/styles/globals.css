@@ -269,7 +269,9 @@ body {
   border-radius: var(--radius);
   font-size: 0.875rem;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
   cursor: pointer;
   border: none;
   outline: none;
@@ -285,8 +287,8 @@ body {
   box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.16);
 }
 
-.btn-primary:active {
-  transform: translateY(0);
+.btn:active {
+  transform: translateY(1px) scale(0.99);
 }
 
 .btn-secondary {
@@ -308,7 +310,9 @@ body {
   background: var(--bg);
   border: 1.5px solid var(--border);
   color: var(--text);
-  transition: all 0.2s ease;
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
   outline: none;
 }
 
@@ -347,7 +351,9 @@ body {
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition-property: background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
 }
 
 .badge-success {
@@ -393,7 +399,9 @@ body {
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: all 0.2s ease;
+  transition-property: opacity, transform, background-color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
   box-shadow: var(--shadow-md);
 }
 
@@ -440,6 +448,62 @@ body {
   background: color-mix(in srgb, var(--bg3) 54%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   border-radius: var(--radius-card);
+}
+
+.ui-inspector-section {
+  background: color-mix(in srgb, var(--bg2) 70%, var(--bg) 30%);
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: var(--radius-card);
+  padding: 0.625rem;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 38%, transparent);
+}
+
+.dark .ui-inspector-section {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 6%, transparent);
+}
+
+.ui-section-title {
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.ui-metric-card {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, white 24%, transparent), transparent),
+    color-mix(in srgb, var(--bg3) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: var(--radius-card);
+}
+
+.dark .ui-metric-card {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, white 6%, transparent), transparent),
+    color-mix(in srgb, var(--bg3) 66%, transparent);
+}
+
+.ui-compact-metric {
+  background: color-mix(in srgb, var(--bg) 74%, var(--bg2) 26%);
+  border: 1px solid color-mix(in srgb, var(--border) 54%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.ui-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+  border-radius: var(--radius-control);
+  padding: 0.125rem 0.375rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ui-empty-state {
+  color: var(--text2);
+  text-wrap: pretty;
+  line-height: 1.55;
 }
 
 .ui-icon-button {

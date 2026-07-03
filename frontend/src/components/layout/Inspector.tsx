@@ -1,15 +1,16 @@
 import { lazy, type ReactNode, Suspense, useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork, Play, Wrench } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork, Play, Wrench, FileText } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation } from '../../i18n'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'extensions' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation' | 'parallel'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'snapshot' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'extensions' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation' | 'parallel'
 
 const RuntimeTab = lazy(() => import('../inspector/RuntimeTab'))
 const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
 const ChangesTab = lazy(() => import('../inspector/ChangesTab'))
 const GitTab = lazy(() => import('../inspector/GitTab'))
 const GoalTab = lazy(() => import('../inspector/GoalTab'))
+const SnapshotTab = lazy(() => import('../inspector/SnapshotTab'))
 const EventsTab = lazy(() => import('../inspector/EventsTab'))
 const AgentsTab = lazy(() => import('../inspector/AgentsTab'))
 const MemoryTab = lazy(() => import('../inspector/MemoryTab'))
@@ -41,6 +42,7 @@ export default function Inspector() {
     { id: 'changes', icon: GitBranch, label: t('inspector.changes', '变更') },
     { id: 'git', icon: GitFork, label: t('git.title', 'Git') },
     { id: 'goal', icon: Target, label: 'Goal' },
+    { id: 'snapshot', icon: FileText, label: t('inspector.snapshot', '快照') },
     { id: 'review', icon: ClipboardCheck, label: t('inspector.review', '复盘'), gate: settings.digestEnabled },
     { id: 'diagnostics', icon: Bug, label: t('inspector.diagnostics', '诊断'), gate: settings.healthReportEnabled },
     { id: 'commands', icon: Terminal, label: t('inspector.commands', '命令') },
@@ -113,6 +115,7 @@ export default function Inspector() {
             {activeTab === 'changes' && <LazyInspectorTab><ChangesTab /></LazyInspectorTab>}
             {activeTab === 'git' && <LazyInspectorTab><GitTab /></LazyInspectorTab>}
             {activeTab === 'goal' && <LazyInspectorTab><GoalTab /></LazyInspectorTab>}
+            {activeTab === 'snapshot' && <LazyInspectorTab><SnapshotTab /></LazyInspectorTab>}
             {activeTab === 'review' && <LazyInspectorTab><DigestTab /></LazyInspectorTab>}
             {activeTab === 'diagnostics' && <LazyInspectorTab><HealthTab /></LazyInspectorTab>}
             {activeTab === 'commands' && <LazyInspectorTab><CommandsTab /></LazyInspectorTab>}

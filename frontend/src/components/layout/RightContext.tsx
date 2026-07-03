@@ -8,11 +8,12 @@ import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
-const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','extensions','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
+const CONTENT_TABS = ['workspace','changes','goal','snapshot','review','diagnostics','commands','events','agents','memory','extensions','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
 const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
 const ChangesTab = lazy(() => import('../inspector/ChangesTab'))
 const GoalTab = lazy(() => import('../inspector/GoalTab'))
+const SnapshotTab = lazy(() => import('../inspector/SnapshotTab'))
 const DigestTab = lazy(() => import('../inspector/DigestTab'))
 const HealthTab = lazy(() => import('../inspector/HealthTab'))
 const CommandsTab = lazy(() => import('../inspector/CommandsTab'))
@@ -135,6 +136,7 @@ function RightContext() {
       case 'workspace': return <LazyTabFrame><WorkspaceTab /></LazyTabFrame>
       case 'changes': return <LazyTabFrame><ChangesTab /></LazyTabFrame>
       case 'goal': return <LazyTabFrame><GoalTab /></LazyTabFrame>
+      case 'snapshot': return <LazyTabFrame><SnapshotTab /></LazyTabFrame>
       case 'review': return <LazyTabFrame><DigestTab /></LazyTabFrame>
       case 'diagnostics': return <LazyTabFrame><HealthTab /></LazyTabFrame>
       case 'commands': return <LazyTabFrame><CommandsTab /></LazyTabFrame>
@@ -167,6 +169,7 @@ function RightContext() {
       items: [
         { id: 'workspace', icon: FolderOpen, label: t('sidebar.fileBrowser') },
         { id: 'goal', icon: Target, label: t('inspector.goal') },
+        { id: 'snapshot', icon: FileText, label: t('inspector.snapshot') },
         { id: 'review', icon: FileText, label: t('inspector.review') },
         { id: 'events', icon: Activity, label: t('inspector.events') },
         { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },
