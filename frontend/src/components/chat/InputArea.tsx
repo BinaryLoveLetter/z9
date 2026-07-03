@@ -5,6 +5,7 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import ContextHints from './ContextHints'
 import ContextQuickInsert from './ContextQuickInsert'
 import PermissionModeIndicator from './PermissionModeIndicator'
+import TaskActionRail from './TaskActionRail'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import ComposerInputBar from './composer/ComposerInputBar'
 import { useComposerAutocomplete } from './composer/useComposerAutocomplete'
@@ -151,6 +152,7 @@ export default function InputArea() {
       />
       {showContextControls && (
         <>
+          {messageCount > 0 && <TaskActionRail />}
           <ContextHints />
           <ContextQuickInsert />
           <PermissionModeIndicator />

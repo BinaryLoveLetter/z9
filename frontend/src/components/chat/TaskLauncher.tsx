@@ -51,6 +51,16 @@ export const taskWorkbenchActions = [
   { icon: FileSearch, labelKey: 'task.localGate', promptKey: 'task.prompt.localGate', descKey: 'task.desc.localGate', tab: 'diagnostics' },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey; tab?: string }>
 
+export const taskInlineActions = [
+  { icon: GitPullRequest, labelKey: 'task.continue', promptKey: 'task.prompt.continue', descKey: 'task.desc.continue', tab: undefined },
+  { icon: ClipboardCheck, labelKey: 'task.fixValidation', promptKey: 'task.prompt.fixValidation', descKey: 'task.desc.fixValidation', tab: 'diagnostics' },
+  { icon: GitBranch, labelKey: 'task.reviewChanges', promptKey: 'task.prompt.reviewChanges', descKey: 'task.desc.reviewChanges', tab: 'changes' },
+] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey; tab?: string }>
+
+export function taskActionTitle(label: string, desc: string) {
+  return desc ? `${label} · ${desc}` : label
+}
+
 export function getTaskLauncherTargetTab(labelKey: TranslationKey): string | undefined {
   return taskLauncherTargetTabs[labelKey]
 }

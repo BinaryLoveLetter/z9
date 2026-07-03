@@ -2,6 +2,37 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 会话态任务执行带
+
+#### Completed
+
+- 新增 `TaskActionRail`，在已有消息的会话输入区上方常驻展示“继续推进 / 修复验证失败 / 看变更”三项任务动作。
+- 执行带复用空态 `TaskLauncher` 的提示词、描述和右侧面板映射，不新增后端接口；点击后填入输入框、打开对应观察面板并聚焦输入区。
+- `InputArea` 仅在 `messageCount > 0` 时展示执行带，空会话仍使用原有任务工作台，避免两个入口重复堆叠。
+- 补充中英文无障碍文案和 `TaskLauncher` helper 测试，锁定会话态动作顺序、变更/验证面板映射和紧凑按钮 title 拼接。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，继续把 Alaric 从“功能很多”收敛成“当前任务更好推进”。
+- 最新完成：会话态任务执行带。
+- 计划项状态：本轮 5 项已完成：输入区梳理、执行带实现、测试文案、浏览器截图、项目门禁。
+- 下一步：把执行带的动作从“填提示词”进一步接入真实运行状态，例如运行中禁用原因、最近验证失败优先提示、完成后提交前检查入口。
+- Commit status：本记录随会话态任务执行带提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/chat/TaskLauncher.test.ts src/components/layout/RightContext.test.ts` 已通过，2 个测试文件、15 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- Playwright 桌面截图已确认有消息会话底部出现“继续推进 / 修复验证失败 / 看变更”，无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-action-rail-20260704-0142.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 右侧快捷操作条修正
 
 #### Completed

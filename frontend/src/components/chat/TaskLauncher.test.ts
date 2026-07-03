@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
-import { getTaskLauncherTargetTab, taskLauncherTemplates, taskWorkbenchActions } from './TaskLauncher'
+import { getTaskLauncherTargetTab, taskActionTitle, taskInlineActions, taskLauncherTemplates, taskWorkbenchActions } from './TaskLauncher'
 
 describe('taskLauncherTemplates', () => {
   it('keeps the personal task starter set stable', () => {
@@ -59,5 +59,20 @@ describe('taskLauncherTemplates', () => {
     expect(taskWorkbenchActions.find((item) => item.labelKey === 'task.snapshotReview')?.tab).toBe('snapshot')
     expect(t('task.prompt.snapshotReview')).toContain('只读恢复计划')
     expect(t('task.prompt.snapshotReview')).toContain('不要执行自动恢复或回滚')
+  })
+
+  it('keeps inline task actions focused on the running conversation loop', () => {
+    expect(taskInlineActions.map((item) => item.labelKey)).toEqual([
+      'task.continue',
+      'task.fixValidation',
+      'task.reviewChanges',
+    ])
+    expect(taskInlineActions.find((item) => item.labelKey === 'task.fixValidation')?.tab).toBe('diagnostics')
+    expect(taskInlineActions.find((item) => item.labelKey === 'task.reviewChanges')?.tab).toBe('changes')
+  })
+
+  it('formats task action titles with descriptions for compact buttons', () => {
+    expect(taskActionTitle('继续推进', '接上当前进度')).toBe('继续推进 · 接上当前进度')
+    expect(taskActionTitle('看变更', '')).toBe('看变更')
   })
 })

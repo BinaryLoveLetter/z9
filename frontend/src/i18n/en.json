@@ -294,6 +294,7 @@
   "task.stageSnapshotDesc": "Read-only restore plan review, no auto rollback.",
   "task.workbenchActions": "Common loop",
   "task.workbenchActionsHint": "Clicking fills the input and opens the matching inspector panel.",
+  "task.inlineActions": "Task action rail",
   "task.desc.continue": "Resume from progress and state the next step's purpose.",
   "task.desc.fixValidation": "Find the failing command and make it rerunnable.",
   "task.desc.reviewChanges": "Review the current diff, risks, and validation.",

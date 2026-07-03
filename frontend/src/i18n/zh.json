@@ -294,6 +294,7 @@
   "task.stageSnapshotDesc": "只读复核恢复计划，不自动回滚。",
   "task.workbenchActions": "常用闭环",
   "task.workbenchActionsHint": "点击后会填入输入框，并打开对应观察面板。",
+  "task.inlineActions": "任务执行带",
   "task.desc.continue": "接上当前进度，说明下一步作用。",
   "task.desc.fixValidation": "定位失败命令，修到可复跑。",
   "task.desc.reviewChanges": "复盘当前 diff、风险和建议验证。",
