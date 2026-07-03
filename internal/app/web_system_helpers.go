@@ -97,18 +97,18 @@ func newWebShellCommand(ctx context.Context, dir, command string) (*exec.Cmd, er
 
 func resolveWebShellWorkingDir(dir string) (string, error) {
 	if strings.TrimSpace(dir) == "" {
-		return "", fmt.Errorf("Web shell working directory unavailable: empty working directory")
+		return "", fmt.Errorf("web shell working directory unavailable: empty working directory")
 	}
 	resolvedDir, err := filepath.Abs(dir)
 	if err != nil {
-		return "", fmt.Errorf("Web shell working directory unavailable: %w", err)
+		return "", fmt.Errorf("web shell working directory unavailable: %w", err)
 	}
 	info, err := os.Stat(resolvedDir)
 	if err != nil {
-		return "", fmt.Errorf("Web shell working directory unavailable: %w", err)
+		return "", fmt.Errorf("web shell working directory unavailable: %w", err)
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("Web shell working directory unavailable: not a directory: %s", dir)
+		return "", fmt.Errorf("web shell working directory unavailable: not a directory: %s", dir)
 	}
 	return resolvedDir, nil
 }

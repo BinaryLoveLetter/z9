@@ -2,6 +2,36 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-03 - 提交后 push gate lint 修复
+
+#### Completed
+
+- RAC 分块提交完成后，补跑 `scripts/personal-push-gate.ps1 -SkipFrontendPerf`，确认门禁在 Full personal quick check 的 `golangci-lint run ./...` 阶段暴露 12 个 Go lint 问题。
+- 修复 `internal/app/terminal.go` 的 WebSocket deadline errcheck 问题，`pong` handler 现在返回 `SetReadDeadline` 错误，writer 设置写 deadline 失败时会明确返回错误。
+- 修复 `internal/app/web_model_settings.go` 的 HTTP response body close errcheck 问题。
+- 修复 `internal/app/web_system_helpers.go` 的 Go error string 风格问题。
+- 移除 `cmd/alaric-acp/main_test.go`、`internal/app/web_workspace.go`、`internal/release/onboarding.go` 和 `internal/tools/test_optimize.go` 中未使用的测试/helper 函数。
+
+#### Current Position
+
+- 当前阶段：Runner Activation Consolidation 提交后门禁收尾。
+- 最新完成：RAC-01 到 RAC-12 已完成并已拆分提交；本轮完成提交后 push gate 暴露的 Go lint 清理。
+- 计划项状态：RAC 6 个提交块已完成；本轮 lint 收尾项已完成，等待提交后在 clean tree 上重跑完整本地 push gate。
+- 下一步：提交本轮 lint 修复，然后重跑 `scripts/personal-push-gate.ps1 -SkipFrontendPerf`。
+- Commit status：本记录随 lint 修复提交；完整 push gate 需要 clean tree，提交后执行。
+
+#### Verification
+
+- `go test -timeout 5m -count=1 ./cmd/alaric-acp ./internal/app ./internal/release ./internal/tools` 已通过。
+- `golangci-lint run ./...` 已通过，报告 `0 issues.`。
+- `git diff --check` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -SkipFrontendPerf` 在 dirty tree 下按预期停在 Working tree push safety，提示必须在 clean tree 上运行。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态和脱敏摘要，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
 ### 2026-07-03 - RAC 分块提交收尾
 
 #### Completed

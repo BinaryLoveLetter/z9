@@ -185,15 +185,6 @@ func (r Runner) gitIgnoresAllInGitWorkTree(ctx context.Context, paths ...string)
 	return nonEmptyLines(out), nil
 }
 
-func (r Runner) trackedGitFiles(ctx context.Context, paths ...string) ([]string, error) {
-	if ok, err := r.isGitWorkTree(ctx); err != nil {
-		return nil, err
-	} else if !ok {
-		return nil, nil
-	}
-	return r.trackedGitFilesInGitWorkTree(ctx, paths...)
-}
-
 func (r Runner) trackedGitFilesInGitWorkTree(ctx context.Context, paths ...string) ([]string, error) {
 	args := append([]string{"ls-files", "--"}, paths...)
 	out, err := r.runGitForOnboarding(ctx, args...)

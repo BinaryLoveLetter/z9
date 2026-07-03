@@ -64,10 +64,9 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = conn.Close() }()
 	conn.SetReadLimit(1 << 20)
 	// 设置初始读超时和 pong handler，pong 会刷新读超时
-	conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
+	_ = conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
 	conn.SetPongHandler(func(string) error {
-		conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
-		return nil
+		return conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
 	})
 
 	var cmd *exec.Cmd
@@ -140,7 +139,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			// 收到消息后刷新读超时
-			conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
+			_ = conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
 			if _, err := stdin.Write(msg); err != nil {
 				return
 			}
@@ -178,10 +177,11 @@ type wsWriter struct {
 
 func (w *wsWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
-	w.conn.SetWriteDeadline(time.Now().Add(wsWriteDeadline))
-	err := w.conn.WriteMessage(websocket.TextMessage, p)
-	w.mu.Unlock()
-	if err != nil {
+	defer w.mu.Unlock()
+	if err := w.conn.SetWriteDeadline(time.Now().Add(wsWriteDeadline)); err != nil {
+		return 0, err
+	}
+	if err := w.conn.WriteMessage(websocket.TextMessage, p); err != nil {
 		return 0, err
 	}
 	return len(p), nil

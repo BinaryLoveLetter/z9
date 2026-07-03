@@ -494,7 +494,7 @@ func (s *webServer) listModelSettingsModels(ctx context.Context, req webModelSet
 		result.ErrorPreview = webModelSettingsSafePreview(err.Error())
 		return result
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	result.HTTPStatus = resp.StatusCode
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, webModelSettingsMaxModelsBodyBytes))
 	if readErr != nil {

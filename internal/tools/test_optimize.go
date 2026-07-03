@@ -101,19 +101,6 @@ func newTestCoverageCommand(ctx context.Context, workingDir, language, filePath 
 	return cmd, nil
 }
 
-func coverageMutationPaths(language string) []string {
-	switch language {
-	case "go":
-		return []string{"coverage.out"}
-	case "javascript", "typescript":
-		return []string{"coverage"}
-	case "python":
-		return []string{".coverage", "htmlcov"}
-	default:
-		return []string{"coverage.out", "coverage", ".coverage", "htmlcov"}
-	}
-}
-
 func checkTestExecutionPermission(toolName, operation string, ctx types.ToolContext) types.PermissionDecision {
 	operation = redactCommandOutput(strings.TrimSpace(operation))
 	if operation == "" {

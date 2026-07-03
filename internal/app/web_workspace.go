@@ -1232,11 +1232,6 @@ type webGitDiffSourceResult struct {
 	Err    error
 }
 
-func webGitDiffSourcesFor(workingDir, rel string) []webGitDiffSource {
-	sources, _ := webGitDiffSourcesForWithResults(workingDir, rel)
-	return sources
-}
-
 func webGitDiffSourcesForWithResults(workingDir, rel string) ([]webGitDiffSource, map[string]webGitDiffSourceResult) {
 	sources := []string{"worktree", "staged", "untracked"}
 	out := make([]webGitDiffSource, 0, len(sources))
