@@ -7,6 +7,7 @@ import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
+import WorkflowSummary from './WorkflowSummary'
 
 const CONTENT_TABS = ['workspace','changes','goal','snapshot','review','diagnostics','commands','events','agents','memory','extensions','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
@@ -52,6 +53,11 @@ function RightContext() {
     () => t('shortcuts.openTerminalPanel').replace('{shortcut}', terminalShortcut),
     [terminalShortcut, t],
   )
+  const openContextTabById = useCallback((tab: string) => {
+    if (tab !== 'editor' && tab !== 'terminal' && !CONTENT_TABS.includes(tab)) return
+    setMoreOpen(false)
+    setActiveTab(tab)
+  }, [])
 
   useEffect(() => {
     void import('../inspector/WorkspaceTab')
@@ -91,12 +97,11 @@ function RightContext() {
     const openContextTab = (event: Event) => {
       const tab = (event as CustomEvent<{ tab?: string }>).detail?.tab || ''
       if (!CONTENT_TABS.includes(tab)) return
-      setMoreOpen(false)
-      setActiveTab(tab)
+      openContextTabById(tab)
     }
     document.addEventListener('alaric-open-context-tab', openContextTab)
     return () => document.removeEventListener('alaric-open-context-tab', openContextTab)
-  }, [])
+  }, [openContextTabById])
 
   const doSend = useCallback(() => document.dispatchEvent(new CustomEvent('alaric-send-message')), [])
   const saveFile = useWorkspaceSave()
@@ -220,7 +225,7 @@ function RightContext() {
       <div className="flex min-h-9 items-center justify-between border-b shrink-0 px-1.5" style={{ borderColor: 'var(--border)' }}>
         <div className="flex min-w-0 items-center overflow-x-auto" role="tablist" aria-label={t('context.moreCurrent')}>
           {primaryTabs.map(({ id, icon: Icon, label }) => (
-            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => { setMoreOpen(false); setActiveTab(id) }}
+            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => openContextTabById(id)}
               className="ui-focus-ring flex min-h-8 shrink-0 items-center gap-1 rounded-t-md border-b-2 px-2 py-1.5 text-xs whitespace-nowrap transition-colors hover:bg-[var(--bg3)]"
               style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text2)', borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent' }}>
               <Icon size={12} />{label}
@@ -259,7 +264,7 @@ function RightContext() {
                       key={id}
                       type="button"
                       role="menuitem"
-                      onClick={() => { setActiveTab(id); setMoreOpen(false) }}
+                      onClick={() => openContextTabById(id)}
                       className="ui-focus-ring flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
                       style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text)' }}
                     >
@@ -273,6 +278,7 @@ function RightContext() {
           )}
         </div>
       </div>
+      <WorkflowSummary activeTab={activeTab} onOpenTab={openContextTabById} />
       <div className="flex-1 overflow-y-auto flex flex-col min-h-0">{renderContent(activeTab)}</div>
     </aside>
   )

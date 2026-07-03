@@ -2,6 +2,42 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 右侧工作流摘要首轮
+
+#### Completed
+
+- 新增右侧 `WorkflowSummary` 固定摘要区，把当前 Git 变更、最近验证状态、任务事件和快照复核入口聚合到右侧观察区顶部。
+- 摘要复用现有 `/api/git/diff?source=all`、`/api/session/events`、`buildRunDetails` 和事件行 helper，不新增后端接口，不臆造验证状态。
+- 右侧一级标签点击、更多菜单点击和摘要按钮统一走 `openContextTabById`，避免重复维护 tab 切换逻辑。
+- 补充中英文文案和纯函数单元测试，覆盖 Git 变更统计、验证状态优先级、缺省未验证状态和最可执行验证命令选择。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，继续把 Alaric 的日常任务推进体验向 Codex-like 闭环靠拢。
+- 最新完成：右侧观察区工作流摘要首轮。
+- 计划项状态：本轮 4 项已完成：摘要组件、右栏接线、i18n、聚焦测试和浏览器截图验证。
+- 下一步：继续增强摘要与真实 run 生命周期的联动，例如任务运行中状态、验证重跑入口和提交前收尾提示。
+- Commit status：本记录随右侧工作流摘要首轮提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/layout/WorkflowSummary.test.ts src/components/layout/RightContext.test.ts` 已通过，2 个测试文件、10 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 已通过，报告 `pass=83 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 和 `-SkipRepoMapGeneration` 各自 300 秒超时，未拿到通过结果；单独拆出的 behavior fixtures 已通过，当前判断为既有 agent regression 长耗时/卡顿问题，未把它记为本轮通过项。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。PowerShell `Invoke-WebRequest` 在当前环境会受系统代理影响对本地地址误报 502，因此本轮浏览器验证显式禁用代理。
+- Playwright 桌面截图已确认右侧工作流摘要、Git 变更统计、验证状态、事件状态和快照入口可见，无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-workflow-summary-desktop-20260704-0058.png`。
+- Playwright 移动端截图和摘要裁切图已确认右侧抽屉内摘要内容正常，无 console error、无 failed request；裁切图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-workflow-summary-mobile-crop-20260704-0103.png`。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
 ### 2026-07-04 - Codex-like 任务工作台首轮
 
 #### Completed
