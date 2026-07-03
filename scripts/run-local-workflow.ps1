@@ -1355,6 +1355,26 @@ function Get-LocalWorkflows {
                 (New-PowerShellStep "Export worktree review plan" "scripts\export-worktree-review-plan.ps1" @("-SummaryPath", ".alaric/worktree/latest.json", "-OutputPath", ".alaric/worktree/review-plan.json", "-MarkdownPath", ".alaric/worktree/review-plan.md"))
             )
         }
+        "session-snapshot" = [pscustomobject]@{
+            Description = "Export a read-only session and worktree snapshot for future revert planning"
+            Steps = @(
+                (New-PowerShellStep "Export read-only session snapshot" "scripts\export-session-snapshot.ps1" @("-OutputPath", ".alaric/snapshots/latest.json", "-WorktreeSummaryPath", ".alaric/worktree/latest.json"))
+            )
+        }
+        "session-revert-plan" = [pscustomobject]@{
+            Description = "Export a read-only session revert plan preview from ignored local snapshots and review plans"
+            Steps = @(
+                (New-PowerShellStep "Export read-only session snapshot" "scripts\export-session-snapshot.ps1" @("-OutputPath", ".alaric/snapshots/latest.json", "-WorktreeSummaryPath", ".alaric/worktree/latest.json")),
+                (New-PowerShellStep "Export worktree review plan" "scripts\export-worktree-review-plan.ps1" @("-SummaryPath", ".alaric/worktree/latest.json", "-OutputPath", ".alaric/worktree/review-plan.json", "-MarkdownPath", ".alaric/worktree/review-plan.md")),
+                (New-PowerShellStep "Export read-only session revert plan" "scripts\export-session-revert-plan.ps1" @("-SnapshotPath", ".alaric/snapshots/latest.json", "-WorktreeSummaryPath", ".alaric/worktree/latest.json", "-ReviewPlanPath", ".alaric/worktree/review-plan.json", "-ReviewDecisionSummaryPath", ".alaric/worktree/review-decisions/latest-summary.json", "-OutputPath", ".alaric/snapshots/revert-plan.json", "-MarkdownPath", ".alaric/snapshots/revert-plan.md"))
+            )
+        }
+        "acp-readonly-capabilities" = [pscustomobject]@{
+            Description = "Export a read-only ACP capability draft without implementing handshake"
+            Steps = @(
+                (New-PowerShellStep "Export read-only ACP capability draft" "scripts\export-acp-readonly-capabilities.ps1" @("-OutputPath", ".alaric/acp/capabilities-draft.json"))
+            )
+        }
         "wake-summary" = [pscustomobject]@{
             Description = "Summarize recent local AI changes, health, and wake overview"
             Steps = @(
@@ -1476,7 +1496,10 @@ function Write-SubjectWorkflowReport {
         "quick-check",
         "maintenance-health",
         "wake-summary",
-        "worktree-review"
+        "worktree-review",
+        "session-snapshot",
+        "session-revert-plan",
+        "acp-readonly-capabilities"
     )
     if ([string]::IsNullOrWhiteSpace($workflowName) -or $workflowName -in $nonSubjectWorkflows) {
         return

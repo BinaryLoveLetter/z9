@@ -285,10 +285,14 @@ function New-ValidationPlan {
         $_ -match '^\.gitignore$' -or
         $_ -match '^docs/AGENT_' -or
         $_ -match '^docs/INDEX\.md$' -or
-        $_ -match '^internal/(mcp/manager|permission/permission|worktree/worktree|tools/(builtin|mcp_tools|file_permissions|git_permissions|batch_ops|git_tools|git_workflow|copy_file|create_directory|delete_file|move_file|search_replace|code_generate|format_code|web_fetch|web_search|browser)|app/(web_status|web_phase_handlers|web_review_safety|web_review_git|web_git_summary|web_misc_handlers|web_workspace))\.go$' -or
+        $_ -match '^frontend/src/components/inspector/SnapshotTab(\.test)?\.(ts|tsx)$' -or
+        $_ -match '^frontend/src/components/layout/RightContext(\.test)?\.(ts|tsx)$' -or
+        $_ -match '^frontend/src/i18n/(en|zh)\.json$' -or
+        $_ -match '^cmd/alaric-acp/.*\.go$' -or
+        $_ -match '^internal/(acp/.*|mcp/manager|permission/permission|worktree/worktree|tools/(builtin|mcp_tools|file_permissions|git_permissions|batch_ops|git_tools|git_workflow|copy_file|create_directory|delete_file|move_file|search_replace|code_generate|format_code|web_fetch|web_search|browser)|app/(web_status|web_phase_handlers|web_review_safety|web_review_git|web_git_summary|web_misc_handlers|web_workspace|web_session_snapshot|web_session_revert_plan|web_acp_capabilities))\.go$' -or
         $_ -match '^scripts/update-(repo-map|agent-context-pack)\.ps1$' -or
         $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or
-        $_ -match '^scripts/(record-ai-change|summarize-ai-changes|summarize-worktree-changes|export-worktree-review-plan|record-worktree-review-decision|export-agent-review-summary|summarize-wake-state|show-wake-state|check-local-config|check-provider-models|check-local-upgrade|check-go-race-env|run-local-workflow)\.ps1$' -or
+        $_ -match '^scripts/(record-ai-change|summarize-ai-changes|summarize-worktree-changes|export-worktree-review-plan|record-worktree-review-decision|export-agent-review-summary|export-session-snapshot|export-session-revert-plan|export-acp-readonly-capabilities|summarize-wake-state|show-wake-state|check-local-config|check-provider-models|check-local-upgrade|check-go-race-env|run-local-workflow|test-impact-plan)\.ps1$' -or
         $_ -match '^scripts/watch-process-health\.ps1$' -or
         $_ -match '^scripts/personal-doctor\.ps1$' -or
         $_ -match '^scripts/clean-local-artifacts\.ps1$' -or

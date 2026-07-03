@@ -475,6 +475,9 @@ function Test-LocalWorkflowRunnerCatalog {
         "provider-connection",
         "provider-models",
         "worktree-review",
+        "session-snapshot",
+        "session-revert-plan",
+        "acp-readonly-capabilities",
         "wake-summary"
     )
 
@@ -1239,6 +1242,10 @@ try {
         ".alaric/upgrade/probe.json",
         ".alaric/race/probe.json",
         ".alaric/agent-reviews/probe.json",
+        ".alaric/snapshots/probe.json",
+        ".alaric/snapshots/revert-plan-probe.json",
+        ".alaric/snapshots/revert-plan-probe.md",
+        ".alaric/acp/probe.json",
         ".alaric/wake/probe.json"
     )
     Initialize-GitIgnoreCache (@($sensitiveIgnorePaths) + @($localArtifactIgnorePaths) + @($localAgentArtifactIgnorePaths))
@@ -1318,7 +1325,7 @@ try {
             if ($null -ne $workflowList.PSObject.Properties["match_output"]) {
                 $workflowListText = $workflowList.match_output
             }
-            if ($workflowList.exit_code -eq 0 -and $workflowListText -match "local-workflow:list" -and $workflowListText -match "change-gate" -and $workflowListText -match "maintenance-health" -and $workflowListText -match "race-check" -and $workflowListText -match "provider-connection" -and $workflowListText -match "provider-models" -and $workflowListText -match "worktree-review" -and $workflowListText -match "wake-summary") {
+            if ($workflowList.exit_code -eq 0 -and $workflowListText -match "local-workflow:list" -and $workflowListText -match "change-gate" -and $workflowListText -match "maintenance-health" -and $workflowListText -match "race-check" -and $workflowListText -match "provider-connection" -and $workflowListText -match "provider-models" -and $workflowListText -match "worktree-review" -and $workflowListText -match "session-snapshot" -and $workflowListText -match "session-revert-plan" -and $workflowListText -match "acp-readonly-capabilities" -and $workflowListText -match "wake-summary") {
                 Add-Check $checks "workflow.runner" "pass" "local workflow runner is available" $workflowList.output
             } else {
                 Add-Check $checks "workflow.runner" "block" "local workflow runner list check failed" $workflowList.output
