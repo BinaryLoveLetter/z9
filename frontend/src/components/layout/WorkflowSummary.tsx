@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Activity, FileText, GitBranch, ListChecks, RefreshCw } from 'lucide-react'
+import { Activity, ChevronRight, FileText, GitBranch, ListChecks, RefreshCw } from 'lucide-react'
 import { api } from '../../services/api'
-import { useTranslation } from '../../i18n'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
 import { buildRunDetails, type SessionEvent } from '../inspector/runDetailsData'
@@ -25,10 +25,12 @@ export interface WorkflowChangeSummary {
 }
 
 type WorkflowRunLike = Pick<RunDetails, 'report' | 'validationEvidence' | 'latestStatus'>
+export type WorkflowActionId = 'changes' | 'diagnostics' | 'events' | 'snapshot'
+type WorkflowTranslate = (key: TranslationKey, params?: Record<string, string | number> | string) => string
 
 interface WorkflowSummaryProps {
   activeTab: string
-  onOpenTab: (tab: string) => void
+  onOpenTab: (tab: WorkflowActionId) => void
 }
 
 function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
@@ -45,21 +47,23 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
     try {
       const changesData = await api.get<{ files?: WorkflowChange[] }>('/git/diff?source=all')
       setChanges(changesData.files || [])
-      if (!sid) {
-        setEvents([])
-        return
-      }
-      try {
-        const eventsData = await api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${encodeURIComponent(sid)}&limit=80`)
-        setEvents(eventsData.events || [])
-      } catch (err) {
-        console.warn('[WorkflowSummary] 最近任务事件加载失败', err)
-        setEvents([])
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('workflow.loadFailed'))
-    } finally {
       setLoading(false)
+      return
+    }
+    setLoading(false)
+
+    if (!sid) {
+      setEvents([])
+      return
+    }
+    try {
+      const eventsData = await api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${encodeURIComponent(sid)}&limit=80`)
+      setEvents(eventsData.events || [])
+    } catch (err) {
+      console.warn('[WorkflowSummary] 最近任务事件加载失败', err)
+      setEvents([])
     }
   }, [sid, t])
 
@@ -79,27 +83,62 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
   const validationStatus = useMemo(() => workflowValidationStatus(latestRun), [latestRun])
   const validationCommand = useMemo(() => workflowValidationCommand(latestRun), [latestRun])
   const latestEvent = useMemo(() => buildEventRowModels(events, t, 1)[0], [events, t])
+  const initialLoading = loading && changes.length === 0 && events.length === 0
 
   const gitValue = changeSummary.total === 0
     ? t('workflow.clean')
     : t('workflow.changedFiles', { count: changeSummary.total })
-  const gitDetail = changeSummary.total === 0
-    ? t('workflow.cleanDetail')
-    : t('workflow.changeDetail', {
-        added: changeSummary.added,
-        modified: changeSummary.modified,
-        deleted: changeSummary.deleted,
-        additions: changeSummary.additions,
-        deletions: changeSummary.deletions,
-      })
   const validationValue = validationLabel(validationStatus, t)
   const validationDetail = validationCommand || t('workflow.validationDetail')
   const eventValue = latestEvent?.summary || t('workflow.noSessionEvents')
   const eventDetail = latestEvent ? t('workflow.eventPosition', { position: latestEvent.position }) : t('workflow.eventDetail')
+  const primaryAction = pickWorkflowPrimaryAction(changeSummary, validationStatus, Boolean(latestEvent))
+  const primaryActionLabel = workflowPrimaryActionLabel(primaryAction, changeSummary.total, t)
+  const summaryItems = useMemo(() => [
+    {
+      id: 'changes' as const,
+      icon: <GitBranch size={12} />,
+      label: t('workflow.git'),
+      value: gitValue,
+      detail: changeSummary.total === 0 ? t('workflow.cleanDetail') : t('workflow.changeShort', {
+        additions: changeSummary.additions,
+        deletions: changeSummary.deletions,
+      }),
+      tone: changeSummary.total === 0 ? 'var(--green)' : 'var(--accent)',
+      monoDetail: false,
+    },
+    {
+      id: 'diagnostics' as const,
+      icon: <ListChecks size={12} />,
+      label: t('workflow.validation'),
+      value: validationValue,
+      detail: validationDetail,
+      tone: statusColor(validationStatus),
+      monoDetail: Boolean(validationCommand),
+    },
+    {
+      id: 'events' as const,
+      icon: <Activity size={12} />,
+      label: t('workflow.timeline'),
+      value: latestEvent ? eventDetail : t('workflow.noSessionEvents'),
+      detail: latestEvent ? eventValue : t('workflow.eventDetail'),
+      tone: latestEvent ? 'var(--accent)' : 'var(--text2)',
+      monoDetail: false,
+    },
+    {
+      id: 'snapshot' as const,
+      icon: <FileText size={12} />,
+      label: t('workflow.snapshot'),
+      value: t('workflow.snapshotValue'),
+      detail: t('workflow.snapshotDetail'),
+      tone: 'var(--orange)',
+      monoDetail: false,
+    },
+  ], [changeSummary, eventDetail, eventValue, gitValue, latestEvent, t, validationCommand, validationDetail, validationStatus, validationValue])
 
   return (
-    <section className="shrink-0 border-b p-2 text-xs" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }}>
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <section className="shrink-0 border-b px-2 py-1.5 text-xs" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }}>
+      <div className="mb-1.5 flex min-h-7 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 font-medium" style={{ color: 'var(--text)' }}>
           <Activity size={13} style={{ color: 'var(--accent)' }} />
           <span className="truncate">{t('workflow.title')}</span>
@@ -117,59 +156,49 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
         </button>
       </div>
 
-      {loading && <Skeleton lines={2} />}
+      {initialLoading && <Skeleton lines={1} />}
       {error && (
         <div className="rounded px-2 py-1.5 leading-relaxed" style={{ background: 'var(--bg)', color: 'var(--red)' }}>
           {error}
         </div>
       )}
 
-      {!loading && !error && (
-        <div className="grid grid-cols-1 gap-1.5">
-          <WorkflowSummaryAction
-            active={activeTab === 'changes'}
-            icon={<GitBranch size={12} />}
-            label={t('workflow.git')}
-            value={gitValue}
-            detail={gitDetail}
-            tone={changeSummary.total === 0 ? 'var(--green)' : 'var(--accent)'}
-            onClick={() => onOpenTab('changes')}
-          />
-          <WorkflowSummaryAction
-            active={activeTab === 'diagnostics'}
-            icon={<ListChecks size={12} />}
-            label={t('workflow.validation')}
-            value={validationValue}
-            detail={validationDetail}
-            tone={statusColor(validationStatus)}
-            monoDetail={Boolean(validationCommand)}
-            onClick={() => onOpenTab('diagnostics')}
-          />
-          <WorkflowSummaryAction
-            active={activeTab === 'events'}
-            icon={<Activity size={12} />}
-            label={t('workflow.timeline')}
-            value={eventValue}
-            detail={eventDetail}
-            tone={latestEvent ? 'var(--accent)' : 'var(--text2)'}
-            onClick={() => onOpenTab('events')}
-          />
-          <WorkflowSummaryAction
-            active={activeTab === 'snapshot'}
-            icon={<FileText size={12} />}
-            label={t('workflow.snapshot')}
-            value={t('workflow.snapshotValue')}
-            detail={t('workflow.snapshotDetail')}
-            tone="var(--orange)"
-            onClick={() => onOpenTab('snapshot')}
-          />
+      {!initialLoading && !error && (
+        <div className="space-y-1.5">
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {summaryItems.map((item) => (
+              <WorkflowStatusChip
+                key={item.id}
+                active={activeTab === item.id}
+                icon={item.icon}
+                label={item.label}
+                value={item.value}
+                detail={item.detail}
+                tone={item.tone}
+                monoDetail={item.monoDetail}
+                onClick={() => onOpenTab(item.id)}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenTab(primaryAction)}
+            className="ui-focus-ring flex min-h-8 w-full items-center justify-between gap-2 rounded-md border px-2 text-left transition-[background-color,border-color,transform] hover:bg-[var(--bg3)] active:scale-[0.99]"
+            style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0" style={{ color: 'var(--text2)', fontSize: 10 }}>{t('workflow.nextAction')}</span>
+              <span className="truncate font-medium">{primaryActionLabel}</span>
+            </span>
+            <ChevronRight size={13} className="shrink-0" style={{ color: 'var(--text2)' }} />
+          </button>
         </div>
       )}
     </section>
   )
 }
 
-const WorkflowSummaryAction = memo(function WorkflowSummaryAction({
+const WorkflowStatusChip = memo(function WorkflowStatusChip({
   active,
   icon,
   label,
@@ -192,7 +221,7 @@ const WorkflowSummaryAction = memo(function WorkflowSummaryAction({
     <button
       type="button"
       onClick={onClick}
-      className="ui-focus-ring flex min-h-[46px] w-full items-start gap-2 rounded-md border px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]"
+      className="ui-focus-ring flex min-h-11 min-w-[76px] flex-1 items-start gap-1.5 rounded-md border px-2 py-1.5 text-left transition-[background-color,border-color,transform] hover:bg-[var(--bg3)] active:scale-[0.98]"
       style={{
         background: active ? 'var(--bg3)' : 'var(--bg)',
         borderColor: active ? 'var(--accent)' : 'var(--border)',
@@ -201,12 +230,10 @@ const WorkflowSummaryAction = memo(function WorkflowSummaryAction({
     >
       <span className="mt-0.5 shrink-0" style={{ color: tone }}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center justify-between gap-2">
-          <span className="shrink-0" style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</span>
-          <span className="min-w-0 truncate text-right font-medium" style={{ color: tone }}>{value}</span>
-        </span>
+        <span className="block truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</span>
+        <span className="block truncate font-semibold tabular-nums" style={{ color: tone }}>{value}</span>
         <span
-          className={`mt-0.5 block truncate ${monoDetail ? 'font-mono' : ''}`}
+          className={`block truncate ${monoDetail ? 'font-mono' : ''}`}
           style={{ color: 'var(--text2)', fontSize: 10 }}
         >
           {detail}
@@ -248,6 +275,29 @@ export function workflowValidationCommand(run: WorkflowRunLike | undefined | nul
     firstCommand(reportResults) ||
     firstCommand(recommended) ||
     ''
+}
+
+export function pickWorkflowPrimaryAction(summary: WorkflowChangeSummary, validationStatus: string, hasLatestEvent: boolean): WorkflowActionId {
+  if (summary.total > 0) return 'changes'
+  const normalizedStatus = normalizeWorkflowStatus(validationStatus)
+  if (normalizedStatus === 'failed' || normalizedStatus === 'not_run' || normalizedStatus === 'pending' || normalizedStatus === 'skipped') return 'diagnostics'
+  if (hasLatestEvent) return 'events'
+  return 'snapshot'
+}
+
+function workflowPrimaryActionLabel(action: WorkflowActionId, changedFiles: number, t: WorkflowTranslate) {
+  switch (action) {
+    case 'changes':
+      return t('workflow.actionReviewChanges', { count: changedFiles })
+    case 'diagnostics':
+      return t('workflow.actionReviewValidation')
+    case 'events':
+      return t('workflow.actionReviewEvents')
+    case 'snapshot':
+      return t('workflow.actionReviewSnapshot')
+    default:
+      return t('workflow.actionReviewSnapshot')
+  }
 }
 
 function firstCommand(items: Array<{ command?: string; status?: string }> | undefined, status?: string) {

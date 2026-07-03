@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summarizeWorkflowChanges, workflowValidationCommand, workflowValidationStatus } from './WorkflowSummary'
+import { pickWorkflowPrimaryAction, summarizeWorkflowChanges, workflowValidationCommand, workflowValidationStatus } from './WorkflowSummary'
 
 describe('WorkflowSummary helpers', () => {
   it('summarizes Git changes with normalized kinds and safe line counts', () => {
@@ -59,5 +59,43 @@ describe('WorkflowSummary helpers', () => {
         ],
       },
     })).toBe('npm run build')
+  })
+
+  it('prioritizes the primary workflow action by immediate review need', () => {
+    expect(pickWorkflowPrimaryAction({
+      total: 2,
+      added: 0,
+      modified: 2,
+      deleted: 0,
+      additions: 3,
+      deletions: 1,
+    }, 'passed', true)).toBe('changes')
+
+    expect(pickWorkflowPrimaryAction({
+      total: 0,
+      added: 0,
+      modified: 0,
+      deleted: 0,
+      additions: 0,
+      deletions: 0,
+    }, 'failed', true)).toBe('diagnostics')
+
+    expect(pickWorkflowPrimaryAction({
+      total: 0,
+      added: 0,
+      modified: 0,
+      deleted: 0,
+      additions: 0,
+      deletions: 0,
+    }, 'passed', true)).toBe('events')
+
+    expect(pickWorkflowPrimaryAction({
+      total: 0,
+      added: 0,
+      modified: 0,
+      deleted: 0,
+      additions: 0,
+      deletions: 0,
+    }, 'passed', false)).toBe('snapshot')
   })
 })

@@ -2,6 +2,39 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 工作流摘要紧凑化修正
+
+#### Completed
+
+- 根据使用反馈，将右侧 `WorkflowSummary` 从 4 张纵向卡片改为紧凑横向状态带，减少摘要占用高度。
+- 新增“下一步”主动作，根据当前 Git 变更、验证状态和事件状态自动指向最需要复核的面板，避免摘要只展示信息但不给操作判断。
+- 修复摘要加载策略：Git diff 结果先渲染，session events 慢时不再阻塞整个摘要；刷新时保留已有内容，只让刷新图标转动。
+- 将桌面右侧观察区宽度从 288px 提到 336px，移动端右侧抽屉从 88vw 调整到 `min(94vw, 380px)`，降低文字截断和抽屉压迫感。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，继续修正 Alaric 相比 Codex 的日常使用阻力。
+- 最新完成：右侧工作流摘要紧凑化修正。
+- 计划项状态：本轮 4 项已完成：摘要紧凑化、下一步动作、加载策略修正、右侧宽度优化。
+- 下一步：继续处理更根本的便利性问题，优先考虑把聊天输入、任务状态和右侧观察区联动成一套“当前任务执行带”，减少用户手动切换。
+- Commit status：本记录随工作流摘要紧凑化修正提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/layout/WorkflowSummary.test.ts src/components/layout/RightContext.test.ts` 已通过，2 个测试文件、11 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- Playwright 桌面截图已确认紧凑状态带和“下一步”动作可见，无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-workflow-compact-desktop-20260704-0116.png`。
+- Playwright 移动端摘要裁切图已确认右侧抽屉内紧凑摘要可见，高度约 106px，无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-workflow-compact-mobile-crop-20260704-0116.png`。
+- 本轮未再次完整跑 `scripts\agent-regression-check.ps1`；上一轮该脚本两种方式各 300 秒超时，单独拆出的 `scripts\agent-behavior-fixtures.ps1` 已通过。该脚本超时仍作为既有残留风险跟踪。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实 API Key、token、cookie、Bearer value、密码、private value、prompt body、message body、event payload、runner input/output、tool output、diff 内容、文件内容、permission wire payload 或完整 stdout/stderr。
+
 ### 2026-07-04 - 右侧工作流摘要首轮
 
 #### Completed

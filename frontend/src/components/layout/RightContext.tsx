@@ -214,12 +214,12 @@ function RightContext() {
 
   return (
     <aside
-      className={`${isMobile ? `mobile-panel right ${mobileInspectorOpen ? 'open' : ''}` : 'w-[288px]'} shrink-0 border-l flex flex-col`}
+      className={`${isMobile ? `mobile-panel right ${mobileInspectorOpen ? 'open' : ''}` : 'w-[336px]'} shrink-0 border-l flex flex-col`}
       style={{
         background: 'var(--bg2)',
         borderColor: 'var(--border)',
-        width: isMobile ? '340px' : undefined,
-        maxWidth: isMobile ? '88vw' : undefined,
+        width: isMobile ? 'min(94vw, 380px)' : undefined,
+        maxWidth: isMobile ? '94vw' : undefined,
       }}
     >
       <div className="flex min-h-9 items-center justify-between border-b shrink-0 px-1.5" style={{ borderColor: 'var(--border)' }}>
