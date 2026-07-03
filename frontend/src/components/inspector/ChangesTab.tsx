@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, FileText, GitBranch, ListChecks, Minus, Plus, RefreshCw, RotateCcw, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, FileText, GitBranch, ListChecks, Minus, Plus, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -32,7 +32,7 @@ interface GitDiffResponse {
 const DOC_EXTENSIONS = ['.md', '.mdx', '.txt', '.rst']
 const CONFIG_EXTENSIONS = ['.json', '.toml', '.yaml', '.yml', '.env', '.ini']
 const CODE_EXTENSIONS = ['.go', '.ts', '.tsx', '.js', '.jsx', '.css', '.scss']
-type Translate = (key: TranslationKey, fallback?: string) => string
+type Translate = (key: TranslationKey, params?: Record<string, string | number> | string) => string
 
 function ChangesTab() {
   const { t } = useTranslation()
@@ -42,6 +42,7 @@ function ChangesTab() {
   const [diffFile, setDiffFile] = useState<string | null>(null)
   const [diffContent, setDiffContent] = useState('')
   const [diffLoading, setDiffLoading] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [recentEvents, setRecentEvents] = useState<SessionEvent[]>([])
   const diffEnabled = useSettingsStore((s) => s.diffEditorEnabled)
   const sid = useSessionStore((s) => s.currentSessionId) || ''
@@ -51,7 +52,13 @@ function ChangesTab() {
     setError('')
     try {
       const data = await api.get<{ files?: Change[] }>('/git/diff?source=all')
-      setChanges(data.files || [])
+      const files = data.files || []
+      setChanges(files)
+      if (files.length === 0) {
+        setDetailsOpen(false)
+        setDiffFile(null)
+        setDiffContent('')
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('changes.loadFailed'))
     } finally {
@@ -172,17 +179,17 @@ function ChangesTab() {
         />
       )}
 
-      <div className="space-y-1.5">
-        {changeRows.map((ch) => (
-          <ChangeRow
-            key={ch.file}
-            active={diffFile === ch.file}
-            change={ch}
-            diffEnabled={diffEnabled}
-            onShowDiff={showDiff}
-          />
-        ))}
-      </div>
+      {changeRows.length > 0 && (
+        <ChangeDetailsPanel
+          rows={changeRows}
+          open={detailsOpen}
+          diffFile={diffFile}
+          diffEnabled={diffEnabled}
+          onToggle={() => setDetailsOpen((value) => !value)}
+          onShowDiff={showDiff}
+          t={t}
+        />
+      )}
 
       {!diffEnabled && changes.length > 0 && (
         <div className="rounded p-2" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
@@ -224,6 +231,74 @@ type ChangeRowData = Change & {
   kindLabelValue: string
 }
 
+const ChangeDetailsPanel = memo(function ChangeDetailsPanel({
+  rows,
+  open,
+  diffFile,
+  diffEnabled,
+  onToggle,
+  onShowDiff,
+  t,
+}: {
+  rows: ChangeRowData[]
+  open: boolean
+  diffFile: string | null
+  diffEnabled: boolean
+  onToggle: () => void
+  onShowDiff: (file: string) => void
+  t: Translate
+}) {
+  const visiblePreview = rows.slice(0, 3)
+  const remaining = Math.max(0, rows.length - visiblePreview.length)
+
+  return (
+    <div className="ui-card-muted space-y-2 p-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="ui-focus-ring flex min-h-7 w-full items-center justify-between gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-[var(--bg3)]"
+        style={{ color: 'var(--text)' }}
+        aria-expanded={open}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          <span className="truncate font-medium">{changeDetailsToggleLabel(open, rows.length, t)}</span>
+        </span>
+        {!open && remaining > 0 && (
+          <span className="shrink-0 text-[10px]" style={{ color: 'var(--text2)' }}>
+            {t('changes.detailPreviewMore', { count: remaining })}
+          </span>
+        )}
+      </button>
+
+      {!open && (
+        <div className="space-y-1">
+          {visiblePreview.map((change) => (
+            <div key={change.file} className="flex min-h-6 items-center gap-1.5 rounded px-1.5" style={{ background: 'var(--bg)', color: 'var(--text2)' }}>
+              <span className="shrink-0 text-[10px] font-medium" style={{ color: change.kindColorValue }}>{change.kindLabelValue}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[10px]">{change.file}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <div className="space-y-1.5">
+          {rows.map((ch) => (
+            <ChangeRow
+              key={ch.file}
+              active={diffFile === ch.file}
+              change={ch}
+              diffEnabled={diffEnabled}
+              onShowDiff={onShowDiff}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+})
+
 const ChangeRow = memo(function ChangeRow({
   active,
   change,
@@ -264,6 +339,10 @@ const ChangeRow = memo(function ChangeRow({
     </button>
   )
 })
+
+export function changeDetailsToggleLabel(open: boolean, count: number, t: Translate) {
+  return open ? t('changes.hideDetails') : t('changes.showDetails', { count })
+}
 
 const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, runId, sessionId, t }: { summary: EditLoopSummaryData; runId: string; sessionId: string; t: Translate }) {
   const statusMeta = useMemo(() => ({

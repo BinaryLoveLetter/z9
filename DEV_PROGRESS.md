@@ -2,6 +2,42 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 右侧观察区摘要优先
+
+#### Completed
+
+- 根据继续改善 Codex-like 舒适度的方向，将右侧观察区从“明细先展示”调整为“摘要优先、明细按需展开”。
+- `RightContextQuickRail` 从四个高卡片按钮改为一行轻量快捷按钮，保留命令、终端、变更和验证入口，但降低右栏第一视觉重量。
+- `ChangesTab` 默认展示 Git 汇总、风险提示和少量文件预览；完整文件明细通过“展开文件明细”按需打开，避免当前 Git 列表一进入就铺满右栏。
+- 变更明细折叠区保留 diff 点击能力，展开后仍可逐文件打开 diff，不改现有后端接口和数据流。
+- 补充中英文文案和 `ChangesTab` helper 测试，锁定展开/收起文案逻辑。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，主工作区已经完成一轮减压，右侧观察区开始转为摘要优先。
+- 最新完成：右侧观察区摘要优先。
+- 计划项状态：本轮 4 项已完成：快捷操作降噪、Git 明细折叠、测试文案、浏览器截图。
+- 下一步：继续处理右侧 `WorkflowSummary` 本身的信息密度，考虑把四个状态块进一步压成一行“当前状态 + 下一步”，减少右栏顶部高度。
+- Commit status：本记录随右侧观察区摘要优先提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/inspector/ChangesTab.test.ts src/components/layout/RightContext.test.ts src/components/layout/WorkflowSummary.test.ts` 已通过，3 个测试文件、14 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认右侧 Git 明细默认折叠、快捷操作降为轻量行、无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-right-summary-folded-20260704-0358.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `cd frontend && npm run smoke:run-details` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 中间工作台减压
 
 #### Completed

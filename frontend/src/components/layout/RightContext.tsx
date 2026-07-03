@@ -367,7 +367,7 @@ const RightContextQuickRail = memo(function RightContextQuickRail({
   ], [commandShortcut, onOpenCommandCenter, onOpenTab, onToggleTerminal, t, terminalShortcut])
 
   return (
-    <div className="grid grid-cols-4 gap-1.5 border-b px-2 py-1.5" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }} aria-label={t('context.quickActions')}>
+    <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1" style={{ borderColor: 'color-mix(in srgb, var(--border) 64%, transparent)', background: 'var(--bg2)' }} aria-label={t('context.quickActions')}>
       {actions.map(({ id, icon: Icon, label, detail, onClick }) => {
         const active = rightContextQuickActionActive(id, activeTab)
         const title = rightContextQuickActionTitle(label, detail)
@@ -378,20 +378,15 @@ const RightContextQuickRail = memo(function RightContextQuickRail({
             onClick={onClick}
             title={title}
             aria-label={title}
-            className="ui-focus-ring flex min-h-10 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 py-1 text-center transition-[background-color,border-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98]"
+            className="ui-focus-ring flex min-h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-[background-color,border-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98]"
             style={{
-              background: active ? 'var(--bg3)' : 'var(--bg)',
-              borderColor: active ? 'var(--accent)' : 'var(--border)',
+              background: active ? 'var(--bg3)' : 'transparent',
+              borderColor: active ? 'var(--accent)' : 'transparent',
               color: active ? 'var(--accent)' : 'var(--text)',
             }}
           >
-            <span className="flex min-w-0 items-center gap-1">
-              <Icon size={12} className="shrink-0" />
-              <span className="truncate text-[11px] font-medium">{label}</span>
-            </span>
-            <span className="max-w-full truncate font-mono text-[10px]" style={{ color: active ? 'var(--accent)' : 'var(--text2)' }}>
-              {detail}
-            </span>
+            <Icon size={12} className="shrink-0" />
+            <span className="truncate font-medium">{label}</span>
           </button>
         )
       })}
