@@ -51,14 +51,47 @@ export const taskWorkbenchActions = [
   { icon: FileSearch, labelKey: 'task.localGate', promptKey: 'task.prompt.localGate', descKey: 'task.desc.localGate', tab: 'diagnostics' },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey; tab?: string }>
 
+export type TaskInlineAction = {
+  icon: typeof BookOpen
+  labelKey: TranslationKey
+  promptKey: TranslationKey
+  descKey: TranslationKey
+  tab?: string
+}
+
 export const taskInlineActions = [
   { icon: GitPullRequest, labelKey: 'task.continue', promptKey: 'task.prompt.continue', descKey: 'task.desc.continue', tab: undefined },
   { icon: ClipboardCheck, labelKey: 'task.fixValidation', promptKey: 'task.prompt.fixValidation', descKey: 'task.desc.fixValidation', tab: 'diagnostics' },
   { icon: GitBranch, labelKey: 'task.reviewChanges', promptKey: 'task.prompt.reviewChanges', descKey: 'task.desc.reviewChanges', tab: 'changes' },
-] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey; tab?: string }>
+  { icon: FileSearch, labelKey: 'task.localGate', promptKey: 'task.prompt.localGate', descKey: 'task.desc.localGate', tab: 'diagnostics' },
+] satisfies TaskInlineAction[]
 
 export function taskActionTitle(label: string, desc: string) {
   return desc ? `${label} · ${desc}` : label
+}
+
+export function prioritizeTaskInlineActions(actions: TaskInlineAction[], validationStatus: string | undefined) {
+  const status = normalizeTaskActionStatus(validationStatus)
+  if (status === 'failed') return moveTaskActionFirst(actions, 'task.fixValidation')
+  if (status === 'not_run' || status === 'skipped' || status === 'pending') return moveTaskActionFirst(actions, 'task.localGate')
+  return actions
+}
+
+export function isTaskInlineActionEmphasized(labelKey: TranslationKey, validationStatus: string | undefined) {
+  const status = normalizeTaskActionStatus(validationStatus)
+  if (status === 'failed') return labelKey === 'task.fixValidation'
+  if (status === 'not_run' || status === 'skipped' || status === 'pending') return labelKey === 'task.localGate'
+  return false
+}
+
+function moveTaskActionFirst(actions: TaskInlineAction[], labelKey: TranslationKey) {
+  const target = actions.find((action) => action.labelKey === labelKey)
+  if (!target) return actions
+  return [target, ...actions.filter((action) => action !== target)]
+}
+
+function normalizeTaskActionStatus(status: string | undefined) {
+  return (status || '').trim().toLowerCase()
 }
 
 export function getTaskLauncherTargetTab(labelKey: TranslationKey): string | undefined {

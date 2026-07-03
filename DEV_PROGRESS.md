@@ -2,6 +2,42 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 任务执行带状态感知
+
+#### Completed
+
+- 会话态 `TaskActionRail` 接入当前会话最近 run events，复用 `buildRunDetails`、`workflowValidationStatus` 和 `workflowValidationCommand` 推导验证状态，不新增后端接口。
+- 执行带左侧新增状态胶囊：运行中优先显示禁用原因；最近验证失败时直接显示失败命令；未验证、跳过或待处理时提示先跑本地门禁。
+- 执行动作从三项扩展为四项：继续推进、修复验证失败、看变更、本地门禁；失败验证会前置并强调“修复验证失败”，未验证会前置并强调“本地门禁”。
+- 运行中动作按钮保持禁用，并在 title / aria-label 中补充“当前任务运行中，先等本轮结束”，避免用户不清楚为什么不能点击。
+- 补充 `TaskActionRail` 和 `TaskLauncher` helper 测试，锁定状态模型、动作排序、强调规则和运行中禁用说明。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，继续把聊天输入、任务状态和右侧观察区串成更接近 Codex 的任务推进闭环。
+- 最新完成：任务执行带状态感知。
+- 计划项状态：本轮 5 项已完成：状态接线、动作排序、运行中禁用说明、测试文案、浏览器短检。
+- 下一步：继续把执行带的“本地门禁 / 修复验证失败 / 看变更”升级成更直接的单击执行或确认流，减少只填提示词后的二次操作。
+- Commit status：本记录随任务执行带状态感知提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/chat/TaskActionRail.test.ts src/components/chat/TaskLauncher.test.ts` 已通过，2 个测试文件、14 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `curl.exe --noproxy "*"` 直连 `/ping`、首页和 `/api/status` 已通过；PowerShell 直连命令在当前环境仍可能受系统代理影响误报 502。
+- Playwright 桌面短检已确认任务执行带可见，文本为“可继续 / 继续推进 / 修复验证失败 / 看变更 / 本地门禁”，4 个按钮，无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-state-action-rail-20260704-0155.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `git diff --check` 已通过，仅保留 `DEV_PROGRESS.md` 的既有换行格式提示。
+- 本轮未再次完整跑 `scripts\agent-regression-check.ps1`；该脚本此前存在 300 秒超时残留，本轮前端 UI 变更已用聚焦单测、lint、构建、浏览器短检、daily workflow smoke 和提交前计划覆盖，残留继续跟踪。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 会话态任务执行带
 
 #### Completed

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
-import { getTaskLauncherTargetTab, taskActionTitle, taskInlineActions, taskLauncherTemplates, taskWorkbenchActions } from './TaskLauncher'
+import {
+  getTaskLauncherTargetTab,
+  isTaskInlineActionEmphasized,
+  prioritizeTaskInlineActions,
+  taskActionTitle,
+  taskInlineActions,
+  taskLauncherTemplates,
+  taskWorkbenchActions,
+} from './TaskLauncher'
 
 describe('taskLauncherTemplates', () => {
   it('keeps the personal task starter set stable', () => {
@@ -66,13 +74,28 @@ describe('taskLauncherTemplates', () => {
       'task.continue',
       'task.fixValidation',
       'task.reviewChanges',
+      'task.localGate',
     ])
     expect(taskInlineActions.find((item) => item.labelKey === 'task.fixValidation')?.tab).toBe('diagnostics')
     expect(taskInlineActions.find((item) => item.labelKey === 'task.reviewChanges')?.tab).toBe('changes')
+    expect(taskInlineActions.find((item) => item.labelKey === 'task.localGate')?.tab).toBe('diagnostics')
   })
 
   it('formats task action titles with descriptions for compact buttons', () => {
     expect(taskActionTitle('继续推进', '接上当前进度')).toBe('继续推进 · 接上当前进度')
     expect(taskActionTitle('看变更', '')).toBe('看变更')
+  })
+
+  it('prioritizes inline actions from the latest validation state', () => {
+    expect(prioritizeTaskInlineActions(taskInlineActions, 'failed')[0].labelKey).toBe('task.fixValidation')
+    expect(prioritizeTaskInlineActions(taskInlineActions, 'not_run')[0].labelKey).toBe('task.localGate')
+    expect(prioritizeTaskInlineActions(taskInlineActions, 'passed')[0].labelKey).toBe('task.continue')
+  })
+
+  it('emphasizes the action matching validation risk', () => {
+    expect(isTaskInlineActionEmphasized('task.fixValidation', 'failed')).toBe(true)
+    expect(isTaskInlineActionEmphasized('task.localGate', 'pending')).toBe(true)
+    expect(isTaskInlineActionEmphasized('task.reviewChanges', 'failed')).toBe(false)
+    expect(isTaskInlineActionEmphasized('task.continue', 'passed')).toBe(false)
   })
 })
