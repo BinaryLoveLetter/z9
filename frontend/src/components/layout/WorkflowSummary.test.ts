@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pickWorkflowPrimaryAction, summarizeWorkflowChanges, workflowValidationCommand, workflowValidationStatus } from './WorkflowSummary'
+import { t } from '../../i18n'
+import { pickWorkflowPrimaryAction, summarizeWorkflowChanges, workflowCompactDetailText, workflowCompactStatusText, workflowValidationCommand, workflowValidationStatus } from './WorkflowSummary'
 
 describe('WorkflowSummary helpers', () => {
   it('summarizes Git changes with normalized kinds and safe line counts', () => {
@@ -97,5 +98,19 @@ describe('WorkflowSummary helpers', () => {
       additions: 0,
       deletions: 0,
     }, 'passed', false)).toBe('snapshot')
+  })
+
+  it('builds compact workflow text from Git, validation, and event state', () => {
+    const summary = {
+      total: 3,
+      added: 0,
+      modified: 3,
+      deleted: 0,
+      additions: 12,
+      deletions: 4,
+    }
+
+    expect(workflowCompactStatusText(summary, '未验证', '位置 1', t)).toBe('3 个文件 · 未验证 · 位置 1')
+    expect(workflowCompactDetailText(summary, 'npm run build', t)).toBe('+12/-4 · npm run build')
   })
 })

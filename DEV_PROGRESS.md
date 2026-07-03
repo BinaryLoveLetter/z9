@@ -2,6 +2,40 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 工作流摘要紧凑化二轮
+
+#### Completed
+
+- 继续右侧观察区减压，将 `WorkflowSummary` 从“四个状态块 + 下一步按钮”压缩为“当前状态 + 下一步”的轻摘要条。
+- 当前状态直接合并 Git、验证和事件位置，例如“2 个文件 · 未验证 · 位置 1”；下一步动作保留在同一条右侧，减少右栏顶部高度。
+- 四个状态入口仍保留为轻量小标签，可继续切换 Git、验证、事件和快照，但不再作为大卡片抢占第一视觉。
+- 补充 `workflowCompactStatusText` 和 `workflowCompactDetailText` helper 测试，锁定紧凑摘要文本。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，右侧观察区已从明细优先转为摘要优先，并完成顶部摘要压缩。
+- 最新完成：工作流摘要紧凑化二轮。
+- 计划项状态：本轮 4 项已完成：摘要压缩、轻标签保留、测试、浏览器截图。
+- 下一步：继续处理右侧面板内部的视觉密度，优先看 `ChangesTab` 风险提示和文件预览的层级是否还可以更安静。
+- Commit status：本记录随工作流摘要紧凑化二轮提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/layout/WorkflowSummary.test.ts src/components/layout/RightContext.test.ts src/components/inspector/ChangesTab.test.ts` 已通过，3 个测试文件、15 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认右侧工作流摘要高度约 87px、顶部显示紧凑当前状态、无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-workflow-compact-20260704-0405.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 右侧观察区摘要优先
 
 #### Completed

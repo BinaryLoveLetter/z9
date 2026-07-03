@@ -94,6 +94,8 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
   const eventDetail = latestEvent ? t('workflow.eventPosition', { position: latestEvent.position }) : t('workflow.eventDetail')
   const primaryAction = pickWorkflowPrimaryAction(changeSummary, validationStatus, Boolean(latestEvent))
   const primaryActionLabel = workflowPrimaryActionLabel(primaryAction, changeSummary.total, t)
+  const compactStatusText = workflowCompactStatusText(changeSummary, validationValue, latestEvent ? eventDetail : t('workflow.noSessionEvents'), t)
+  const compactDetailText = workflowCompactDetailText(changeSummary, validationCommand || validationDetail, t)
   const summaryItems = useMemo(() => [
     {
       id: 'changes' as const,
@@ -137,8 +139,8 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
   ], [changeSummary, eventDetail, eventValue, gitValue, latestEvent, t, validationCommand, validationDetail, validationStatus, validationValue])
 
   return (
-    <section className="shrink-0 border-b px-2 py-1.5 text-xs" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }}>
-      <div className="mb-1.5 flex min-h-7 items-center justify-between gap-2">
+    <section className="shrink-0 border-b px-2 py-1 text-xs" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }}>
+      <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 font-medium" style={{ color: 'var(--text)' }}>
           <Activity size={13} style={{ color: 'var(--accent)' }} />
           <span className="truncate">{t('workflow.title')}</span>
@@ -164,8 +166,23 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
       )}
 
       {!initialLoading && !error && (
-        <div className="space-y-1.5">
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="rounded-md border px-2 py-1.5" style={{ background: 'var(--bg)', borderColor: 'color-mix(in srgb, var(--border) 70%, transparent)' }}>
+          <button
+            type="button"
+            onClick={() => onOpenTab(primaryAction)}
+            className="ui-focus-ring flex min-h-8 w-full items-center justify-between gap-2 rounded-md text-left transition-[background-color,transform] hover:bg-[var(--bg3)] active:scale-[0.99]"
+            style={{ color: 'var(--text)' }}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{compactStatusText}</span>
+              <span className="block truncate text-[10px]" style={{ color: 'var(--text2)' }}>{compactDetailText}</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[10px]" style={{ background: 'var(--bg2)', color: 'var(--accent)' }}>
+              {primaryActionLabel}
+              <ChevronRight size={12} />
+            </span>
+          </button>
+          <div className="mt-1 flex gap-1 overflow-x-auto">
             {summaryItems.map((item) => (
               <WorkflowStatusChip
                 key={item.id}
@@ -180,18 +197,6 @@ function WorkflowSummary({ activeTab, onOpenTab }: WorkflowSummaryProps) {
               />
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenTab(primaryAction)}
-            className="ui-focus-ring flex min-h-8 w-full items-center justify-between gap-2 rounded-md border px-2 text-left transition-[background-color,border-color,transform] hover:bg-[var(--bg3)] active:scale-[0.99]"
-            style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0" style={{ color: 'var(--text2)', fontSize: 10 }}>{t('workflow.nextAction')}</span>
-              <span className="truncate font-medium">{primaryActionLabel}</span>
-            </span>
-            <ChevronRight size={13} className="shrink-0" style={{ color: 'var(--text2)' }} />
-          </button>
         </div>
       )}
     </section>
@@ -205,7 +210,6 @@ const WorkflowStatusChip = memo(function WorkflowStatusChip({
   value,
   detail,
   tone,
-  monoDetail,
   onClick,
 }: {
   active: boolean
@@ -221,24 +225,17 @@ const WorkflowStatusChip = memo(function WorkflowStatusChip({
     <button
       type="button"
       onClick={onClick}
-      className="ui-focus-ring flex min-h-11 min-w-[76px] flex-1 items-start gap-1.5 rounded-md border px-2 py-1.5 text-left transition-[background-color,border-color,transform] hover:bg-[var(--bg3)] active:scale-[0.98]"
+      title={`${label} · ${value} · ${detail}`}
+      className="ui-focus-ring flex min-h-6 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-left transition-[background-color,border-color,transform] hover:bg-[var(--bg3)] active:scale-[0.98]"
       style={{
-        background: active ? 'var(--bg3)' : 'var(--bg)',
-        borderColor: active ? 'var(--accent)' : 'var(--border)',
+        background: active ? 'var(--bg3)' : 'transparent',
+        borderColor: active ? 'var(--accent)' : 'transparent',
         color: 'var(--text)',
       }}
     >
-      <span className="mt-0.5 shrink-0" style={{ color: tone }}>{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</span>
-        <span className="block truncate font-semibold tabular-nums" style={{ color: tone }}>{value}</span>
-        <span
-          className={`block truncate ${monoDetail ? 'font-mono' : ''}`}
-          style={{ color: 'var(--text2)', fontSize: 10 }}
-        >
-          {detail}
-        </span>
-      </span>
+      <span className="shrink-0" style={{ color: tone }}>{icon}</span>
+      <span className="truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</span>
+      <span className="max-w-[86px] truncate font-semibold tabular-nums" style={{ color: tone }}>{value}</span>
     </button>
   )
 })
@@ -283,6 +280,18 @@ export function pickWorkflowPrimaryAction(summary: WorkflowChangeSummary, valida
   if (normalizedStatus === 'failed' || normalizedStatus === 'not_run' || normalizedStatus === 'pending' || normalizedStatus === 'skipped') return 'diagnostics'
   if (hasLatestEvent) return 'events'
   return 'snapshot'
+}
+
+export function workflowCompactStatusText(summary: WorkflowChangeSummary, validationValue: string, eventValue: string, t: WorkflowTranslate) {
+  const gitValue = summary.total === 0 ? t('workflow.clean') : t('workflow.changedFiles', { count: summary.total })
+  return [gitValue, validationValue, eventValue].filter(Boolean).join(' · ')
+}
+
+export function workflowCompactDetailText(summary: WorkflowChangeSummary, validationDetail: string, t: WorkflowTranslate) {
+  const gitDetail = summary.total === 0
+    ? t('workflow.cleanDetail')
+    : t('workflow.changeShort', { additions: summary.additions, deletions: summary.deletions })
+  return validationDetail ? `${gitDetail} · ${validationDetail}` : gitDetail
 }
 
 function workflowPrimaryActionLabel(action: WorkflowActionId, changedFiles: number, t: WorkflowTranslate) {
