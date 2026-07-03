@@ -77,7 +77,7 @@ interface SettingsState {
 
 export const RIGHT_PANEL_VISIBLE_KEY = 'alaric-right-panel-visible'
 export const RIGHT_PANEL_LAYOUT_VERSION_KEY = 'alaric-right-panel-layout-version'
-export const RIGHT_PANEL_LAYOUT_VERSION = 'rail-default-v1'
+export const RIGHT_PANEL_LAYOUT_VERSION = 'hidden-default-v1'
 
 export function readInitialRightPanelVisible(): boolean {
   if (readString(RIGHT_PANEL_LAYOUT_VERSION_KEY) !== RIGHT_PANEL_LAYOUT_VERSION) {
@@ -179,7 +179,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   openWorkbenchPanel: (tab) =>
     set(() => {
       writeString('alaric-workbench-enabled', 'true')
-      writeString('alaric-right-panel-visible', 'true')
+      writeString(RIGHT_PANEL_VISIBLE_KEY, 'true')
       return { workbenchEnabled: true, rightPanelVisible: true, sidebarTab: tab }
     }),
   setMobileSidebarOpen: (v) => set(() => ({ mobileSidebarOpen: v, mobileInspectorOpen: false })),

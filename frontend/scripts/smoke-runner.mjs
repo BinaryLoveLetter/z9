@@ -1134,12 +1134,6 @@ async function openContextTab(page, tab) {
 }
 
 async function ensureRightContextOpen(page) {
-  const collapsedRail = page.locator('[aria-label="右侧工具轨"], [aria-label="Right inspector rail"]').first()
-  if (await collapsedRail.count()) {
-    await page.getByRole('button', { name: /展开观察区|Open inspector/ }).first().click({ timeout: 10000 })
-    await page.waitForTimeout(100)
-    return
-  }
   const showRightPanel = page.getByRole('button', { name: /显示右侧观察区|Show right inspector/ }).first()
   if (await showRightPanel.count()) {
     await showRightPanel.click({ timeout: 10000 })

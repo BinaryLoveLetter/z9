@@ -2,6 +2,45 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 撤回右侧窄轨并居中空态
+
+#### Completed
+
+- 根据“看起来更别扭”的反馈，撤回右侧常驻窄工具轨方案，桌面默认改为完全隐藏右侧观察区。
+- 删除 `RightInspectorRail` 组件和相关文案、helper 测试，避免右边出现孤立图标栏。
+- 保留右侧观察区的显式打开路径：顶部右栏按钮、左侧导航、任务动作仍可打开完整观察区。
+- 布局迁移版本改为 `hidden-default-v1`，旧的右侧展开或窄轨状态会迁移为默认隐藏。
+- 修正空态 `TaskLauncher` 的横向定位：新增 `task-launcher-shell`，让空态主体与底部输入框按聊天画布同轴居中。
+- 更新 smoke helper，默认隐藏右栏时通过顶部“显示右侧观察区”按钮打开目标观察 tab。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，右侧结构从“窄轨折中”改为“默认无右侧噪声，按需打开”。
+- 最新完成：撤回右侧窄轨并居中空态。
+- 计划项状态：本轮 4 项已完成：撤回窄轨、保留显式打开、空态居中、截图验证。
+- 下一步：继续处理空态内部信息密度，减少大标题和多卡片带来的压迫感。
+- Commit status：本记录随撤回右侧窄轨并居中空态提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/store/settingsStore.test.ts src/components/layout/RightContext.test.ts src/components/layout/LeftTree.test.ts src/components/common/commandCenterActions.test.ts src/components/chat/TaskLauncher.test.ts` 已通过，5 个测试文件、49 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认右侧窄轨为 0、完整右侧观察区默认不展开、顶部显示右栏按钮仍存在、无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-right-hidden-centered-20260704-0430.png`。
+- Playwright 尺寸测量确认聊天画布宽 1186px，空态主体 left 437 / width 820，输入框 left 463 / width 768，二者同轴。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `cd frontend && npm run smoke:left-tree` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 右侧观察区默认窄轨化
 
 #### Completed

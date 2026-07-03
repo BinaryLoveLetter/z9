@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRightContextContentTab, rightContextActiveLabel, rightContextQuickActionActive, rightContextQuickActionTitle } from './RightContext'
-import { resolveRightInspectorRailTab, rightInspectorRailTabActive, rightInspectorRailTitle } from './RightInspectorRail'
+import { rightContextActiveLabel, rightContextQuickActionActive, rightContextQuickActionTitle } from './RightContext'
 
 describe('RightContext helpers', () => {
   it('uses primary tab labels for active primary tabs', () => {
@@ -54,22 +53,5 @@ describe('RightContext helpers', () => {
   it('keeps quick action titles compact while showing shortcuts', () => {
     expect(rightContextQuickActionTitle('命令', 'Ctrl+K')).toBe('命令 · Ctrl+K')
     expect(rightContextQuickActionTitle('变更')).toBe('变更')
-  })
-
-  it('recognizes real right context content tabs', () => {
-    expect(isRightContextContentTab('goal')).toBe(true)
-    expect(isRightContextContentTab('sessions')).toBe(false)
-  })
-
-  it('resolves the collapsed rail expand target without inventing tabs', () => {
-    expect(resolveRightInspectorRailTab('goal')).toBe('goal')
-    expect(resolveRightInspectorRailTab('sessions')).toBe('changes')
-  })
-
-  it('tracks collapsed rail active tabs and compact titles', () => {
-    expect(rightInspectorRailTabActive('changes', 'changes')).toBe(true)
-    expect(rightInspectorRailTabActive('changes', 'diagnostics')).toBe(false)
-    expect(rightInspectorRailTitle('命令', 'Ctrl+K')).toBe('命令 · Ctrl+K')
-    expect(rightInspectorRailTitle('变更')).toBe('变更')
   })
 })

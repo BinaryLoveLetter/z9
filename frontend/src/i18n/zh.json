@@ -1360,8 +1360,6 @@
   "context.changes": "变更",
   "context.validate": "验证",
   "context.quickActions": "快捷操作",
-  "context.collapsedInspector": "右侧工具轨",
-  "context.expandInspector": "展开观察区",
   "context.more": "更多",
   "context.moreCurrent": "当前任务",
   "context.moreCapabilities": "本地能力",

@@ -9,8 +9,7 @@ import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 import WorkflowSummary from './WorkflowSummary'
 
-export const RIGHT_CONTEXT_CONTENT_TABS = ['workspace','changes','goal','snapshot','review','diagnostics','commands','events','agents','memory','extensions','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status'] as const
-const CONTENT_TABS = RIGHT_CONTEXT_CONTENT_TABS as readonly string[]
+const CONTENT_TABS = ['workspace','changes','goal','snapshot','review','diagnostics','commands','events','agents','memory','extensions','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
 const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
 const ChangesTab = lazy(() => import('../inspector/ChangesTab'))
@@ -307,10 +306,6 @@ export function rightContextActiveLabel(
   return primaryTabs.find((tab) => tab.id === activeTab)?.label ||
     secondaryTabs.find((tab) => tab.id === activeTab)?.label ||
     editorFallback
-}
-
-export function isRightContextContentTab(tab: string) {
-  return CONTENT_TABS.includes(tab)
 }
 
 export type RightContextQuickActionId = 'command' | 'terminal' | 'changes' | 'diagnostics'

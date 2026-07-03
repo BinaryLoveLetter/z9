@@ -56,7 +56,7 @@ describe('settingsStore theme', () => {
 })
 
 describe('settingsStore layout toggles', () => {
-  it('migrates the old right panel default to the collapsed rail once', () => {
+  it('migrates the old right panel default to hidden once', () => {
     localStorage.setItem(RIGHT_PANEL_VISIBLE_KEY, 'true')
     expect(readInitialRightPanelVisible()).toBe(false)
     expect(localStorage.getItem(RIGHT_PANEL_VISIBLE_KEY)).toBe('false')

@@ -539,6 +539,11 @@ body {
   margin: 0 auto;
 }
 
+.task-launcher-shell {
+  width: min(100%, 51.25rem);
+  margin: 0 auto;
+}
+
 .chat-composer-assists {
   display: flex;
   flex-direction: column;

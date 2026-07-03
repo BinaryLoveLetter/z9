@@ -154,7 +154,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
 
   return (
     <section
-      className="mx-auto flex min-h-[420px] w-full max-w-[820px] flex-col justify-center px-4 py-6 sm:min-h-[500px] sm:px-7 sm:py-10"
+      className="task-launcher-shell flex min-h-[420px] flex-col justify-center px-4 py-6 sm:min-h-[500px] sm:px-7 sm:py-10"
       aria-labelledby="task-workbench-title"
       style={isMobile ? { paddingLeft: 16, paddingRight: 16 } : undefined}
     >
