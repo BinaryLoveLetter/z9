@@ -850,12 +850,19 @@ body {
 }
 
 .composer-input-surface:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 78%, var(--border));
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12), 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow:
+    0 12px 30px rgba(15, 23, 42, 0.10),
+    0 1px 0 color-mix(in srgb, white 42%, transparent) inset,
+    0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .dark .composer-input-surface:focus-within {
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34), 0 0 0 1px color-mix(in srgb, var(--accent) 44%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.30),
+    0 1px 0 color-mix(in srgb, white 6%, transparent) inset,
+    0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .composer-input-surface-empty {
@@ -870,7 +877,9 @@ body {
 
   .composer-input-surface-empty {
     padding: 0.75rem 0.875rem 0.5625rem;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+    box-shadow:
+      0 10px 22px rgba(0, 0, 0, 0.20),
+      0 0 0 1px color-mix(in srgb, var(--border) 72%, transparent);
   }
 }
 

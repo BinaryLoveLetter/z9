@@ -2,6 +2,42 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 输入区 focus 降噪
+
+#### Completed
+
+- 继续按 Codex-like 舒适度方向推进，处理输入区聚焦态比周围界面更亮、更偏蓝的问题。
+- 将 composer 聚焦边框从 accent 主导改为低比例 `color-mix`，暗色模式单独使用更低饱和的蓝灰边框。
+- 将 focus 外圈从明显发光改为弱 1px ring，并保留轻微 elevation 和 inset 高光，确保焦点仍可见但不抢主视觉。
+- 移动端空输入框默认阴影不再带 accent ring，避免底部 dock 在未输入时持续发亮。
+- 使用新预览端口重新截图桌面和移动端，确认输入框、空态入口、顶栏和左栏没有重叠或布局漂移。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成左侧导航减重后的输入区 focus 降噪。
+- 最新完成：输入区 focus 降噪。
+- 计划项状态：本轮 4 项已完成：focus token 收敛、暗色模式单独降噪、桌面/移动截图验证、UI smoke 和本地门禁复核。
+- 下一步：继续检查移动端抽屉字号 / 触控间距，或回到会话列表 hover/focus 可访问性细节。
+- Commit status：本记录随输入区 focus 降噪提交。
+
+#### Verification
+
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `cd frontend && npm run smoke:ui` 已通过。
+- `cd frontend && npm run smoke:interaction-polish` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:19996 -Build` 验证；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认输入区 focus 后边框为低饱和蓝灰、外圈 alpha 为 `0.1`、空态主体仍为 768px 宽、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-composer-focus-soft-final-20260704-0550.png`。
+- Playwright 移动端截图已确认输入区 focus 后高度仍为 95px、底部 dock 和状态栏不重叠、外圈不再明显发光、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-composer-focus-soft-final-mobile-20260704-0550.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 左侧导航减重
 
 #### Completed
