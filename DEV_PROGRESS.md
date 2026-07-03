@@ -2,6 +2,42 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 中间工作台减压
+
+#### Completed
+
+- 根据“不如 Codex 舒服”的使用反馈，先做中间聊天区视觉减压，而不是继续新增功能入口。
+- `InputArea` 改为居中收窄的 composer dock，底部不再整宽铺满，和消息列表宽度保持一致。
+- `ComposerInputBar` 改为更轻的浮层输入底座：减少厚背景和硬边框，提升 placeholder / 输入字号，附件与发送按钮改为低噪声图标。
+- `TaskActionRail` 从硬边框按钮行调整为轻量建议行，状态和关键风险动作保留强调，其余动作降为 ghost 样式。
+- 上下文建议、快捷插入和权限模式行统一成弱化辅助条，去掉多条硬分割线。
+- 桌面多会话下移除顶部重复的当前任务条，保留会话 tab；任务推进动作集中到底部执行带。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，目标是让主工作区先像稳定聊天工具，再逐步把右侧观察区做成摘要优先。
+- 最新完成：中间聊天区与输入区减压。
+- 计划项状态：本轮 5 项已完成：输入底座、执行带降噪、辅助条统一、顶部重复条移除、浏览器截图。
+- 下一步：右侧观察区继续减压，把当前 Git 明细列表默认折叠到摘要后面，只保留下一步和关键状态，避免右栏抢走聊天焦点。
+- Commit status：本记录随中间工作台减压提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/chat/SessionTabs.test.ts src/components/chat/TaskActionRail.test.ts src/components/chat/TaskLauncher.test.ts src/components/chat/contextQuickInsert.test.ts` 已通过，4 个测试文件、22 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:9876 -Build` 重启；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认顶部重复任务条消失、底部输入区居中收窄、任务执行带可见，无 console error、无 failed request；截图保存到 `%USERPROFILE%\Pictures\Screenshots\alaric-composer-comfort-20260704-0351.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；Secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `cd frontend && npm run smoke:daily-workflow` 已通过。
+- `git diff --check` 已通过，仅保留既有换行格式提示。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 任务执行带状态感知
 
 #### Completed

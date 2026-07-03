@@ -74,7 +74,7 @@ export default function MessageList() {
   }, [messages, searchQuery, visibleCount])
 
   return (
-    <div className="px-4 py-4 space-y-5 max-w-3xl mx-auto">
+    <div className="mx-auto max-w-3xl space-y-5 px-4 pb-8 pt-4">
       {count > 5 && (
         <div className="flex items-center justify-end gap-1">
           {searchOpen && (

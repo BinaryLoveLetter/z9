@@ -57,15 +57,10 @@ function ComposerInputBar({
 
   return (
     <div
-      className={`${emptyComposer ? 'm-2 p-3 sm:m-3 sm:p-3.5' : 'm-2 p-2.5'} rounded-xl border transition-[background-color,border-color,box-shadow] focus-within:!border-[var(--accent)] focus-within:!shadow-[0_0_0_1px_var(--accent)]`}
-      style={{
-        background: emptyComposer ? 'color-mix(in srgb, var(--bg2) 78%, var(--bg) 22%)' : 'var(--bg3)',
-        borderColor: 'var(--border)',
-        boxShadow: emptyComposer ? 'var(--shadow-md)' : undefined,
-      }}
+      className={`composer-input-surface ${emptyComposer ? 'composer-input-surface-empty' : ''}`}
     >
       <AttachmentPreview attachments={attachments} onRemoveAttachment={onRemoveAttachment} />
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-2.5">
         <textarea
           ref={textareaRef}
           value={value}
@@ -74,14 +69,14 @@ function ComposerInputBar({
           placeholder={placeholder}
           disabled={disabled}
           rows={emptyComposer ? 3 : hasOpenTabs ? 2 : 3}
-          className="flex-1 resize-none border-none bg-transparent text-sm leading-relaxed outline-none"
+          className="min-h-[4.25rem] flex-1 resize-none border-none bg-transparent text-[15px] leading-6 outline-none placeholder:text-[var(--text2)] placeholder:opacity-60"
           style={{ color: 'var(--text)' }}
         />
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 pb-0.5">
           {!disabled && (
             <button type="button" onClick={onAttachClick} aria-label={t('chat.addImage')} className="ui-icon-button ui-focus-ring"
               title={t('chat.addImage')}
-              style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+              style={{ background: 'transparent', color: 'var(--text2)' }}>
               <ImagePlus size={14} />
             </button>
           )}
@@ -94,13 +89,13 @@ function ComposerInputBar({
           ) : (
             <button type="button" onClick={onSend} disabled={!canSend} aria-label={t('chat.send')} className="ui-icon-button ui-focus-ring"
               title={canSend ? t('chat.send') : t('composer.status.empty')}
-              style={{ background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? '#fff' : 'var(--text2)' }}>
+              style={{ background: canSend ? 'var(--accent)' : 'transparent', color: canSend ? '#fff' : 'var(--text2)' }}>
               <Send size={14} />
             </button>
           )}
         </div>
       </div>
-      <div className="mt-1.5 flex min-h-4 items-center justify-between gap-2 text-[10px] leading-none" style={{ color: 'var(--text2)' }}>
+      <div className="mt-2 flex min-h-4 items-center justify-between gap-2 text-[10px] leading-none" style={{ color: 'var(--text2)' }}>
         <span className="truncate">{statusText}</span>
         <span className="shrink-0 opacity-70">{formatShortcut(shortcuts.sendMessage)}</span>
       </div>

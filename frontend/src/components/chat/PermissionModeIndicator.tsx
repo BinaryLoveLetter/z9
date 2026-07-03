@@ -28,7 +28,7 @@ export default function PermissionModeIndicator() {
 
   return (
     <div
-      className="hidden items-center gap-1.5 px-3 py-0.5 text-xs sm:flex"
+      className="composer-permission-indicator hidden sm:flex"
       style={{ color: 'var(--text2)' }}
       title={t(config.descKey)}
     >

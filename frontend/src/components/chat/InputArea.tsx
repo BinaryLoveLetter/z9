@@ -130,8 +130,7 @@ export default function InputArea() {
 
   return (
     <div
-      className="border-t shrink-0 relative"
-      style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
+      className="chat-composer-dock shrink-0 relative"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -150,38 +149,40 @@ export default function InputArea() {
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}
       />
-      {showContextControls && (
-        <>
-          {messageCount > 0 && <TaskActionRail />}
-          <ContextHints />
-          <ContextQuickInsert />
-          <PermissionModeIndicator />
-        </>
-      )}
-      {acOpen && acItems.length > 0 && (
-        <AutocompleteDropdown
-          mode={acOpen}
-          index={acIndex}
-          query={acQuery}
-          files={matchingFiles}
-          commands={matchingCommands}
-          onSelect={setPendingAutocomplete}
+      <div className="chat-composer-inner">
+        {showContextControls && (
+          <div className="chat-composer-assists">
+            {messageCount > 0 && <TaskActionRail />}
+            <ContextHints />
+            <ContextQuickInsert />
+            <PermissionModeIndicator />
+          </div>
+        )}
+        {acOpen && acItems.length > 0 && (
+          <AutocompleteDropdown
+            mode={acOpen}
+            index={acIndex}
+            query={acQuery}
+            files={matchingFiles}
+            commands={matchingCommands}
+            onSelect={setPendingAutocomplete}
+          />
+        )}
+        <ComposerInputBar
+          textareaRef={textareaRef}
+          value={input}
+          disabled={running}
+          attachments={attachments}
+          hasOpenTabs={hasOpenTabs}
+          messageCount={messageCount}
+          onChange={handleInput}
+          onKeyDown={handleKeyDown}
+          onAttachClick={handleAttachClick}
+          onRemoveAttachment={removeAttachment}
+          onAbort={abort}
+          onSend={doSend}
         />
-      )}
-      <ComposerInputBar
-        textareaRef={textareaRef}
-        value={input}
-        disabled={running}
-        attachments={attachments}
-        hasOpenTabs={hasOpenTabs}
-        messageCount={messageCount}
-        onChange={handleInput}
-        onKeyDown={handleKeyDown}
-        onAttachClick={handleAttachClick}
-        onRemoveAttachment={removeAttachment}
-        onAbort={abort}
-        onSend={doSend}
-      />
+      </div>
     </div>
   )
 }

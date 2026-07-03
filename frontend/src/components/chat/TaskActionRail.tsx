@@ -75,16 +75,16 @@ function TaskActionRail() {
   }, [isMobile, openWorkbenchPanel, running, setInput, setMobileInspectorOpen, t])
 
   return (
-    <nav className="flex gap-1.5 overflow-x-auto border-b px-2 py-1.5" style={{ borderColor: 'var(--border)' }} aria-label={t('task.inlineActions')}>
+    <nav className="taskrail" aria-label={t('task.inlineActions')}>
       <div
-        className="flex min-h-9 min-w-[104px] shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
-        style={{ background: 'var(--bg)', borderColor: status.tone, color: 'var(--text)' }}
+        className="taskrail-status"
+        style={{ color: 'var(--text)' }}
         title={status.detail}
       >
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${running ? 'animate-pulse' : ''}`} style={{ background: status.tone }} />
         <span className="min-w-0">
           <span className="block truncate font-medium" style={{ color: status.tone }}>{status.label}</span>
-          <span className="block max-w-[128px] truncate text-[10px]" style={{ color: 'var(--text2)' }}>{status.detail}</span>
+          <span className="hidden max-w-[144px] truncate text-[10px] sm:block" style={{ color: 'var(--text2)' }}>{status.detail}</span>
         </span>
       </div>
       {actions.map(({ Icon, labelKey, label, prompt, desc, emphasized, tab }) => {
@@ -97,10 +97,9 @@ function TaskActionRail() {
           onClick={() => selectAction({ labelKey, label, prompt, tab })}
           title={title}
           aria-label={title}
-          className="ui-focus-ring flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-[background-color,border-color,color,transform,opacity] hover:border-[var(--accent)] hover:bg-[var(--bg3)] active:scale-[0.98] disabled:opacity-50"
+          className={`taskrail-button ui-focus-ring ${emphasized ? 'taskrail-button-emphasis' : ''}`}
           style={{
-            background: emphasized ? 'var(--bg3)' : 'var(--bg)',
-            borderColor: emphasized ? statusColor(validationStatus) : 'var(--border)',
+            borderColor: emphasized ? statusColor(validationStatus) : 'transparent',
             color: emphasized ? statusColor(validationStatus) : 'var(--text)',
           }}
         >

@@ -84,15 +84,6 @@ function SessionTabs() {
           <Plus size={14} />
         </button>
       </div>
-      {hasMessages && (
-        <CurrentTaskBar
-          title={currentTitle}
-          messageLabel={messageLabel}
-          onOpenChanges={() => openContextTab('changes')}
-          onOpenValidation={() => openContextTab('diagnostics')}
-          t={t}
-        />
-      )}
     </div>
   )
 }
