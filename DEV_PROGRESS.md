@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-05 - ACP prompt turn lifecycle tests 分面拆分
+
+#### Completed
+
+- 推进 ARC-02 第十五刀：保持 `internal/acp` 同 package 和测试行为不变，把 `server_test.go` 中 prompt turn lifecycle 链路用例拆到 focused test 文件。
+- 新增 `internal/acp/prompt_turn_lifecycle_test.go`，承接 terminal response delivery、completion state commit 和 lifecycle close 测试。
+- 同步 `scripts/agent-regression-check.ps1` 中 3 个 prompt turn lifecycle marker 的路径，确保迁移后 regression 仍检查同一 Interface 事实。
+- 保持 prompt turn lifecycle 测试的 no-adapter-result-consumption / no-runner-start / no-response-flush / no-prompt-completion / no-client-dispatch / no-run-registry-close / no-payload-storage 约束不变。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP prompt turn lifecycle focused tests 分面，`server_test.go` 再减少 3 个 prompt turn lifecycle 长链路测试。
+- 下一步：继续拆 prompt turn run registry finalizer、run registry close commit 和 run registry cleanup audit 相关测试，或转入 `server.go` 中对应辅助逻辑拆分。
+- Commit status：本记录随 ACP prompt turn lifecycle tests 分面拆分提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，影响范围为 Go backend/packages、Local automation scripts、Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过；敏感扫描未发现明显私密值。
+- `git diff --check` 已通过，仅提示既有 CRLF 行尾规范化。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只移动测试位置和更新 marker / 中文进度，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、terminal response delivery payload、completion state commit payload、lifecycle close payload 或完整 stdout/stderr。
+
 ### 2026-07-05 - ACP prompt turn quarantine tests 分面拆分
 
 #### Completed
