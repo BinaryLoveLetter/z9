@@ -43,7 +43,7 @@
 
 ### ARC-02：ACP Server 变深
 
-状态：进行中。已完成五轮行为不变实现拆分：`protocol.go`、`session_state.go`、`updates.go`、`permission_gate.go` 和 `audit_confirmation.go` 已从 `server.go` 拆出，保持同 package 和外部 Interface 不变；测试层已开始按相同 Module 边界拆分，新增 `updates_test.go`、`permission_gate_test.go`、`audit_confirmation_test.go`、`readiness_test.go`、`runner_dry_run_test.go`、`prompt_runner_activation_test.go`、`prompt_runner_activation_readiness_test.go`、`prompt_runner_noop_bridge_test.go`、`prompt_runner_activation_control_test.go`、`prompt_runner_adapter_quarantine_test.go`、`prompt_turn_quarantine_test.go`、`prompt_turn_lifecycle_test.go`、`prompt_turn_run_registry_test.go` 和 `prompt_turn_run_registry_retention_test.go`。
+状态：进行中。已完成五轮行为不变实现拆分：`protocol.go`、`session_state.go`、`updates.go`、`permission_gate.go` 和 `audit_confirmation.go` 已从 `server.go` 拆出，保持同 package 和外部 Interface 不变；测试层已开始按相同 Module 边界拆分，新增 `updates_test.go`、`permission_gate_test.go`、`audit_confirmation_test.go`、`readiness_test.go`、`runner_dry_run_test.go`、`prompt_runner_activation_test.go`、`prompt_runner_activation_readiness_test.go`、`prompt_runner_noop_bridge_test.go`、`prompt_runner_activation_control_test.go`、`prompt_runner_adapter_quarantine_test.go`、`prompt_turn_quarantine_test.go`、`prompt_turn_lifecycle_test.go`、`prompt_turn_run_registry_test.go`、`prompt_turn_run_registry_retention_test.go` 和 `prompt_turn_run_registry_retention_purge_test.go`。
 
 目标：把 `internal/acp` 从单文件巨型实现，收成几个小 Interface、深 Module 和内部 Seam。第一轮只移动代码，不改行为。
 
@@ -58,7 +58,7 @@
 完成标准：
 
 - `server.go` 不再承载协议类型、session 状态、permission 映射和 audit 细节。
-- `server_test.go` 已开始按上述 Module 分成聚焦测试，readiness 用例已拆到 `readiness_test.go`，runner dry-run coordinator 用例已拆到 `runner_dry_run_test.go`，prompt runner activation 门禁用例已拆到 `prompt_runner_activation_test.go`，activation readiness 用例已拆到 `prompt_runner_activation_readiness_test.go`，no-op bridge 用例已拆到 `prompt_runner_noop_bridge_test.go`，activation control 用例已拆到 `prompt_runner_activation_control_test.go`，adapter quarantine 用例已拆到 `prompt_runner_adapter_quarantine_test.go`，prompt turn quarantine 用例已拆到 `prompt_turn_quarantine_test.go`，prompt turn lifecycle 用例已拆到 `prompt_turn_lifecycle_test.go`，prompt turn run registry 用例已拆到 `prompt_turn_run_registry_test.go`，prompt turn run registry retention 用例已拆到 `prompt_turn_run_registry_retention_test.go`，后续继续收缩 prompt turn run registry retention purge commit / retention purge audit trail / retention purge audit export 长链路用例。
+- `server_test.go` 已开始按上述 Module 分成聚焦测试，readiness 用例已拆到 `readiness_test.go`，runner dry-run coordinator 用例已拆到 `runner_dry_run_test.go`，prompt runner activation 门禁用例已拆到 `prompt_runner_activation_test.go`，activation readiness 用例已拆到 `prompt_runner_activation_readiness_test.go`，no-op bridge 用例已拆到 `prompt_runner_noop_bridge_test.go`，activation control 用例已拆到 `prompt_runner_activation_control_test.go`，adapter quarantine 用例已拆到 `prompt_runner_adapter_quarantine_test.go`，prompt turn quarantine 用例已拆到 `prompt_turn_quarantine_test.go`，prompt turn lifecycle 用例已拆到 `prompt_turn_lifecycle_test.go`，prompt turn run registry 用例已拆到 `prompt_turn_run_registry_test.go`，prompt turn run registry retention 用例已拆到 `prompt_turn_run_registry_retention_test.go`，prompt turn run registry retention purge 用例已拆到 `prompt_turn_run_registry_retention_purge_test.go`，后续继续收缩 prompt turn run registry retention purge audit export review / audit export publish / audit export archive 长链路用例。
 - `go test -count=1 ./internal/acp` 继续通过。
 - 默认行为仍是非执行 / 默认关闭 runner activation。
 
@@ -100,7 +100,7 @@
 
 ## 下一步优先级
 
-1. 继续 ARC-02，下一刀优先拆 `server_test.go` 中 prompt turn run registry retention purge commit、retention purge audit trail 和 retention purge audit export 长链路用例，或拆 `server.go` 中对应辅助逻辑，仍保持同 package 和行为不变。
+1. 继续 ARC-02，下一刀优先拆 `server_test.go` 中 prompt turn run registry retention purge audit export review、audit export publish 和 audit export archive 长链路用例，或拆 `server.go` 中对应辅助逻辑，仍保持同 package 和行为不变。
 2. ARC-02 稳住后再处理 `internal/app`，避免同时拆 ACP 和 Web shell 造成审查范围过大。
 3. 前端 inspector 收口跟随 UI 工作推进，不和 ACP 拆分混在同一提交块。
 
