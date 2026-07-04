@@ -811,6 +811,10 @@ body {
   margin: 0 auto;
 }
 
+.daily-launcher-shell {
+  min-height: 100%;
+}
+
 .chat-composer-assists {
   display: flex;
   flex-direction: column;

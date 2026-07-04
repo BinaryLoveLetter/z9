@@ -176,6 +176,35 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
     document.dispatchEvent(new CustomEvent('alaric-focus-input'))
   }, [isMobile, openWorkbenchPanel, setInput, setMobileInspectorOpen, t])
 
+  if (isDailyMode) {
+    return (
+      <section
+        className="task-launcher-shell daily-launcher-shell flex flex-col justify-end px-4 pb-8 pt-8 sm:pb-10"
+        aria-labelledby="task-workbench-title"
+        style={isMobile ? { paddingLeft: 16, paddingRight: 16 } : undefined}
+      >
+        <div className="mx-auto flex w-full max-w-[30rem] flex-col items-center gap-4 text-center sm:gap-3">
+          <h1 id="task-workbench-title" className="text-[21px] font-semibold leading-tight text-balance sm:text-[24px]" style={{ color: 'var(--text)' }}>
+            {launcherTitle}
+          </h1>
+          <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {launcherActions.map(({ Icon, labelKey, label, prompt, tab }) => (
+              <TaskLauncherDailyButton
+                key={`${labelKey}-${tab || 'input'}`}
+                Icon={Icon}
+                label={label}
+                labelKey={labelKey}
+                prompt={prompt}
+                tab={tab}
+                onSelect={selectWorkbenchAction}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section
       className="task-launcher-shell flex min-h-[310px] flex-col justify-center px-4 py-5 sm:min-h-[430px] sm:px-6 sm:py-8"
@@ -185,7 +214,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
       <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mb-3 sm:text-xs" style={{ color: 'var(--text2)' }}>
           <Activity size={12} style={{ color: 'var(--accent)' }} />
-          <span>{t(workMode === 'daily' ? 'task.dailyEyebrow' : 'task.launcherEyebrow')}</span>
+          <span>{t('task.launcherEyebrow')}</span>
           {launcherModeHint && (
             <>
               <span className="h-1 w-1 rounded-full" style={{ background: 'var(--border)' }} />
@@ -322,6 +351,40 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
     >
       <Icon size={13} className="shrink-0" style={{ color: 'var(--text2)' }} />
       <span className="min-w-0 truncate font-medium">{label}</span>
+    </button>
+  )
+})
+
+const TaskLauncherDailyButton = memo(function TaskLauncherDailyButton({
+  Icon,
+  label,
+  labelKey,
+  prompt,
+  tab,
+  onSelect,
+}: {
+  Icon: typeof BookOpen
+  label: string
+  labelKey: TranslationKey
+  prompt: string
+  tab?: string
+  onSelect: (template: { labelKey: TranslationKey; label: string; prompt: string; tab?: string }) => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect({ labelKey, label, prompt, tab })}
+      title={label}
+      aria-label={label}
+      className="ui-focus-ring inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-[background-color,border-color,color,transform] hover:bg-[var(--bg2)] active:scale-[0.98]"
+      style={{
+        color: 'var(--text)',
+        borderColor: 'color-mix(in srgb, var(--border) 48%, transparent)',
+        background: 'transparent',
+      }}
+    >
+      <Icon size={13} className="shrink-0" style={{ color: 'var(--text2)' }} />
+      <span className="truncate">{label}</span>
     </button>
   )
 })
