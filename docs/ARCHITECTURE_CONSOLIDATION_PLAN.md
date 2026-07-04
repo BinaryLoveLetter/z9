@@ -43,7 +43,7 @@
 
 ### ARC-02：ACP Server 变深
 
-状态：进行中。已完成三轮行为不变拆分：`protocol.go`、`session_state.go` 和 `updates.go` 已从 `server.go` 拆出，保持同 package 和外部 Interface 不变。
+状态：进行中。已完成四轮行为不变拆分：`protocol.go`、`session_state.go`、`updates.go` 和 `permission_gate.go` 已从 `server.go` 拆出，保持同 package 和外部 Interface 不变。
 
 目标：把 `internal/acp` 从单文件巨型实现，收成几个小 Interface、深 Module 和内部 Seam。第一轮只移动代码，不改行为。
 
@@ -51,7 +51,7 @@
 
 1. `protocol`：method 常量、error code、JSON-RPC request/response、initialize capability 类型。已完成首批拆分。
 2. `session_state`：session metadata、prompt lifecycle、session list/load/prompt 参数。已完成首批拆分。
-3. `permission_gate`：ACP permission request/response、本地 permission.Engine 映射、fail-closed 规则。
+3. `permission_gate`：ACP permission request/response、本地 permission.Engine 映射、fail-closed 规则。已完成 ToolKind / permission request 常量、request / wire 类型、`ACPPermissionBridge`、`ACPToolBoundary`、`ACPPermissionWireBridge`、permission request lifecycle 和 fail-closed helper 拆分。
 4. `updates`：`session/update` plan/tool/usage/message notification 构造和 outbound-only 约束。已完成 wire 常量、wire 类型、update input 类型、update emitter 构造、notification adapter、`_meta` 汇总 helper 和 update sanitizer 拆分。
 5. `audit`：audit class、audit record sanitization、export-ready summary。
 
@@ -100,7 +100,7 @@
 
 ## 下一步优先级
 
-1. 继续 ARC-02，下一刀优先拆 `permission_gate` 或 `audit` 的纯转换逻辑，仍保持同 package 和行为不变。
+1. 继续 ARC-02，下一刀优先拆 `audit` / `confirmation` 的纯转换逻辑，仍保持同 package 和行为不变。
 2. ARC-02 稳住后再处理 `internal/app`，避免同时拆 ACP 和 Web shell 造成审查范围过大。
 3. 前端 inspector 收口跟随 UI 工作推进，不和 ACP 拆分混在同一提交块。
 

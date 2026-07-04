@@ -2,6 +2,39 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - ACP permission gate 拆分
+
+#### Completed
+
+- 推进 ARC-02 第四刀：保持 `internal/acp` 同 package 和行为不变，继续缩小 `server.go` 的 permission 职责。
+- 新增 `internal/acp/permission_gate.go`，承接 `ACPPermissionBridge`、`ACPToolBoundary`、`ACPPermissionWireBridge`、ToolKind / permission request 常量和 permission request / wire 类型。
+- 将 server permission request lifecycle、permission wire report、permission boundary snapshot、request state helper 和 fail-closed 规则移入 `permission_gate.go`。
+- 同步 `scripts/agent-regression-check.ps1` 中 ACP marker 的多文件路径，确保 permission gate 迁移后仍被 regression 覆盖。
+- 保持本地 deny 优先、外部 approval 不能绕过本地 policy、client permission request 不发送、不等待、不存储 wire payload 的约束不变。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP permission gate 同包拆分。
+- 下一步：拆 `audit` / `confirmation`，优先移动 audit event、audit summary、confirmation broker 和审计类清洗逻辑。
+- Commit status：本记录随 ACP permission gate 拆分提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，影响范围为 Go backend/packages、Local automation scripts、Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过；敏感扫描未发现明显私密值。
+- `git diff --check` 已通过，仅提示既有 CRLF 行尾规范化。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - ACP update emitter 构造逻辑拆分
 
 #### Completed
