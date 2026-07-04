@@ -43,14 +43,14 @@
 
 ### ARC-02：ACP Server 变深
 
-状态：待执行。
+状态：进行中。第一刀已完成：`protocol.go` 和 `session_state.go` 已从 `server.go` 拆出，保持同 package 和行为不变。
 
 目标：把 `internal/acp` 从单文件巨型实现，收成几个小 Interface、深 Module 和内部 Seam。第一轮只移动代码，不改行为。
 
 建议拆分顺序：
 
-1. `protocol`：method 常量、error code、JSON-RPC request/response、wire validation。
-2. `session_state`：session metadata、prompt lifecycle、pending permission、session list/load/update 状态。
+1. `protocol`：method 常量、error code、JSON-RPC request/response、initialize capability 类型。已完成首批拆分。
+2. `session_state`：session metadata、prompt lifecycle、session list/load/prompt 参数。已完成首批拆分。
 3. `permission_gate`：ACP permission request/response、本地 permission.Engine 映射、fail-closed 规则。
 4. `updates`：`session/update` plan/tool/usage/message notification 构造和 outbound-only 约束。
 5. `audit`：audit class、audit record sanitization、export-ready summary。
@@ -100,7 +100,7 @@
 
 ## 下一步优先级
 
-1. 下一步进入 ARC-02，做 `internal/acp` 的行为不变拆分，先拆 protocol 类型和 session state。
+1. 继续 ARC-02，下一刀优先拆 `updates` 或 `permission_gate`，仍保持同 package 和行为不变。
 2. ARC-02 稳住后再处理 `internal/app`，避免同时拆 ACP 和 Web shell 造成审查范围过大。
 3. 前端 inspector 收口跟随 UI 工作推进，不和 ACP 拆分混在同一提交块。
 

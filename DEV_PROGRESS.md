@@ -2,6 +2,40 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - ACP Server protocol/session state 拆分
+
+#### Completed
+
+- 推进 ARC-02 第一刀：保持 `internal/acp` 同 package 和行为不变，只拆声明归属，不改外部 Interface。
+- 新增 `internal/acp/protocol.go`，承接 ACP protocol 常量、JSON-RPC request/response、error、initialize capability 和 `AgentInfo` 类型。
+- 新增 `internal/acp/session_state.go`，承接本地 `Session`、`promptRun`、session list cursor 和 new/list/prompt/cancel 参数类型。
+- 从 `internal/acp/server.go` 删除上述重复声明，让 `server.go` 更聚焦 server 组合、方法分派和执行流程。
+- 同步 `scripts/agent-regression-check.ps1`，让 ACP regression marker 支持多文件合并检查，避免后续继续拆 `updates` / `permission_gate` 时因单文件假设误报。
+- 更新架构收口计划和上下文摘要，把 ARC-02 标记为进行中，并把下一刀指向 `updates` 或 `permission_gate`。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，进入 `internal/acp` 行为不变拆分。
+- 最新完成：ACP protocol/session state 同包拆分。
+- 下一步：继续拆 `updates` 或 `permission_gate`，优先移动类型、纯转换和构造逻辑，再考虑更深的 Interface 收口。
+- Commit status：待本轮验证后提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，影响范围为 Go backend/packages、Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过；默认 9876 和 19991 端口被本机占用，故使用空闲替代端口验证。
+- `git diff --check` 已通过，仅提示既有 CRLF 行尾规范化。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 架构事实对齐和收口计划
 
 #### Completed

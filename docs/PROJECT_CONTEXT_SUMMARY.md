@@ -8,4 +8,4 @@
 - 常用后端验证：Go 变更优先跑相关包的 `go test -count=1 ./internal/...`；跨模块改动再扩大到 `go test -count=1 ./...`。
 - 常用前端验证：前端源码变更优先跑 `npm run lint`、`npm test` 和必要的 `npm run build`；Run Details 相关改动优先补 `npm run smoke:run-details`。
 - 风险边界：不要提交真实 API key、token、cookie、Bearer value、密码或 private value；文档除专业术语外保持中文。
-- 当前优化主线：个人本机长期使用体验，优先减少重复上下文说明、Run Details 噪声、错误提示噪声和大仓库操作阻力。
+- 当前优化主线：架构收口，优先把 `internal/acp` 从巨型 `server.go` 拆成 protocol、session state、permission gate、updates、audit 等更有 Locality 的同包实现面。
