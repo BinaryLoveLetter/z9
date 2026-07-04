@@ -2,6 +2,39 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - ACP updates wire/type 拆分
+
+#### Completed
+
+- 推进 ARC-02 第二刀：保持 `internal/acp` 同 package 和行为不变，只拆 update 相关声明归属。
+- 新增 `internal/acp/updates.go`，承接 `session/update` wire 常量、plan/tool/usage/message update 类型、content mapping kind 和 update input 类型。
+- 从 `internal/acp/server.go` 删除上述重复声明，让 `server.go` 继续收缩到组合、分派和执行流程。
+- 同步 `scripts/agent-regression-check.ps1` 中 ACP marker 的多文件路径，确保 update 常量和类型迁移后仍被 regression 覆盖。
+- 更新架构收口计划和上下文摘要，把 ARC-02 下一步收敛到 update emitter 构造逻辑迁移。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP updates wire/type 同包拆分。
+- 下一步：把 update emitter 构造函数、meta 构造和 update sanitizer 移入 `updates.go`，再考虑 `permission_gate`。
+- Commit status：待本轮验证后提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，影响范围为 Go backend/packages、Local automation scripts、Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过；敏感扫描未发现明显私密值。
+- `git diff --check` 已通过，仅提示既有 CRLF 行尾规范化。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - ACP Server protocol/session state 拆分
 
 #### Completed
