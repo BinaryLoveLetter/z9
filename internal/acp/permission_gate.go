@@ -23,10 +23,6 @@ const (
 	PermissionOptionKindRejectOnce   = "reject_once"
 	PermissionOptionKindRejectAlways = "reject_always"
 
-	ConfirmationStateAsk       = "ask"
-	ConfirmationStateSelected  = PermissionOutcomeSelected
-	ConfirmationStateCancelled = PermissionOutcomeCancelled
-
 	ToolKindRead       = "read"
 	ToolKindEdit       = "edit"
 	ToolKindDelete     = "delete"
@@ -1077,28 +1073,4 @@ func cancelPendingPermissionRequestsLocked(records map[string]*permissionRequest
 		decrementPendingPermissionRequest(run)
 		run.PermissionWire = newPermissionWireSnapshotForRecord(record)
 	}
-}
-
-func normalizeConfirmationState(outcome string) string {
-	switch normalizePermissionOutcome(outcome) {
-	case PermissionOutcomeSelected:
-		return ConfirmationStateSelected
-	case PermissionOutcomeCancelled:
-		return ConfirmationStateCancelled
-	default:
-		return ConfirmationStateAsk
-	}
-}
-
-func confirmationErrorClass(decision ACPPermissionDecision, state string) string {
-	if state == ConfirmationStateCancelled {
-		return "client_cancelled"
-	}
-	if decision.FinalBehavior == "deny" {
-		return "local_policy_denied"
-	}
-	if decision.LocalConfirmationRequired {
-		return "local_confirmation_required"
-	}
-	return "non_executing_confirmation"
 }
