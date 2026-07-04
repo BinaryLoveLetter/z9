@@ -1,7 +1,8 @@
 # 项目上下文摘要
 
 - 技术栈：Go 1.26 后端，React 19 + Vite 8 + TypeScript 前端，SQLite 本地存储，Playwright 用于浏览器 smoke。
-- 主要入口：后端 CLI 在 `cmd/alaric`；Web 执行入口集中在 `internal/app`；前端入口在 `frontend/src/main.tsx` 和 `frontend/src/App.tsx`。
+- 主要入口：后端 CLI 在 `cmd/alaric`；`internal/app` 是组合根、Web/CLI entry adapter 和 HTTP/Web shell；核心能力优先落在顶层 `internal/*` Module，例如 `harness`、`runner`、`agent`、`acp`、`provider`、`tools`、`db`、`release`。
+- 架构约束：`internal/architecture/boundary_test.go` 守住核心 Module 不反向依赖 `internal/app`；新增能力优先沉到顶层 Module，`internal/app` 主要保留 request/response、routing 和 adapter glue。
 - 本地启动：优先使用 `.\scripts\dev-web.ps1 -CheckOnly` 做启动前检查，需要启动时使用 `.\scripts\dev-web.ps1`。
 - 提交前守门：优先使用 `.\scripts\pre-commit-local.ps1`，它会做空白检查、敏感扫描，先提示只读影响计划，再按变更类型选择最小验证。
 - 常用后端验证：Go 变更优先跑相关包的 `go test -count=1 ./internal/...`；跨模块改动再扩大到 `go test -count=1 ./...`。

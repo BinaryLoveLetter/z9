@@ -1,0 +1,113 @@
+# 架构收口计划
+
+本计划记录当前架构体检结论和下一轮收口顺序。目标不是马上大拆代码，而是先让 Module、Interface、Seam 和验证入口变清楚，避免继续把新能力堆进已经过大的实现面。
+
+## 当前判断
+
+- 整体架构仍然健康：`internal/app` 作为组合根和 entry adapter 层，核心能力主要落在顶层 `internal/*` Module。
+- 架构护栏已经存在：`internal/architecture/boundary_test.go` 会检查核心包不要反向依赖 `internal/app`。
+- 当前主要问题不是依赖方向错误，而是少数 Module 的实现面过大，影响 Locality 和后续审查。
+
+## 主要压力点
+
+| 区域 | 当前状态 | 风险 |
+| --- | --- | --- |
+| `internal/acp` | `server.go` 和 `server_test.go` 体量极大 | ACP `session/prompt` 真实 runner 激活后，协议、session、permission、audit 和 update mapping 容易互相缠绕。 |
+| `internal/app` | 组合根正确，但 Web/CLI/runtime/release/audit handler 同 package 聚集 | 新 Web 能力容易继续加到上层 package，导致 Interface 越来越宽。 |
+| `frontend/src/components/inspector` | 面板族体量最大 | 面板展示、数据整理、交互状态容易混在同一文件，影响 UI 改动审查。 |
+| 架构文档 | README 旧结构把核心包写在 `internal/app/*` 下 | Agent 和人会按过期结构找代码，增加错误修改概率。 |
+
+## 收口原则
+
+- `internal/app` 继续作为组合根和 entry adapter 层，不下沉核心业务规则。
+- 新能力优先沉到顶层 `internal/*` Module；只有 HTTP 解析、响应格式、前端资源和组合逻辑留在 `internal/app`。
+- 不为了抽象而新增 Seam；至少出现两个 Adapter 或一个清晰测试面时再抽 Interface。
+- 拆分必须保持行为不变，先移动类型、纯转换、路由表和验证规则，再考虑改 Interface。
+- 测试应该穿过 Module 的外部 Interface；如果测试必须跨过 Interface 直接读实现细节，说明 Module 形状需要继续收敛。
+
+## 分阶段任务
+
+### ARC-01：架构事实对齐
+
+状态：已完成。
+
+- 更新 README 架构图，反映真实 `internal/*` 顶层 Module。
+- 更新 `docs/PROJECT_CONTEXT_SUMMARY.md`，让 Agent 默认上下文不再把核心能力误写成 `internal/app/*`。
+- 在 `docs/INDEX.md` 加入本计划入口。
+- 每轮架构文档变更运行 `scripts/pre-commit-local.ps1 -PlanOnly` 和 `go test -count=1 ./internal/architecture`。
+
+完成标准：
+
+- 文档中的入口、核心 Module 和架构约束与源码一致。
+- 新 Agent 读取上下文后能把 Web shell、runner、harness、ACP、provider、tools 分到正确位置。
+
+### ARC-02：ACP Server 变深
+
+状态：待执行。
+
+目标：把 `internal/acp` 从单文件巨型实现，收成几个小 Interface、深 Module 和内部 Seam。第一轮只移动代码，不改行为。
+
+建议拆分顺序：
+
+1. `protocol`：method 常量、error code、JSON-RPC request/response、wire validation。
+2. `session_state`：session metadata、prompt lifecycle、pending permission、session list/load/update 状态。
+3. `permission_gate`：ACP permission request/response、本地 permission.Engine 映射、fail-closed 规则。
+4. `updates`：`session/update` plan/tool/usage/message notification 构造和 outbound-only 约束。
+5. `audit`：audit class、audit record sanitization、export-ready summary。
+
+完成标准：
+
+- `server.go` 不再承载协议类型、session 状态、permission 映射和 audit 细节。
+- `server_test.go` 可按上述 Module 分成聚焦测试。
+- `go test -count=1 ./internal/acp` 继续通过。
+- 默认行为仍是非执行 / 默认关闭 runner activation。
+
+### ARC-03：`internal/app` 用例分面
+
+状态：待执行。
+
+目标：保留 `internal/app` 的组合根角色，但减少 HTTP handler 中的业务规则密度。
+
+建议路线：
+
+1. 给 Web handler 按用例建立更清晰的内部分面：status、workspace、runtime、start、review、release、session、acp。
+2. 对高复用转换逻辑优先沉到已有顶层 Module，例如 `release`、`runner`、`review`、`git`、`worktree`。
+3. 新增 Web 只读能力时，先问：这个行为是否能通过已有顶层 Module 的 Interface 表达？如果能，不在 `internal/app` 新造实现。
+4. 保持 `internal/architecture/boundary_test.go` 为硬护栏，必要时新增规则而不是靠口头约定。
+
+完成标准：
+
+- `internal/app` 新增代码主要是 request/response、routing、adapter glue。
+- 关键用例的测试可以在顶层 Module 测核心规则，在 `internal/app` 测 Web adapter。
+
+### ARC-04：前端 Inspector 收口
+
+状态：待执行。
+
+目标：降低 inspector 面板族的审查成本，让展示、数据整理和交互状态更有 Locality。
+
+建议路线：
+
+1. 大面板优先拆出 `types/helpers`，保持 view 文件只负责布局和交互。
+2. `runDetailsHelpers.ts` 这类已存在 helper 继续作为模式模板。
+3. 面板新增复杂状态前，优先看是否应该进入 store 或独立 hook。
+4. 每次 UI 收口配套最小单测或 smoke，避免只靠截图判断。
+
+完成标准：
+
+- 单个面板文件不继续无上限增长。
+- 数据归一化、空态判断、风险排序等规则有独立测试。
+
+## 下一步优先级
+
+1. 下一步进入 ARC-02，做 `internal/acp` 的行为不变拆分，先拆 protocol 类型和 session state。
+2. ARC-02 稳住后再处理 `internal/app`，避免同时拆 ACP 和 Web shell 造成审查范围过大。
+3. 前端 inspector 收口跟随 UI 工作推进，不和 ACP 拆分混在同一提交块。
+
+## 验证清单
+
+- `go test -count=1 ./internal/architecture`
+- `go test -count=1 ./internal/acp`
+- `go test -count=1 ./internal/app`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly`

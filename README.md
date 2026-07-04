@@ -7,32 +7,37 @@
 
 Alaric is a local-project AI coding assistant with Web and TUI entry points. It includes chat sessions, slash commands, Agent workflows, Goal scheduling, search, memory, MCP integration, and multi-provider model support.
 
-## Architecture
+## 架构
 
 ```
 cmd/alaric/main.go
-  ├── --web   → internal/app (HTTP server, go:embed React SPA)
-  ├── --tui   → internal/tui (Bubble Tea terminal UI)
-  └── --run   → single-prompt execution
+  ├── --web   → internal/app（组合根、HTTP/Web shell、go:embed React SPA）
+  ├── --tui   → internal/tui（Bubble Tea terminal UI）
+  └── --run   → internal/app 非交互单轮执行
 
-internal/app/
-  ├── harness/    → conversation loop, compaction, context shaping
-  ├── provider/   → 13 LLM provider adapters
-  ├── tools/      → built-in tools (bash, edit, browser, desktop, vision)
-  ├── runner/     → local runner + cloud runner stub
-  ├── mcp/        → MCP client/server (stdio)
+internal/
+  ├── app/        → App 组合根、Web/CLI entry adapters、HTTP handlers、前端嵌入资源
+  ├── harness/    → conversation loop、compaction、context shaping、tool runtime event
+  ├── provider/   → LLM provider adapters
+  ├── tools/      → built-in tools（bash、edit、browser、desktop、vision）
+  ├── runner/     → local runner、cloud runner stub、runner artifact
+  ├── agent/      → agent orchestration、profiles、mailbox、worktree isolation
+  ├── acp/        → ACP stdio adapter、session state、permission gate、audit/update mapping
+  ├── mcp/        → MCP client/server（stdio）
   ├── lsp/        → LSP diagnostics
-  ├── db/         → SQLite (WAL, FTS5, 12 tables)
-  ├── release/    → release checklist, validation runner
+  ├── db/         → SQLite（WAL、FTS5、本地 session/goal/event state）
+  ├── release/    → release checklist、validation runner
   ├── sandbox/    → platform-specific isolation
-  └── agent/      → agent orchestration, governance
+  └── architecture/ → Go package seam tests
 
 frontend/src/
-  ├── components/ → React 19 SPA (Monaco, xterm, 28+ inspector tabs)
-  ├── store/      → Zustand state (chat, session, settings, workspace)
+  ├── components/ → React 19 SPA（chat、layout、inspector、settings）
+  ├── store/      → Zustand state（chat、session、settings、workspace）
   ├── i18n/       → zh/en translations
-  └── services/   → API client, SSE streaming
+  └── services/   → API client、SSE streaming
 ```
+
+架构约束：`internal/app` 是上层组合和 entry adapter 层，核心能力优先落在顶层 `internal/*` Module；`internal/architecture` 用测试守住核心包不要反向依赖 `internal/app`。
 
 ## Feature Matrix
 

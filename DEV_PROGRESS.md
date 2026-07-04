@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 架构事实对齐和收口计划
+
+#### Completed
+
+- 按架构体检结论推进 ARC-01：先做文档事实对齐，不直接拆代码。
+- 更新 README 架构图，把旧的 `internal/app/*` 描述改成真实的顶层 `internal/*` Module 结构。
+- 新增 `docs/ARCHITECTURE_CONSOLIDATION_PLAN.md`，记录 `internal/acp`、`internal/app` 和前端 inspector 的收口顺序、Interface / Seam / Locality 原则和验证清单。
+- 更新 `docs/PROJECT_CONTEXT_SUMMARY.md`，明确 `internal/app` 是组合根、Web/CLI entry adapter 和 HTTP/Web shell，核心能力优先落在顶层 Module。
+- 更新 `docs/INDEX.md`，把架构收口计划加入日常入口。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，完成 README / 上下文 / 索引的真实结构对齐。
+- 最新完成：架构事实对齐和收口计划。
+- 计划项状态：本轮 5 项已完成：现状核对、README 更新、架构收口计划新增、上下文摘要更新、索引和门禁复核。
+- 下一步：进入 ARC-02，先为 `internal/acp` 做行为不变拆分，优先拆 protocol 类型、session state、permission gate、updates 和 audit。
+- Commit status：本记录随架构事实对齐和收口计划提交。
+
+#### Verification
+
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 已完成，68 项 pass、3 项 review、0 block；review 为本轮工作区文档改动、ignored 本地构建产物可清理、9876 端口已有监听。
+- `git diff --check` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - Codex-like 日常空态布局
 
 #### Completed

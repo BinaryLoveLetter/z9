@@ -14,6 +14,7 @@
 - [LSP 上下文策略](LSP_CONTEXT_POLICY.md)：Agent 使用 LSP 诊断和符号信息的流程。
 - [GitHub 同类开源项目差距对标](OPEN_SOURCE_PEER_GAPS.md)：对比个人/小团队 AI coding agent 项目，沉淀 Alaric 后续可执行差距。
 - [同类 AI Coding Agent 近期更新雷达](COMPETITOR_UPDATE_RADAR.md)：跟踪 Claude Code、Codex、OpenCode、Goose、Gemini/Antigravity、Aider 等近期变化，并映射到 Alaric 的 ACP、snapshot、MCP、权限和远程控制路线。
+- [架构收口计划](ARCHITECTURE_CONSOLIDATION_PLAN.md)：对齐真实 `internal/*` Module 结构，记录 `internal/acp`、`internal/app` 和前端 inspector 的收口顺序、Interface/Seam 原则和验证清单。
 - [ACP 执行方案](ACP_EXECUTION_PLAN.md)：把 ACP provider 只读状态面、session revert plan、adapter ADR 和 baseline method 的后续任务收敛成阶段化执行路线。
 - [ACP 冻结点与真实 runner 激活审计](ACP_FREEZE_AND_RUNNER_ACTIVATION_AUDIT.md)：确认 ACP 非执行门禁链冻结在 ACP-67，不再默认推进 ACP-68 及后续同形 fixture，下一阶段转向 Runner Activation Consolidation。
 - [ACP Runner Activation 稳定门禁清单](ACP_RUNNER_ACTIVATION_CHECKLIST.md)：RAC-01 输出的稳定 checklist，归并 ACP-67 前置门禁；RAC-02 已补 `ACPPromptRunner` / 默认关闭 no-op runner，RAC-03 已补默认关闭的 `session/prompt` activation option，RAC-04 已补显式 no-op lifecycle update，RAC-05 已补本地 permission resume gate。
