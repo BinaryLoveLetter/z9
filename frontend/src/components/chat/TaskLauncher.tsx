@@ -49,6 +49,13 @@ export const taskWorkbenchActions = [
 
 const WORKBENCH_ACTION_KEYS = new Set<TranslationKey>(taskWorkbenchActions.map((action) => action.labelKey))
 
+export const taskDailyActions = [
+  { icon: BookOpen, labelKey: 'task.dailyClarify', promptKey: 'task.prompt.dailyClarify', descKey: 'task.desc.dailyClarify', tab: undefined },
+  { icon: FileText, labelKey: 'task.dailySummarize', promptKey: 'task.prompt.dailySummarize', descKey: 'task.desc.dailySummarize', tab: undefined },
+  { icon: CalendarCheck, labelKey: 'task.dailyPlan', promptKey: 'task.prompt.dailyPlan', descKey: 'task.desc.dailyPlan', tab: undefined },
+  { icon: FileSearch, labelKey: 'task.dailyReview', promptKey: 'task.prompt.dailyReview', descKey: 'task.desc.dailyReview', tab: undefined },
+] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey; tab?: string }>
+
 export type TaskInlineAction = {
   icon: typeof BookOpen
   labelKey: TranslationKey
@@ -99,6 +106,7 @@ export function getTaskLauncherTargetTab(labelKey: TranslationKey): string | und
 function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   const setInput = useChatStore((s) => s.setInput)
   const isMobile = useSettingsStore((s) => s.isMobile)
+  const workMode = useSettingsStore((s) => s.workMode)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const { t } = useTranslation()
@@ -120,13 +128,22 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
     desc: t(descKey),
     tab,
   })), [t])
+  const dailyActions = useMemo(() => taskDailyActions.map(({ icon: Icon, labelKey, promptKey, descKey, tab }) => ({
+    Icon,
+    labelKey,
+    label: t(labelKey),
+    prompt: t(promptKey),
+    desc: t(descKey),
+    tab,
+  })), [t])
+  const launcherActions = workMode === 'daily' ? dailyActions : workbenchActions
   const primaryAction = useMemo(
-    () => workbenchActions.find((action) => action.labelKey === 'task.continue') ?? workbenchActions[0],
-    [workbenchActions],
+    () => launcherActions.find((action) => action.labelKey === 'task.continue' || action.labelKey === 'task.dailyClarify') ?? launcherActions[0],
+    [launcherActions],
   )
   const compactWorkbenchActions = useMemo(
-    () => workbenchActions.filter((action) => action !== primaryAction),
-    [primaryAction, workbenchActions],
+    () => launcherActions.filter((action) => action !== primaryAction),
+    [launcherActions, primaryAction],
   )
 
   const selectTemplate = useCallback((template: { labelKey: TranslationKey; label: string; prompt: string }) => {
@@ -162,15 +179,15 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
       <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mb-3 sm:text-xs" style={{ color: 'var(--text2)' }}>
           <Activity size={12} style={{ color: 'var(--accent)' }} />
-          <span>{t('task.launcherEyebrow')}</span>
+          <span>{t(workMode === 'daily' ? 'task.dailyEyebrow' : 'task.launcherEyebrow')}</span>
           <span className="h-1 w-1 rounded-full" style={{ background: 'var(--border)' }} />
-          <span>{t('task.workbenchSafeMode')}</span>
+          <span>{t(workMode === 'daily' ? 'task.dailyModeHint' : 'task.workbenchSafeMode')}</span>
         </div>
         <h1 id="task-workbench-title" className="text-[19px] font-semibold leading-tight text-balance sm:text-[26px]" style={{ color: 'var(--text)' }}>
-          {t('task.workbenchTitle')}
+          {t(workMode === 'daily' ? 'task.dailyTitle' : 'task.workbenchTitle')}
         </h1>
         <p className="mt-2 max-w-[58ch] text-[13px] leading-5 text-pretty sm:text-sm sm:leading-relaxed" style={{ color: 'var(--text2)' }}>
-          {t('task.workbenchHint')}
+          {t(workMode === 'daily' ? 'task.dailyHint' : 'task.workbenchHint')}
         </p>
 
         {primaryAction && (

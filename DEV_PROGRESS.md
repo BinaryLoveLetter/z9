@@ -2,6 +2,43 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 日常模式首屏分流
+
+#### Completed
+
+- 诊断出“怪”的主要原因：日常模式虽然收起了工作台外壳，但首屏仍沿用编码闭环文案和任务入口，导致像“日常标签 + 编码流程”的换皮。
+- `TaskLauncher` 根据 `workMode` 分流；编码模式保留本地任务推进入口，日常模式改为梳理想法、总结记录、写计划、复盘一下。
+- Composer 空输入 placeholder 根据编码 / 日常模式切换，避免日常模式继续暗示“写服务、改脚本、跑门禁”。
+- 补齐中英文 i18n 文案，并让日常模式快捷 prompt 明确“先不要改代码”。
+- 补充 `TaskLauncher` 单测，锁住日常模式入口必须是对话优先，不能退回编码工作台入口。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成工作模式偏好入口后的日常模式真实分流。
+- 最新完成：日常模式首屏分流。
+- 计划项状态：本轮 5 项已完成：根因诊断、首屏入口分流、placeholder 分流、i18n 与单测补齐、截图与门禁复核。
+- 下一步：继续减少设置面板密度，或让日常模式首轮回答更稳定地保持“先整理、先问清，不直接动代码”。
+- Commit status：本记录随日常模式首屏分流提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/chat/TaskLauncher.test.ts` 已通过，1 个测试文件、11 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `cd frontend && npm run smoke:ui` 已通过。
+- `cd frontend && npm run smoke:interaction-polish` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:20001 -Build` 验证；服务启动后 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认编码模式仍显示“把当前任务推进到底”、编码快捷入口和编码 placeholder；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-agent-coding-launcher-20260704-1510.png`。
+- Playwright 桌面截图已确认日常模式显示“先把事情说清楚”、日常快捷入口和日常 placeholder，left panel 不渲染、main 宽度为 1440px、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-agent-daily-launcher-20260704-1510.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 工作模式和用户偏好入口
 
 #### Completed

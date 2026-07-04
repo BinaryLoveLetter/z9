@@ -2,6 +2,7 @@ import { ImagePlus, Send, Square, X } from 'lucide-react'
 import { memo } from 'react'
 import type { RefObject } from 'react'
 import type { ChatImageAttachment } from '../../../store/chatStore'
+import { useSettingsStore } from '../../../store/settingsStore'
 import { useTranslation } from '../../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../../utils/shortcuts'
 
@@ -36,6 +37,7 @@ function ComposerInputBar({
 }: ComposerInputBarProps) {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
+  const workMode = useSettingsStore((s) => s.workMode)
   const canSend = Boolean(value.trim() || attachments.length > 0 || hasOpenTabs)
   const emptyComposer = messageCount === 0 && !hasOpenTabs
   const statusText = disabled
@@ -53,7 +55,7 @@ function ComposerInputBar({
       ? t('chat.placeholder.editing').replace('{shortcut}', formatShortcut(shortcuts.sendMessage))
       : messageCount > 0
         ? t('chat.placeholder.continue')
-        : t('chat.placeholder')
+        : t(workMode === 'daily' ? 'chat.placeholder.daily' : 'chat.placeholder')
 
   return (
     <div

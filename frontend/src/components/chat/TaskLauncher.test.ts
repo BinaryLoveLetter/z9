@@ -5,6 +5,7 @@ import {
   isTaskInlineActionEmphasized,
   prioritizeTaskInlineActions,
   taskActionTitle,
+  taskDailyActions,
   taskInlineActions,
   taskLauncherTemplates,
   taskWorkbenchActions,
@@ -67,6 +68,18 @@ describe('taskLauncherTemplates', () => {
     expect(taskWorkbenchActions.find((item) => item.labelKey === 'task.snapshotReview')?.tab).toBe('snapshot')
     expect(t('task.prompt.snapshotReview')).toContain('只读恢复计划')
     expect(t('task.prompt.snapshotReview')).toContain('不要执行自动恢复或回滚')
+  })
+
+  it('keeps daily mode starters conversational instead of coding-first', () => {
+    expect(taskDailyActions.map((item) => item.labelKey)).toEqual([
+      'task.dailyClarify',
+      'task.dailySummarize',
+      'task.dailyPlan',
+      'task.dailyReview',
+    ])
+    expect(t('task.dailyTitle')).toContain('说清楚')
+    expect(t('task.prompt.dailyReview')).toContain('先不要动代码')
+    expect(taskDailyActions.every((item) => item.tab === undefined)).toBe(true)
   })
 
   it('keeps inline task actions focused on the running conversation loop', () => {
