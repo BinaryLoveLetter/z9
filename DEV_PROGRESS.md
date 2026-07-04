@@ -2,6 +2,41 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 日常模式说明文案降噪
+
+#### Completed
+
+- 按用户反馈处理“解释性语句太多”的问题，把日常模式从说明型空态改成动作型空态。
+- 日常模式首屏不再显示长说明段落，只保留“日常模式”和“想处理什么？”。
+- 日常快捷入口压成短动词：梳理、总结、计划、复盘；首屏不再展示每个动作的解释描述。
+- 日常模式隐藏“更多”里的编码任务模板，避免日常入口再次露出编码工作流。
+- 更新中英文 i18n 和 `TaskLauncher` 单测，锁住日常入口短文案。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成日常模式真实分流后的文案降噪。
+- 最新完成：日常模式说明文案降噪。
+- 计划项状态：本轮 5 项已完成：文案审计、首屏说明隐藏、动作短词化、日常模式隐藏编码模板、截图与门禁复核。
+- 下一步：继续检查日常模式布局比例，尤其是主按钮宽度、首屏垂直位置和输入区距离。
+- Commit status：本记录随日常模式说明文案降噪提交。
+
+#### Verification
+
+- `cd frontend && npm test -- src/components/chat/TaskLauncher.test.ts` 已通过，1 个测试文件、11 个测试通过。
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `cd frontend && npm run smoke:ui` 已通过。
+- `cd frontend && npm run smoke:interaction-polish` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:20002 -Build` 验证；`/ping` 返回 `ok`。
+- Playwright 桌面截图已确认日常模式不再出现旧说明文案和“更多”按钮，四个入口为梳理、总结、计划、复盘，main 宽度为 1440px、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-agent-daily-quiet-final-20260704-1533.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 日常模式首屏分流
 
 #### Completed

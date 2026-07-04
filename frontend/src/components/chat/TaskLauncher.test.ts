@@ -77,7 +77,13 @@ describe('taskLauncherTemplates', () => {
       'task.dailyPlan',
       'task.dailyReview',
     ])
-    expect(t('task.dailyTitle')).toContain('说清楚')
+    expect(t('task.dailyTitle')).toContain('处理')
+    expect([
+      t('task.dailyClarify'),
+      t('task.dailySummarize'),
+      t('task.dailyPlan'),
+      t('task.dailyReview'),
+    ].every((label) => label.length <= 2)).toBe(true)
     expect(t('task.prompt.dailyReview')).toContain('先不要动代码')
     expect(taskDailyActions.every((item) => item.tab === undefined)).toBe(true)
   })

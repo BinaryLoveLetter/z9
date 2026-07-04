@@ -136,7 +136,8 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
     desc: t(descKey),
     tab,
   })), [t])
-  const launcherActions = workMode === 'daily' ? dailyActions : workbenchActions
+  const isDailyMode = workMode === 'daily'
+  const launcherActions = isDailyMode ? dailyActions : workbenchActions
   const primaryAction = useMemo(
     () => launcherActions.find((action) => action.labelKey === 'task.continue' || action.labelKey === 'task.dailyClarify') ?? launcherActions[0],
     [launcherActions],
@@ -145,6 +146,11 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
     () => launcherActions.filter((action) => action !== primaryAction),
     [launcherActions, primaryAction],
   )
+  const launcherTitle = t(isDailyMode ? 'task.dailyTitle' : 'task.workbenchTitle')
+  const launcherHint = isDailyMode ? '' : t('task.workbenchHint')
+  const launcherModeHint = isDailyMode ? '' : t('task.workbenchSafeMode')
+  const showActionDescriptions = !isDailyMode
+  const showMoreTemplates = !isDailyMode && secondaryTemplates.length > 0
 
   const selectTemplate = useCallback((template: { labelKey: TranslationKey; label: string; prompt: string }) => {
     setInput(template.prompt)
@@ -180,15 +186,21 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mb-3 sm:text-xs" style={{ color: 'var(--text2)' }}>
           <Activity size={12} style={{ color: 'var(--accent)' }} />
           <span>{t(workMode === 'daily' ? 'task.dailyEyebrow' : 'task.launcherEyebrow')}</span>
-          <span className="h-1 w-1 rounded-full" style={{ background: 'var(--border)' }} />
-          <span>{t(workMode === 'daily' ? 'task.dailyModeHint' : 'task.workbenchSafeMode')}</span>
+          {launcherModeHint && (
+            <>
+              <span className="h-1 w-1 rounded-full" style={{ background: 'var(--border)' }} />
+              <span>{launcherModeHint}</span>
+            </>
+          )}
         </div>
         <h1 id="task-workbench-title" className="text-[19px] font-semibold leading-tight text-balance sm:text-[26px]" style={{ color: 'var(--text)' }}>
-          {t(workMode === 'daily' ? 'task.dailyTitle' : 'task.workbenchTitle')}
+          {launcherTitle}
         </h1>
-        <p className="mt-2 max-w-[58ch] text-[13px] leading-5 text-pretty sm:text-sm sm:leading-relaxed" style={{ color: 'var(--text2)' }}>
-          {t(workMode === 'daily' ? 'task.dailyHint' : 'task.workbenchHint')}
-        </p>
+        {launcherHint && (
+          <p className="mt-2 max-w-[58ch] text-[13px] leading-5 text-pretty sm:text-sm sm:leading-relaxed" style={{ color: 'var(--text2)' }}>
+            {launcherHint}
+          </p>
+        )}
 
         {primaryAction && (
           <button
@@ -196,17 +208,19 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
             onClick={() => selectWorkbenchAction(primaryAction)}
             className="ui-panel ui-focus-ring group mt-4 flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-[background-color,border-color,transform] hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99] sm:mt-5 sm:gap-3 sm:px-3.5 sm:py-3"
             style={{ color: 'var(--text)' }}
-            aria-label={taskActionTitle(primaryAction.label, primaryAction.desc)}
-            title={taskActionTitle(primaryAction.label, primaryAction.desc)}
+            aria-label={showActionDescriptions ? taskActionTitle(primaryAction.label, primaryAction.desc) : primaryAction.label}
+            title={showActionDescriptions ? taskActionTitle(primaryAction.label, primaryAction.desc) : primaryAction.label}
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md sm:h-9 sm:w-9" style={{ background: 'var(--accent)', color: '#fff' }}>
               <primaryAction.Icon size={15} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold leading-snug">{primaryAction.label}</span>
-              <span className="mt-0.5 block truncate text-xs" style={{ color: 'var(--text2)' }}>
-                {primaryAction.desc}
-              </span>
+              {showActionDescriptions && (
+                <span className="mt-0.5 block truncate text-xs" style={{ color: 'var(--text2)' }}>
+                  {primaryAction.desc}
+                </span>
+              )}
             </span>
           </button>
         )}
@@ -219,7 +233,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
               label={label}
               labelKey={labelKey}
               prompt={prompt}
-              desc={desc}
+              desc={showActionDescriptions ? desc : ''}
               tab={tab}
               onSelect={selectWorkbenchAction}
             />
@@ -227,17 +241,19 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:mt-3">
-          <button
-            type="button"
-            onClick={() => setMoreOpen((value) => !value)}
-            aria-expanded={moreOpen}
-            aria-controls={morePanelId}
-            className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ color: 'var(--text2)' }}
-          >
-            {t('context.more')}
-            <ChevronDown size={12} className="transition-transform" style={{ transform: moreOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
-          </button>
+          {showMoreTemplates && (
+            <button
+              type="button"
+              onClick={() => setMoreOpen((value) => !value)}
+              aria-expanded={moreOpen}
+              aria-controls={morePanelId}
+              className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
+              style={{ color: 'var(--text2)' }}
+            >
+              {t('context.more')}
+              <ChevronDown size={12} className="transition-transform" style={{ transform: moreOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
+            </button>
+          )}
           {onOpenProject && (
             <button
               type="button"
@@ -250,7 +266,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
             </button>
           )}
         </div>
-        {moreOpen && (
+        {showMoreTemplates && moreOpen && (
           <div id={morePanelId} className="mt-1.5 flex flex-wrap gap-1.5">
             {secondaryTemplates.map(({ Icon, labelKey, label, prompt }) => (
               <button
