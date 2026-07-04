@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft, ChevronDown } from 'lucide-react'
-import { useSettingsStore } from '../../store/settingsStore'
+import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft, ChevronDown, Code2, MessageCircle } from 'lucide-react'
+import { useSettingsStore, type WorkMode } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useTranslation } from '../../i18n'
@@ -114,6 +114,7 @@ function Header() {
         </button>
       )}
       <div className="app-header-right">
+        {!isMobile && <WorkModeSwitch />}
         <StatusDot />
         {!isMobile && <ModelSelector />}
         {isMobile && (
@@ -165,6 +166,38 @@ const MODEL_PRESETS = [
   { id: 'claude-opus-4-20250514', label: 'Claude Opus' },
   { id: 'gpt-4o', label: 'GPT-4o' },
 ]
+
+const WORK_MODE_OPTIONS: { mode: WorkMode; icon: typeof Code2; label: 'header.workModeCoding' | 'header.workModeDaily' }[] = [
+  { mode: 'coding', icon: Code2, label: 'header.workModeCoding' },
+  { mode: 'daily', icon: MessageCircle, label: 'header.workModeDaily' },
+]
+
+const WorkModeSwitch = memo(function WorkModeSwitch() {
+  const { t } = useTranslation()
+  const workMode = useSettingsStore((s) => s.workMode)
+  const setWorkMode = useSettingsStore((s) => s.setWorkMode)
+
+  return (
+    <div className="app-mode-switch" role="group" aria-label={t('header.workMode')}>
+      {WORK_MODE_OPTIONS.map(({ mode, icon: Icon, label }) => {
+        const active = workMode === mode
+        return (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setWorkMode(mode)}
+            className="ui-focus-ring"
+            title={t(label)}
+          >
+            <Icon size={13} />
+            <span>{t(label)}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+})
 
 const ModelSelector = memo(function ModelSelector() {
   const { t } = useTranslation()

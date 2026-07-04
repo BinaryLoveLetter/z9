@@ -4,6 +4,7 @@ import {
   RIGHT_PANEL_LAYOUT_VERSION,
   RIGHT_PANEL_LAYOUT_VERSION_KEY,
   RIGHT_PANEL_VISIBLE_KEY,
+  WORK_MODE_KEY,
   useSettingsStore,
 } from './settingsStore'
 
@@ -26,6 +27,7 @@ beforeEach(() => {
   localStorage.clear()
   // Reset to defaults
   useSettingsStore.setState({
+    workMode: 'coding',
     theme: 'dark',
     zenMode: false,
     workbenchEnabled: true,
@@ -75,6 +77,14 @@ describe('settingsStore layout toggles', () => {
     expect(useSettingsStore.getState().workbenchEnabled).toBe(false)
     useSettingsStore.getState().toggleWorkbench()
     expect(useSettingsStore.getState().workbenchEnabled).toBe(true)
+  })
+
+  it('toggleWorkbench exits daily mode when opening the workbench', () => {
+    useSettingsStore.setState({ workMode: 'daily', workbenchEnabled: false })
+    useSettingsStore.getState().toggleWorkbench()
+    expect(useSettingsStore.getState().workbenchEnabled).toBe(true)
+    expect(useSettingsStore.getState().workMode).toBe('coding')
+    expect(localStorage.getItem(WORK_MODE_KEY)).toBe('coding')
   })
 
   it('toggleLeftPanel flips leftPanelVisible', () => {
@@ -132,8 +142,9 @@ describe('settingsStore sidebar', () => {
   })
 
   it('openWorkbenchPanel explicitly opens the right inspector tab', () => {
-    useSettingsStore.setState({ workbenchEnabled: false, rightPanelVisible: false, sidebarTab: 'sessions' })
+    useSettingsStore.setState({ workMode: 'daily', workbenchEnabled: false, rightPanelVisible: false, sidebarTab: 'sessions' })
     useSettingsStore.getState().openWorkbenchPanel('diagnostics')
+    expect(useSettingsStore.getState().workMode).toBe('coding')
     expect(useSettingsStore.getState().workbenchEnabled).toBe(true)
     expect(useSettingsStore.getState().rightPanelVisible).toBe(true)
     expect(useSettingsStore.getState().sidebarTab).toBe('diagnostics')
@@ -142,6 +153,46 @@ describe('settingsStore sidebar', () => {
 })
 
 describe('settingsStore preferences', () => {
+  it('setWorkMode daily stores the mode and hides coding panels', () => {
+    useSettingsStore.setState({
+      workMode: 'coding',
+      workbenchEnabled: true,
+      leftPanelVisible: true,
+      rightPanelVisible: true,
+      terminalVisible: true,
+      mobileSidebarOpen: true,
+      mobileInspectorOpen: true,
+    })
+    useSettingsStore.getState().setWorkMode('daily')
+    expect(useSettingsStore.getState().workMode).toBe('daily')
+    expect(useSettingsStore.getState().workbenchEnabled).toBe(false)
+    expect(useSettingsStore.getState().leftPanelVisible).toBe(false)
+    expect(useSettingsStore.getState().rightPanelVisible).toBe(false)
+    expect(useSettingsStore.getState().terminalVisible).toBe(false)
+    expect(useSettingsStore.getState().mobileSidebarOpen).toBe(false)
+    expect(useSettingsStore.getState().mobileInspectorOpen).toBe(false)
+    expect(localStorage.getItem(WORK_MODE_KEY)).toBe('daily')
+  })
+
+  it('setWorkMode coding restores the coding workbench shell', () => {
+    localStorage.setItem(RIGHT_PANEL_LAYOUT_VERSION_KEY, RIGHT_PANEL_LAYOUT_VERSION)
+    localStorage.setItem(RIGHT_PANEL_VISIBLE_KEY, 'true')
+    useSettingsStore.setState({
+      workMode: 'daily',
+      workbenchEnabled: false,
+      leftPanelVisible: false,
+      rightPanelVisible: false,
+      zenMode: true,
+    })
+    useSettingsStore.getState().setWorkMode('coding')
+    expect(useSettingsStore.getState().workMode).toBe('coding')
+    expect(useSettingsStore.getState().workbenchEnabled).toBe(true)
+    expect(useSettingsStore.getState().leftPanelVisible).toBe(true)
+    expect(useSettingsStore.getState().rightPanelVisible).toBe(true)
+    expect(useSettingsStore.getState().zenMode).toBe(false)
+    expect(localStorage.getItem(WORK_MODE_KEY)).toBe('coding')
+  })
+
   it('toggleDesktopNotify flips value', () => {
     useSettingsStore.setState({ desktopNotify: true })
     useSettingsStore.getState().toggleDesktopNotify()

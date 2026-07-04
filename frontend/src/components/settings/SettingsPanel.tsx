@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch, KeyRound, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
-import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
+import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch, KeyRound, RefreshCw, CheckCircle2, AlertTriangle, Code2, MessageCircle, SlidersHorizontal } from 'lucide-react'
+import { useSettingsStore, type ApprovalMode, type WorkMode } from '../../store/settingsStore'
 import { fetchWithAuth, logoutAuthSession } from '../../services/auth'
 import { useTranslation, type Locale, type TranslationKey } from '../../i18n'
 import { withTraceHeader } from '../../utils/trace'
@@ -37,7 +37,6 @@ const toggles: ToggleDef[] = [
   { key: 'healthReportEnabled', labelKey: 'settings.healthReport', descKey: 'settings.healthReportDesc', icon: Monitor, category: 'features' },
   { key: 'digestEnabled', labelKey: 'settings.digest', descKey: 'settings.digestDesc', icon: Settings, category: 'features' },
   { key: 'contextHintsEnabled', labelKey: 'settings.contextHints', descKey: 'settings.contextHintsDesc', icon: Eye, category: 'features' },
-  { key: 'verboseTools', labelKey: 'settings.verboseTools', descKey: 'settings.verboseToolsDesc', icon: Eye, category: 'features' },
   { key: 'diffEditorEnabled', labelKey: 'settings.diffEditor', descKey: 'settings.diffEditorDesc', icon: GitBranch, category: 'features' },
   { key: 'onboardingEnabled', labelKey: 'settings.onboarding', descKey: 'settings.onboardingDesc', icon: Sparkles, category: 'features' },
   { key: 'contextMenuEnabled', labelKey: 'settings.contextMenu', descKey: 'settings.contextMenuDesc', icon: Monitor, category: 'features' },
@@ -49,6 +48,11 @@ const approvalModes: { mode: ApprovalMode; labelKey: TranslationKey; descKey: Tr
   { mode: 'manual', labelKey: 'settings.approval.manual', descKey: 'settings.approval.manualDesc' },
   { mode: 'review-only', labelKey: 'settings.approval.review', descKey: 'settings.approval.reviewDesc' },
   { mode: 'auto', labelKey: 'settings.approval.auto', descKey: 'settings.approval.autoDesc' },
+]
+
+const workModeOptions: { mode: WorkMode; icon: typeof Code2; labelKey: TranslationKey; descKey: TranslationKey }[] = [
+  { mode: 'coding', icon: Code2, labelKey: 'settings.workMode.coding', descKey: 'settings.workMode.codingDesc' },
+  { mode: 'daily', icon: MessageCircle, labelKey: 'settings.workMode.daily', descKey: 'settings.workMode.dailyDesc' },
 ]
 
 interface ModelSettingsStatus {
@@ -373,7 +377,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
       style={{ background: 'rgba(0,0,0,0.5)' }}
       onClick={onClose}
     >
-      <div className="w-[520px] max-h-[85vh] rounded-xl overflow-hidden shadow-2xl flex flex-col" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
+      <div className="w-[640px] max-w-[calc(100vw-2rem)] max-h-[85vh] rounded-xl overflow-hidden shadow-2xl flex flex-col" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <Settings size={16} style={{ color: 'var(--accent)' }} />
@@ -392,13 +396,13 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
           <Section icon={Monitor} title={t('settings.appearance')}>
             <div className="mb-2">
               <div className="mb-1.5 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.language')}</div>
-              <div className="flex items-center gap-2">
+              <div className="settings-segment-row">
                 {(['zh', 'en'] as Locale[]).map((item) => (
                   <button key={item}
                     type="button"
                     aria-pressed={locale === item}
                     onClick={() => setLocale(item)}
-                    className="flex-1 px-3 py-2 rounded text-xs transition-colors"
+                    className="settings-segment-button ui-focus-ring"
                     style={{
                       background: locale === item ? 'var(--accent)' : 'var(--bg3)',
                       color: locale === item ? '#fff' : 'var(--text2)',
@@ -408,13 +412,15 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
                 ))}
               </div>
             </div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="mt-3 mb-2">
+              <div className="mb-1.5 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.theme')}</div>
+              <div className="settings-segment-row">
                 {(['dark', 'light'] as const).map((themeOption) => (
                   <button key={themeOption}
                     type="button"
                     aria-pressed={store.theme === themeOption}
                     onClick={() => store.theme !== themeOption && store.toggleTheme()}
-                    className="flex-1 px-3 py-2 rounded text-xs transition-colors"
+                    className="settings-segment-button ui-focus-ring"
                   style={{
                     background: store.theme === themeOption ? 'var(--accent)' : 'var(--bg3)',
                     color: store.theme === themeOption ? '#fff' : 'var(--text2)',
@@ -422,17 +428,58 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
                   {themeOption === 'dark' ? t('settings.dark') : t('settings.light')}
                 </button>
               ))}
+              </div>
             </div>
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <Bell size={13} style={{ color: store.desktopNotify ? 'var(--accent)' : 'var(--text2)' }} />
-              <span className="text-xs flex-1" style={{ color: store.desktopNotify ? 'var(--text)' : 'var(--text2)' }}>{t('settings.desktopNotify')}</span>
-              <ToggleSwitch checked={store.desktopNotify} onChange={() => store.toggleDesktopNotify()} />
-            </label>
             <label className="flex items-center gap-2.5 cursor-pointer mt-2">
               <Monitor size={13} style={{ color: store.themeAuto ? 'var(--accent)' : 'var(--text2)' }} />
               <span className="text-xs flex-1" style={{ color: store.themeAuto ? 'var(--text)' : 'var(--text2)' }}>{t('settings.themeAuto')}</span>
               <ToggleSwitch checked={store.themeAuto} onChange={() => store.setThemeAuto(!store.themeAuto)} />
             </label>
+          </Section>
+
+          <Section icon={SlidersHorizontal} title={t('settings.preferences')}>
+            <div className="mb-2">
+              <div className="mb-1.5 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.workMode')}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {workModeOptions.map(({ mode, icon: Icon, labelKey, descKey }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={store.workMode === mode}
+                    onClick={() => store.setWorkMode(mode)}
+                    className="settings-mode-option ui-focus-ring"
+                    style={{
+                      background: store.workMode === mode ? 'color-mix(in srgb, var(--accent) 14%, var(--bg3))' : 'var(--bg3)',
+                      borderColor: store.workMode === mode ? 'color-mix(in srgb, var(--accent) 28%, var(--border))' : 'var(--border)',
+                    }}
+                  >
+                    <span className="settings-mode-icon" style={{ color: store.workMode === mode ? 'var(--accent)' : 'var(--text2)' }}>
+                      <Icon size={14} />
+                    </span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block text-xs font-medium" style={{ color: 'var(--text)' }}>{t(labelKey)}</span>
+                      <span className="block text-[10px] leading-snug" style={{ color: 'var(--text2)' }}>{t(descKey)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-0.5">
+              <ToggleRow
+                icon={Bell}
+                label={t('settings.desktopNotify')}
+                desc={t('settings.desktopNotifyDesc')}
+                checked={store.desktopNotify}
+                onChange={() => store.toggleDesktopNotify()}
+              />
+              <ToggleRow
+                icon={Eye}
+                label={t('settings.verboseTools')}
+                desc={t('settings.verboseToolsDesc')}
+                checked={store.verboseTools}
+                onChange={() => store.toggleVerboseTools()}
+              />
+            </div>
           </Section>
 
           <Section icon={KeyRound} title={t('settings.model')}>

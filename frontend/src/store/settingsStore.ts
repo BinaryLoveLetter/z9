@@ -4,9 +4,12 @@ import { withTraceHeader } from '../utils/trace'
 import { fetchWithAuth } from '../services/auth'
 
 export type ApprovalMode = 'manual' | 'review-only' | 'auto'
+export type WorkMode = 'coding' | 'daily'
 type Theme = 'dark' | 'light'
 
 interface SettingsState {
+  // Work mode
+  workMode: WorkMode
   // Appearance
   theme: Theme
   themeAuto: boolean
@@ -63,6 +66,7 @@ interface SettingsState {
   toggleZenMode: () => void
   toggleDesktopNotify: () => void
   toggleVerboseTools: () => void
+  setWorkMode: (mode: WorkMode) => void
   setSidebarTab: (tab: string) => void
   openWorkbenchPanel: (tab: string) => void
   setMobileSidebarOpen: (v: boolean) => void
@@ -78,6 +82,11 @@ interface SettingsState {
 export const RIGHT_PANEL_VISIBLE_KEY = 'alaric-right-panel-visible'
 export const RIGHT_PANEL_LAYOUT_VERSION_KEY = 'alaric-right-panel-layout-version'
 export const RIGHT_PANEL_LAYOUT_VERSION = 'hidden-default-v1'
+export const WORK_MODE_KEY = 'alaric-work-mode'
+
+function readWorkMode(): WorkMode {
+  return readString(WORK_MODE_KEY, 'coding') === 'daily' ? 'daily' : 'coding'
+}
 
 export function readInitialRightPanelVisible(): boolean {
   if (readString(RIGHT_PANEL_LAYOUT_VERSION_KEY) !== RIGHT_PANEL_LAYOUT_VERSION) {
@@ -122,13 +131,16 @@ function readTheme(): Theme {
   return readString('alaric-theme', 'dark') === 'light' ? 'light' : 'dark'
 }
 
+const initialWorkMode = readWorkMode()
+
 export const useSettingsStore = create<SettingsState>((set) => ({
   // Appearance / Layout — local only (no server sync needed)
+  workMode: initialWorkMode,
   theme: readTheme(),
   themeAuto: readString('alaric-theme-auto') === 'true',
-  workbenchEnabled: readString('alaric-workbench-enabled', 'true') !== 'false',
-  leftPanelVisible: readString('alaric-left-panel-visible', 'true') !== 'false',
-  rightPanelVisible: readInitialRightPanelVisible(),
+  workbenchEnabled: initialWorkMode === 'daily' ? false : readString('alaric-workbench-enabled', 'true') !== 'false',
+  leftPanelVisible: initialWorkMode === 'daily' ? false : readString('alaric-left-panel-visible', 'true') !== 'false',
+  rightPanelVisible: initialWorkMode === 'daily' ? false : readInitialRightPanelVisible(),
   inspectorCollapsed: readString('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
@@ -152,19 +164,22 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     set((s) => {
       const next = !s.workbenchEnabled
       writeString('alaric-workbench-enabled', String(next))
-      return { workbenchEnabled: next }
+      if (next) writeString(WORK_MODE_KEY, 'coding')
+      return { workbenchEnabled: next, workMode: next ? 'coding' : s.workMode }
     }),
   toggleLeftPanel: () =>
     set((s) => {
       const next = !s.leftPanelVisible
       writeString('alaric-left-panel-visible', String(next))
-      return { leftPanelVisible: next }
+      if (next) writeString(WORK_MODE_KEY, 'coding')
+      return { leftPanelVisible: next, workMode: next ? 'coding' : s.workMode }
     }),
   toggleRightPanel: () =>
     set((s) => {
       const next = !s.rightPanelVisible
       writeString(RIGHT_PANEL_VISIBLE_KEY, String(next))
-      return { rightPanelVisible: next }
+      if (next) writeString(WORK_MODE_KEY, 'coding')
+      return { rightPanelVisible: next, workMode: next ? 'coding' : s.workMode }
     }),
   toggleInspector: () =>
     set((s) => {
@@ -175,12 +190,37 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   toggleZenMode: () => set((s) => ({ zenMode: !s.zenMode })),
   toggleDesktopNotify: () => set((s) => ({ desktopNotify: !s.desktopNotify })),
   toggleVerboseTools: () => set((s) => ({ verboseTools: !s.verboseTools })),
+  setWorkMode: (mode) =>
+    set(() => {
+      writeString(WORK_MODE_KEY, mode)
+      if (mode === 'daily') {
+        return {
+          workMode: mode,
+          workbenchEnabled: false,
+          leftPanelVisible: false,
+          rightPanelVisible: false,
+          terminalVisible: false,
+          mobileSidebarOpen: false,
+          mobileInspectorOpen: false,
+        }
+      }
+      writeString('alaric-workbench-enabled', 'true')
+      writeString('alaric-left-panel-visible', 'true')
+      return {
+        workMode: mode,
+        workbenchEnabled: true,
+        leftPanelVisible: true,
+        rightPanelVisible: readInitialRightPanelVisible(),
+        zenMode: false,
+      }
+    }),
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
   openWorkbenchPanel: (tab) =>
     set(() => {
+      writeString(WORK_MODE_KEY, 'coding')
       writeString('alaric-workbench-enabled', 'true')
       writeString(RIGHT_PANEL_VISIBLE_KEY, 'true')
-      return { workbenchEnabled: true, rightPanelVisible: true, sidebarTab: tab }
+      return { workMode: 'coding', workbenchEnabled: true, rightPanelVisible: true, sidebarTab: tab }
     }),
   setMobileSidebarOpen: (v) => set(() => ({ mobileSidebarOpen: v, mobileInspectorOpen: false })),
   setMobileInspectorOpen: (v) => set(() => ({ mobileInspectorOpen: v, mobileSidebarOpen: false })),

@@ -2,6 +2,44 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-04 - 工作模式和用户偏好入口
+
+#### Completed
+
+- 参考 Codex 的使用分层，新增本地 `workMode`：编码模式和日常模式。
+- 顶栏新增编码 / 日常分段切换；编码模式保留工作台入口，日常模式会收起左侧、右侧、终端和移动抽屉，让主对话区铺满。
+- 设置面板新增“用户偏好”分组，把工作模式、桌面通知和详细工具输出放在同一入口里。
+- 设置面板宽度从 520px 调整到 640px，并为语言 / 主题分段控件补稳定高度，避免偏好区加入后显得拥挤。
+- `settingsStore` 补齐本地持久化和单元测试，确保模式切换会保存到 localStorage，并能恢复编码工作台外壳。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，完成输入区 focus 降噪后的模式分层和用户偏好入口。
+- 最新完成：工作模式和用户偏好入口。
+- 计划项状态：本轮 5 项已完成：模式状态、顶栏入口、设置偏好分组、截图交互验证、前端与 Agent 门禁复核。
+- 下一步：继续把“日常模式”的首屏文案和快捷动作再降噪，或把移动端设置面板单独优化为更舒适的 sheet。
+- Commit status：本记录随工作模式和用户偏好入口提交。
+
+#### Verification
+
+- `cd frontend && npm run lint` 已通过。
+- `cd frontend && npm test -- src/store/settingsStore.test.ts` 已通过，1 个测试文件、18 个测试通过。
+- `cd frontend && npm run build:embed` 已通过，并同步前端构建到 Go 嵌入资源。
+- `cd frontend && npm run smoke:ui` 已通过。
+- `cd frontend && npm run smoke:interaction-polish` 已通过。
+- 本地 Web 使用 `scripts\dev-web.ps1 -Addr 127.0.0.1:20000 -Build` 验证；`curl.exe --noproxy "*"` 直连 `/ping` 返回 `ok`。
+- Playwright 桌面截图已确认编码模式顶栏显示编码 / 日常切换、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-work-mode-coding-final3-20260704-1505.png`。
+- Playwright 桌面截图已确认日常模式下 left panel 不渲染、main 宽度为 1440px、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-work-mode-daily-final3-20260704-1505.png`。
+- Playwright 设置截图已确认设置面板宽 640px、语言 / 主题按钮高度 32px、编码 / 日常模式卡片状态正确、无 console error、无 failed request；截图保存到本机 `%USERPROFILE%\Pictures\Screenshots` 目录，文件名为 `alaric-user-preferences-final3-20260704-1505.png`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 已通过，影响范围为 Frontend/web UI。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显私密值。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过，1111 项 pass、0 review、0 block。
+- `git diff --check` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只记录命令、状态、截图路径和脱敏摘要，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、权限线载荷或完整 stdout/stderr。
+
 ### 2026-07-04 - 输入区 focus 降噪
 
 #### Completed
