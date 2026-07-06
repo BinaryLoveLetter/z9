@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-06 - ACP runner preflight gate tests 分面拆分
+
+#### Completed
+
+- 推进 ARC-02 第二十八刀：保持 `internal/acp` 同 package 和测试行为不变，把 `server_test.go` 中 `TestACPRunnerPreflightGateReportsBlockedReadiness` 和 `TestACPRunnerPreflightGateRejectsUnknownOrMismatchedRun` 拆到 focused test 文件。
+- 新增 `internal/acp/runner_preflight_gate_test.go`，承接 runner preflight gate 的 blocked readiness 聚合断言、redaction / no-store / no-execute 边界和 unknown / mismatched run 错误路径。
+- 同步 `scripts/agent-regression-check.ps1` 中 2 个 runner preflight gate marker 的路径，确保迁移后 regression 仍检查同一 Interface 事实。
+- 保持 runner preflight gate 的 no-model-runner / no-tool-runner / no-prompt-execution / no-tool-execution / no-file-write / no-runner-input-storage / no-event-content-storage 约束不变。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP runner preflight gate focused tests 分面，`server_test.go` 不再承载 preflight gate 聚合测试。
+- 下一步：优先拆 `server_test.go` 中剩余 session/cancel/update adapter 测试，或转入 `server.go` 中对应辅助逻辑拆分，继续保持同 package 和行为不变。
+- Commit status：本记录随 ACP runner preflight gate tests 分面拆分提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过：1111 pass / 0 review / 0 block。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，并确认本次影响面集中在 Go backend/packages、Local automation scripts 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过，secret scan 未发现明显敏感信息。
+- `git diff --check` 已通过；仅有 Git CRLF 归一化提示，无 whitespace error。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只移动测试位置和更新 marker / 中文进度，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、runner input、runner output、event mapping content、model input、tool input 或完整 stdout/stderr。
+
 ### 2026-07-06 - ACP prompt turn run registry retention purge audit export archive publish review final review follow-up final follow-up tests 分面收尾
 
 #### Completed
