@@ -1,0 +1,4768 @@
+package acp
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+func newReadyPromptRunnerResponseDispatchQuarantineRequest() ACPPromptRunnerResponseDispatchQuarantineRequest {
+	return ACPPromptRunnerResponseDispatchQuarantineRequest{
+		ACPPromptRunnerAdapterResultQuarantineRequest: ACPPromptRunnerAdapterResultQuarantineRequest{
+			ACPPromptRunnerAdapterInvocationQuarantineRequest: ACPPromptRunnerAdapterInvocationQuarantineRequest{
+				ACPPromptRunnerAdapterWiringProofRequest: ACPPromptRunnerAdapterWiringProofRequest{
+					ACPPromptRunnerControlledActivationEntryRequest: ACPPromptRunnerControlledActivationEntryRequest{
+						ACPPromptRunnerOperatorEnablementChecklistRequest: ACPPromptRunnerOperatorEnablementChecklistRequest{
+							ACPPromptRunnerRealRunActivationRehearsalGateRequest: ACPPromptRunnerRealRunActivationRehearsalGateRequest{
+								ACPPromptRunnerRealRunReadinessReviewRequest: ACPPromptRunnerRealRunReadinessReviewRequest{
+									KillSwitchConfigState:               "off",
+									ActivationSwitchEnabled:             true,
+									ModelRunnerSwitchEnabled:            true,
+									ToolRunnerSwitchEnabled:             true,
+									RollbackSwitchEnabled:               true,
+									ImplementationSwitchEnabled:         true,
+									RollbackPlanReady:                   true,
+									LocalOnlyBoundaryReady:              true,
+									OperatorConfirmationBoundaryReady:   true,
+									TestGateReady:                       true,
+									NoOpHarnessSwitchEnabled:            true,
+									NoOpAdapterWiringReady:              true,
+									NoOpRollbackBindingReady:            true,
+									NoOpAuditBindingReady:               true,
+									NoOpUpdateBindingReady:              true,
+									NoOpCancelBindingReady:              true,
+									NoOpPermissionBoundaryReady:         true,
+									NoOpResultEnvelopeReady:             true,
+									NoOpCompletionPolicyReady:           true,
+									NoOpEventBridgeSwitchEnabled:        true,
+									NoOpEventSequenceReady:              true,
+									NoOpUpdateEnvelopeReady:             true,
+									NoOpCompletionEnvelopeReady:         true,
+									NoOpCancelEnvelopeReady:             true,
+									NoOpUpdateRedactionReady:            true,
+									NoOpCompletionStopReasonReady:       true,
+									NoOpCancelStopReasonReady:           true,
+									NoOpResponseFlushSwitchEnabled:      true,
+									PendingResponseFlushReady:           true,
+									CompletionFlushReady:                true,
+									CancelledFlushReady:                 true,
+									ResponseFlushRedactionReady:         true,
+									ResponseFlushStopReasonReady:        true,
+									ResponseFlushMetaEnvelopeReady:      true,
+									RealRunReadinessReviewSwitchEnabled: true,
+									RegressionGateReady:                 true,
+								},
+								RealRunActivationRehearsalSwitchEnabled: true,
+							},
+							OperatorEnablementChecklistSwitchEnabled: true,
+							OperatorRunbookReady:                     true,
+							OperatorRollbackConfirmationReady:        true,
+							ReleaseReadinessReady:                    true,
+						},
+						ControlledActivationEntrySwitchEnabled: true,
+						ControlledActivationAllowlistReady:     true,
+						ControlledActivationRollbackReady:      true,
+						ControlledActivationGateChainReady:     true,
+					},
+					RunnerAdapterWiringProofSwitchEnabled: true,
+					RunnerAdapterWiringReady:              true,
+					RunnerAdapterRollbackDrillReady:       true,
+					RunnerAdapterFailureEnvelopeReady:     true,
+					RunnerAdapterBoundaryReady:            true,
+				},
+				RunnerAdapterInvocationQuarantineSwitchEnabled: true,
+				RunnerAdapterInvocationQuarantinePolicyReady:   true,
+				RunnerAdapterInvocationAllowlistReady:          true,
+				RunnerAdapterInvocationDryRunEnvelopeReady:     true,
+				RunnerAdapterInvocationResponseBoundaryReady:   true,
+				RunnerAdapterInvocationSideEffectBoundaryReady: true,
+			},
+			RunnerAdapterResultQuarantineSwitchEnabled:  true,
+			RunnerAdapterResultQuarantinePolicyReady:    true,
+			RunnerAdapterResultEnvelopeReady:            true,
+			RunnerAdapterResponseCaptureQuarantineReady: true,
+			RunnerAdapterResultFailureEnvelopeReady:     true,
+			RunnerAdapterResultRedactionReady:           true,
+		},
+		RunnerResponseDispatchQuarantineSwitchEnabled: true,
+		RunnerResponseDispatchQuarantinePolicyReady:   true,
+		RunnerResponseDispatchEnvelopeReady:           true,
+		RunnerClientResponseQuarantineReady:           true,
+		RunnerCompletionHandoffReady:                  true,
+		RunnerResponseDispatchRedactionReady:          true,
+	}
+}
+
+func newResponseDispatchQuarantineRequestForSession(sessionID, runID string) ACPPromptRunnerResponseDispatchQuarantineRequest {
+	return ACPPromptRunnerResponseDispatchQuarantineRequest{
+		ACPPromptRunnerAdapterResultQuarantineRequest: ACPPromptRunnerAdapterResultQuarantineRequest{
+			ACPPromptRunnerAdapterInvocationQuarantineRequest: ACPPromptRunnerAdapterInvocationQuarantineRequest{
+				ACPPromptRunnerAdapterWiringProofRequest: ACPPromptRunnerAdapterWiringProofRequest{
+					ACPPromptRunnerControlledActivationEntryRequest: ACPPromptRunnerControlledActivationEntryRequest{
+						ACPPromptRunnerOperatorEnablementChecklistRequest: ACPPromptRunnerOperatorEnablementChecklistRequest{
+							ACPPromptRunnerRealRunActivationRehearsalGateRequest: ACPPromptRunnerRealRunActivationRehearsalGateRequest{
+								ACPPromptRunnerRealRunReadinessReviewRequest: ACPPromptRunnerRealRunReadinessReviewRequest{
+									SessionID:    sessionID,
+									AdapterRunID: runID,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func newReadyPromptTurnCompletionQuarantineRequest() ACPPromptTurnCompletionQuarantineRequest {
+	return ACPPromptTurnCompletionQuarantineRequest{
+		ACPPromptRunnerResponseDispatchQuarantineRequest: newReadyPromptRunnerResponseDispatchQuarantineRequest(),
+		PromptTurnCompletionQuarantineSwitchEnabled:      true,
+		PromptTurnCompletionQuarantinePolicyReady:        true,
+		PromptTurnCompletionEnvelopeReady:                true,
+		PromptTurnTerminalStopReasonQuarantineReady:      true,
+		PromptTurnCompletionAuditHandoffReady:            true,
+		PromptTurnCompletionRedactionReady:               true,
+	}
+}
+
+func newReadyPromptTurnFinalResponseHandoffRequest() ACPPromptTurnFinalResponseHandoffRequest {
+	return ACPPromptTurnFinalResponseHandoffRequest{
+		ACPPromptTurnCompletionQuarantineRequest:            newReadyPromptTurnCompletionQuarantineRequest(),
+		PromptTurnFinalResponseHandoffSwitchEnabled:         true,
+		PromptTurnFinalResponseHandoffPolicyReady:           true,
+		PromptTurnFinalResponseHandoffEnvelopeReady:         true,
+		PromptTurnFinalResponseSingleResponseGuaranteeReady: true,
+		PromptTurnFinalResponseStopReasonHandoffReady:       true,
+		PromptTurnFinalResponseHandoffRedactionReady:        true,
+	}
+}
+
+func newReadyPromptTurnResponseCommitQuarantineRequest() ACPPromptTurnResponseCommitQuarantineRequest {
+	return ACPPromptTurnResponseCommitQuarantineRequest{
+		ACPPromptTurnFinalResponseHandoffRequest:        newReadyPromptTurnFinalResponseHandoffRequest(),
+		PromptTurnResponseCommitQuarantineSwitchEnabled: true,
+		PromptTurnResponseCommitQuarantinePolicyReady:   true,
+		PromptTurnResponseCommitEnvelopeReady:           true,
+		PromptTurnSingleResponseCommitReady:             true,
+		PromptTurnClientResponseWriteBarrierReady:       true,
+		PromptTurnResponseCommitRedactionReady:          true,
+	}
+}
+
+func newReadyPromptTurnTerminalResponseDeliveryRequest() ACPPromptTurnTerminalResponseDeliveryRequest {
+	return ACPPromptTurnTerminalResponseDeliveryRequest{
+		ACPPromptTurnResponseCommitQuarantineRequest:            newReadyPromptTurnResponseCommitQuarantineRequest(),
+		PromptTurnTerminalResponseDeliverySwitchEnabled:         true,
+		PromptTurnTerminalResponseDeliveryPolicyReady:           true,
+		PromptTurnTerminalResponseEnvelopeReady:                 true,
+		PromptTurnSingleTerminalResponseReady:                   true,
+		PromptTurnClientDeliveryBarrierReady:                    true,
+		PromptTurnTerminalResponseDeliveryRedactionReady:        true,
+		PromptTurnTerminalResponseDeliveryPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnCompletionStateCommitRequest() ACPPromptTurnCompletionStateCommitRequest {
+	return ACPPromptTurnCompletionStateCommitRequest{
+		ACPPromptTurnTerminalResponseDeliveryRequest:         newReadyPromptTurnTerminalResponseDeliveryRequest(),
+		PromptTurnCompletionStateCommitSwitchEnabled:         true,
+		PromptTurnCompletionStateCommitPolicyReady:           true,
+		PromptTurnCompletionStateEnvelopeReady:               true,
+		PromptTurnSingleTerminalCompletionReady:              true,
+		PromptTurnCompletionStatePersistenceBarrierReady:     true,
+		PromptTurnCompletionStateCommitRedactionReady:        true,
+		PromptTurnCompletionStateCommitPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnLifecycleCloseRequest() ACPPromptTurnLifecycleCloseRequest {
+	return ACPPromptTurnLifecycleCloseRequest{
+		ACPPromptTurnCompletionStateCommitRequest:     newReadyPromptTurnCompletionStateCommitRequest(),
+		PromptTurnLifecycleCloseSwitchEnabled:         true,
+		PromptTurnLifecycleClosePolicyReady:           true,
+		PromptTurnLifecycleCloseEnvelopeReady:         true,
+		PromptTurnRunRegistryCloseReady:               true,
+		PromptTurnLifecycleCloseAuditReady:            true,
+		PromptTurnLifecycleCloseRedactionReady:        true,
+		PromptTurnLifecycleClosePayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryFinalizerRequest() ACPPromptTurnRunRegistryFinalizerRequest {
+	return ACPPromptTurnRunRegistryFinalizerRequest{
+		ACPPromptTurnLifecycleCloseRequest:                    newReadyPromptTurnLifecycleCloseRequest(),
+		PromptTurnRunRegistryFinalizerSwitchEnabled:           true,
+		PromptTurnRunRegistryFinalizerPolicyReady:             true,
+		PromptTurnRunRegistryFinalizerEnvelopeReady:           true,
+		PromptTurnRunRegistryFinalizerSingleCloseBarrierReady: true,
+		PromptTurnRunRegistryFinalizerAuditReady:              true,
+		PromptTurnRunRegistryFinalizerRedactionReady:          true,
+		PromptTurnRunRegistryFinalizerPayloadStorageEnabled:   false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryCloseCommitRequest() ACPPromptTurnRunRegistryCloseCommitRequest {
+	return ACPPromptTurnRunRegistryCloseCommitRequest{
+		ACPPromptTurnRunRegistryFinalizerRequest:              newReadyPromptTurnRunRegistryFinalizerRequest(),
+		PromptTurnRunRegistryCloseCommitSwitchEnabled:         true,
+		PromptTurnRunRegistryCloseCommitPolicyReady:           true,
+		PromptTurnRunRegistryCloseCommitEnvelopeReady:         true,
+		PromptTurnRunRegistrySingleCloseCommitReady:           true,
+		PromptTurnRunRegistryCloseCommitAuditReady:            true,
+		PromptTurnRunRegistryCloseCommitRedactionReady:        true,
+		PromptTurnRunRegistryCloseCommitPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryCleanupAuditRequest() ACPPromptTurnRunRegistryCleanupAuditRequest {
+	return ACPPromptTurnRunRegistryCleanupAuditRequest{
+		ACPPromptTurnRunRegistryCloseCommitRequest:             newReadyPromptTurnRunRegistryCloseCommitRequest(),
+		PromptTurnRunRegistryCleanupAuditSwitchEnabled:         true,
+		PromptTurnRunRegistryCleanupAuditPolicyReady:           true,
+		PromptTurnRunRegistryCleanupAuditEnvelopeReady:         true,
+		PromptTurnRunRegistrySingleCleanupAuditReady:           true,
+		PromptTurnRunRegistryCleanupAuditRecordReady:           true,
+		PromptTurnRunRegistryCleanupAuditRedactionReady:        true,
+		PromptTurnRunRegistryCleanupAuditPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPolicyRequest() ACPPromptTurnRunRegistryRetentionPolicyRequest {
+	return ACPPromptTurnRunRegistryRetentionPolicyRequest{
+		ACPPromptTurnRunRegistryCleanupAuditRequest:               newReadyPromptTurnRunRegistryCleanupAuditRequest(),
+		PromptTurnRunRegistryRetentionPolicySwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPolicyReady:                 true,
+		PromptTurnRunRegistryRetentionEnvelopeReady:               true,
+		PromptTurnRunRegistryLocalRetentionBoundaryReady:          true,
+		PromptTurnRunRegistryRetentionAuditSummaryReady:           true,
+		PromptTurnRunRegistryRetentionRedactionReady:              true,
+		PromptTurnRunRegistryRetentionPolicyPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionExpiryReviewRequest() ACPPromptTurnRunRegistryRetentionExpiryReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionExpiryReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPolicyRequest:                  newReadyPromptTurnRunRegistryRetentionPolicyRequest(),
+		PromptTurnRunRegistryRetentionExpiryReviewSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionExpiryReviewReady:                 true,
+		PromptTurnRunRegistryRetentionExpiryEnvelopeReady:               true,
+		PromptTurnRunRegistryRetentionExpiryBoundaryReady:               true,
+		PromptTurnRunRegistryRetentionExpiryAuditReady:                  true,
+		PromptTurnRunRegistryRetentionExpiryRedactionReady:              true,
+		PromptTurnRunRegistryRetentionExpiryReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeRehearsalRequest() ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest{
+		ACPPromptTurnRunRegistryRetentionExpiryReviewRequest:              newReadyPromptTurnRunRegistryRetentionExpiryReviewRequest(),
+		PromptTurnRunRegistryRetentionPurgeRehearsalSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeRehearsalReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeDryRunPlanReady:                true,
+		PromptTurnRunRegistryRetentionPurgeBoundaryReady:                  true,
+		PromptTurnRunRegistryRetentionPurgeAuditReady:                     true,
+		PromptTurnRunRegistryRetentionPurgeRedactionReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeRehearsalPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeCommitRequest() ACPPromptTurnRunRegistryRetentionPurgeCommitRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeCommitRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest:         newReadyPromptTurnRunRegistryRetentionPurgeRehearsalRequest(),
+		PromptTurnRunRegistryRetentionPurgeCommitSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeCommitReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeCommitEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeCommitBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeCommitAuditReady:            true,
+		PromptTurnRunRegistryRetentionPurgeCommitRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeCommitPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditTrailRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeCommitRequest:                newReadyPromptTurnRunRegistryRetentionPurgeCommitRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditTrailSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditTrailReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditTrailEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditTrailBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditTrailRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditTrailRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditTrailPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest:             newReadyPromptTurnRunRegistryRetentionPurgeAuditTrailRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest:                  newReadyPromptTurnRunRegistryRetentionPurgeAuditExportRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest:             newReadyPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest:            newReadyPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest:                  newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest:             newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest:                  newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest:                    newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePayloadStorageEnabled: false,
+	}
+}
+
+func newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequest() ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest:                    newReadyPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest(),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSwitchEnabled:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReady:                 true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalEnvelopeReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBoundaryReady:         true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRecordReady:           true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRedactionReady:        true,
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnCompletionQuarantineRequestForSession(sessionID, runID string) ACPPromptTurnCompletionQuarantineRequest {
+	return ACPPromptTurnCompletionQuarantineRequest{
+		ACPPromptRunnerResponseDispatchQuarantineRequest: newResponseDispatchQuarantineRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnFinalResponseHandoffRequestForSession(sessionID, runID string) ACPPromptTurnFinalResponseHandoffRequest {
+	return ACPPromptTurnFinalResponseHandoffRequest{
+		ACPPromptTurnCompletionQuarantineRequest: newPromptTurnCompletionQuarantineRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnResponseCommitQuarantineRequestForSession(sessionID, runID string) ACPPromptTurnResponseCommitQuarantineRequest {
+	return ACPPromptTurnResponseCommitQuarantineRequest{
+		ACPPromptTurnFinalResponseHandoffRequest: newPromptTurnFinalResponseHandoffRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnTerminalResponseDeliveryRequestForSession(sessionID, runID string) ACPPromptTurnTerminalResponseDeliveryRequest {
+	return ACPPromptTurnTerminalResponseDeliveryRequest{
+		ACPPromptTurnResponseCommitQuarantineRequest: newPromptTurnResponseCommitQuarantineRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnCompletionStateCommitRequestForSession(sessionID, runID string) ACPPromptTurnCompletionStateCommitRequest {
+	return ACPPromptTurnCompletionStateCommitRequest{
+		ACPPromptTurnTerminalResponseDeliveryRequest: newPromptTurnTerminalResponseDeliveryRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnLifecycleCloseRequestForSession(sessionID, runID string) ACPPromptTurnLifecycleCloseRequest {
+	return ACPPromptTurnLifecycleCloseRequest{
+		ACPPromptTurnCompletionStateCommitRequest: newPromptTurnCompletionStateCommitRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryFinalizerRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryFinalizerRequest {
+	return ACPPromptTurnRunRegistryFinalizerRequest{
+		ACPPromptTurnLifecycleCloseRequest: newPromptTurnLifecycleCloseRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryCloseCommitRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryCloseCommitRequest {
+	return ACPPromptTurnRunRegistryCloseCommitRequest{
+		ACPPromptTurnRunRegistryFinalizerRequest: newPromptTurnRunRegistryFinalizerRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryCleanupAuditRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryCleanupAuditRequest {
+	return ACPPromptTurnRunRegistryCleanupAuditRequest{
+		ACPPromptTurnRunRegistryCloseCommitRequest: newPromptTurnRunRegistryCloseCommitRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPolicyRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPolicyRequest {
+	return ACPPromptTurnRunRegistryRetentionPolicyRequest{
+		ACPPromptTurnRunRegistryCleanupAuditRequest: newPromptTurnRunRegistryCleanupAuditRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionExpiryReviewRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionExpiryReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionExpiryReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPolicyRequest: newPromptTurnRunRegistryRetentionPolicyRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeRehearsalRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest{
+		ACPPromptTurnRunRegistryRetentionExpiryReviewRequest: newPromptTurnRunRegistryRetentionExpiryReviewRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeCommitRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeCommitRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeCommitRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeRehearsalRequest: newPromptTurnRunRegistryRetentionPurgeRehearsalRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditTrailRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeCommitRequest: newPromptTurnRunRegistryRetentionPurgeCommitRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditTrailRequest: newPromptTurnRunRegistryRetentionPurgeAuditTrailRequestForSession(sessionID, runID),
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportRequest:                  newPromptTurnRunRegistryRetentionPurgeAuditExportRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequest:             newPromptTurnRunRegistryRetentionPurgeAuditExportReviewRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportPublishPayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequest:            newPromptTurnRunRegistryRetentionPurgeAuditExportPublishRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequest:                  newPromptTurnRunRegistryRetentionPurgeAuditExportArchiveRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequest:             newPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequest:                  newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequest:                    newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePayloadStorageEnabled: false,
+	}
+}
+
+func newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequestForSession(sessionID, runID string) ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequest {
+	return ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRequest{
+		ACPPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequest:                    newPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRequestForSession(sessionID, runID),
+		PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPayloadStorageEnabled: false,
+	}
+}
+
+func assertPromptLocalNoOpEventUpdateBridgeBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerNoOpEventUpdateBridgeMode != "non_executing_prompt_runner_noop_event_update_bridge" ||
+		local.PromptRunnerNoOpEventUpdateBridgeReady ||
+		!local.PromptRunnerNoOpEventUpdateBridgeSkeleton ||
+		local.PromptRunnerNoOpEventUpdateBridgeAllowed ||
+		local.PromptRunnerNoOpEventUpdateBridgeMethodCallable ||
+		!local.PromptRunnerNoOpEventUpdateBridgeEvaluatesNoOpHarness ||
+		local.PromptRunnerNoOpEventUpdateBridgeNoOpHarnessReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeSwitchEnabled ||
+		local.PromptRunnerNoOpEventUpdateBridgeEventSequenceReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeUpdateEnvelopeReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCompletionEnvelopeReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCancelEnvelopeReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeUpdateRedactionReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCompletionStopReasonReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCancelStopReasonReady ||
+		!local.PromptRunnerNoOpEventUpdateBridgeNoStorePolicyReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeBlockedReasonCount != 9 ||
+		local.PromptRunnerNoOpEventUpdateBridgeCheckCount != 26 ||
+		local.PromptRunnerNoOpEventUpdateBridgeSummaryCount != 1 ||
+		local.PromptRunnerNoOpEventUpdateBridgeConsumesRunnerEvents ||
+		local.PromptRunnerNoOpEventUpdateBridgeConsumesRunnerCompletion ||
+		local.PromptRunnerNoOpEventUpdateBridgeConsumesRunnerResult ||
+		local.PromptRunnerNoOpEventUpdateBridgeDispatchesClientUpdate ||
+		local.PromptRunnerNoOpEventUpdateBridgeStartsRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgePassesControl ||
+		local.PromptRunnerNoOpEventUpdateBridgeCallsModelRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgeCallsToolRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgeStartsModelRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgeStartsToolRunner ||
+		local.EmitsPromptRunnerNoOpEventUpdateBridgeContent ||
+		local.StoresPromptRunnerNoOpEventUpdateBridgePayload {
+		t.Fatalf("unexpected prompt no-op event/update bridge meta: %#v", local)
+	}
+}
+
+func assertPromptLocalNoOpResponseFlushBridgeBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerNoOpResponseFlushBridgeMode != "non_executing_prompt_runner_noop_response_flush_bridge" ||
+		local.PromptRunnerNoOpResponseFlushBridgeReady ||
+		!local.PromptRunnerNoOpResponseFlushBridgeSkeleton ||
+		local.PromptRunnerNoOpResponseFlushBridgeAllowed ||
+		local.PromptRunnerNoOpResponseFlushBridgeMethodCallable ||
+		!local.PromptRunnerNoOpResponseFlushBridgeEvaluatesEventBridge ||
+		local.PromptRunnerNoOpResponseFlushBridgeEventBridgeReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeSwitchEnabled ||
+		local.PromptRunnerNoOpResponseFlushBridgePendingFlushReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeCompletionFlushReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeCancelledFlushReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeRedactionReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeStopReasonReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeMetaEnvelopeReady ||
+		!local.PromptRunnerNoOpResponseFlushBridgeNoStorePolicyReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeBlockedReasonCount != 8 ||
+		local.PromptRunnerNoOpResponseFlushBridgeCheckCount != 30 ||
+		local.PromptRunnerNoOpResponseFlushBridgeSummaryCount != 1 ||
+		local.PromptRunnerNoOpResponseFlushBridgeFlushesPendingResponse ||
+		local.PromptRunnerNoOpResponseFlushBridgeCompletesPrompt ||
+		local.PromptRunnerNoOpResponseFlushBridgeDispatchesClientResponse ||
+		local.PromptRunnerNoOpResponseFlushBridgeStartsRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgePassesControl ||
+		local.PromptRunnerNoOpResponseFlushBridgeCallsModelRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgeCallsToolRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgeStartsModelRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgeStartsToolRunner ||
+		local.EmitsPromptRunnerNoOpResponseFlushBridgeContent ||
+		local.StoresPromptRunnerNoOpResponseFlushBridgePayload {
+		t.Fatalf("unexpected prompt no-op response flush bridge meta: %#v", local)
+	}
+}
+
+func assertPromptLocalRealRunReadinessReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerRealRunReadinessReviewMode != "non_executing_prompt_runner_real_run_readiness_review" ||
+		local.PromptRunnerRealRunReadinessReviewReady ||
+		!local.PromptRunnerRealRunReadinessReviewSkeleton ||
+		local.PromptRunnerRealRunReadinessReviewAllowed ||
+		local.PromptRunnerRealRunReadinessReviewMethodCallable ||
+		!local.PromptRunnerRealRunReadinessReviewEvaluatesResponseFlushBridge ||
+		local.PromptRunnerRealRunReadinessReviewResponseFlushBridgeReady ||
+		local.PromptRunnerRealRunReadinessReviewSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewKillSwitchDisengaged ||
+		local.PromptRunnerRealRunReadinessReviewActivationSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewImplementationSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewRollbackSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewRollbackPlanReady ||
+		local.PromptRunnerRealRunReadinessReviewLocalOnlyBoundaryReady ||
+		local.PromptRunnerRealRunReadinessReviewOperatorConfirmation ||
+		local.PromptRunnerRealRunReadinessReviewTestGateReady ||
+		local.PromptRunnerRealRunReadinessReviewRegressionGateReady ||
+		!local.PromptRunnerRealRunReadinessReviewRemoteEndpointClosed ||
+		!local.PromptRunnerRealRunReadinessReviewNoStorePolicyReady ||
+		local.PromptRunnerRealRunReadinessReviewBlockedReasonCount != 11 ||
+		local.PromptRunnerRealRunReadinessReviewCheckCount != 34 ||
+		local.PromptRunnerRealRunReadinessReviewSummaryCount != 1 ||
+		local.PromptRunnerRealRunReadinessReviewStartsRunner ||
+		local.PromptRunnerRealRunReadinessReviewPassesControl ||
+		local.PromptRunnerRealRunReadinessReviewCallsModelRunner ||
+		local.PromptRunnerRealRunReadinessReviewCallsToolRunner ||
+		local.PromptRunnerRealRunReadinessReviewStartsModelRunner ||
+		local.PromptRunnerRealRunReadinessReviewStartsToolRunner ||
+		local.PromptRunnerRealRunReadinessReviewFlushesPendingResponse ||
+		local.PromptRunnerRealRunReadinessReviewCompletesPrompt ||
+		local.PromptRunnerRealRunReadinessReviewDispatchesClientResponse ||
+		local.EmitsPromptRunnerRealRunReadinessReviewContent ||
+		local.StoresPromptRunnerRealRunReadinessReviewPayload {
+		t.Fatalf("unexpected prompt real-run readiness review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalRealRunActivationRehearsalGateBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerRealRunActivationRehearsalGateMode != "non_executing_prompt_runner_real_run_activation_rehearsal_gate" ||
+		local.PromptRunnerRealRunActivationRehearsalGateReady ||
+		!local.PromptRunnerRealRunActivationRehearsalGateSkeleton ||
+		local.PromptRunnerRealRunActivationRehearsalGateAllowed ||
+		local.PromptRunnerRealRunActivationRehearsalGateMethodCallable ||
+		!local.PromptRunnerRealRunActivationRehearsalGateEvaluatesReadinessReview ||
+		local.PromptRunnerRealRunActivationRehearsalGateReadinessReviewReady ||
+		local.PromptRunnerRealRunActivationRehearsalGateSwitchEnabled ||
+		local.PromptRunnerRealRunActivationRehearsalGateKillSwitchDisengaged ||
+		local.PromptRunnerRealRunActivationRehearsalGateRollbackPlanReady ||
+		local.PromptRunnerRealRunActivationRehearsalGateOperatorConfirmation ||
+		local.PromptRunnerRealRunActivationRehearsalGateTestGateReady ||
+		local.PromptRunnerRealRunActivationRehearsalGateRegressionGateReady ||
+		!local.PromptRunnerRealRunActivationRehearsalGateRemoteEndpointClosed ||
+		!local.PromptRunnerRealRunActivationRehearsalGateNoStorePolicyReady ||
+		local.PromptRunnerRealRunActivationRehearsalGateBlockedReasonCount != 7 ||
+		local.PromptRunnerRealRunActivationRehearsalGateCheckCount != 31 ||
+		local.PromptRunnerRealRunActivationRehearsalGateSummaryCount != 1 ||
+		local.PromptRunnerRealRunActivationRehearsalGateStartsRunner ||
+		local.PromptRunnerRealRunActivationRehearsalGatePassesControl ||
+		local.PromptRunnerRealRunActivationRehearsalGateCallsModelRunner ||
+		local.PromptRunnerRealRunActivationRehearsalGateCallsToolRunner ||
+		local.PromptRunnerRealRunActivationRehearsalGateStartsModelRunner ||
+		local.PromptRunnerRealRunActivationRehearsalGateStartsToolRunner ||
+		local.PromptRunnerRealRunActivationRehearsalGateFlushesPendingResponse ||
+		local.PromptRunnerRealRunActivationRehearsalGateCompletesPrompt ||
+		local.PromptRunnerRealRunActivationRehearsalGateDispatchesClientResponse ||
+		local.EmitsPromptRunnerRealRunActivationRehearsalGateContent ||
+		local.StoresPromptRunnerRealRunActivationRehearsalGatePayload {
+		t.Fatalf("unexpected prompt real-run activation rehearsal gate meta: %#v", local)
+	}
+}
+
+func assertPromptLocalOperatorEnablementChecklistBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerOperatorEnablementChecklistMode != "non_executing_prompt_runner_operator_enablement_checklist" ||
+		local.PromptRunnerOperatorEnablementChecklistReady ||
+		!local.PromptRunnerOperatorEnablementChecklistSkeleton ||
+		local.PromptRunnerOperatorEnablementChecklistAllowed ||
+		local.PromptRunnerOperatorEnablementChecklistMethodCallable ||
+		!local.PromptRunnerOperatorEnablementChecklistEvaluatesActivationRehearsalGate ||
+		local.PromptRunnerOperatorEnablementChecklistActivationRehearsalGateReady ||
+		local.PromptRunnerOperatorEnablementChecklistSwitchEnabled ||
+		local.PromptRunnerOperatorEnablementChecklistKillSwitchDisengaged ||
+		local.PromptRunnerOperatorEnablementChecklistOperatorConfirmation ||
+		local.PromptRunnerOperatorEnablementChecklistRunbookReady ||
+		local.PromptRunnerOperatorEnablementChecklistRollbackConfirmationReady ||
+		local.PromptRunnerOperatorEnablementChecklistTestGateReady ||
+		local.PromptRunnerOperatorEnablementChecklistRegressionGateReady ||
+		local.PromptRunnerOperatorEnablementChecklistReleaseReadinessReady ||
+		!local.PromptRunnerOperatorEnablementChecklistRemoteEndpointClosed ||
+		!local.PromptRunnerOperatorEnablementChecklistNoStorePolicyReady ||
+		local.PromptRunnerOperatorEnablementChecklistBlockedReasonCount != 9 ||
+		local.PromptRunnerOperatorEnablementChecklistCheckCount != 34 ||
+		local.PromptRunnerOperatorEnablementChecklistSummaryCount != 1 ||
+		local.PromptRunnerOperatorEnablementChecklistStartsRunner ||
+		local.PromptRunnerOperatorEnablementChecklistPassesControl ||
+		local.PromptRunnerOperatorEnablementChecklistCallsModelRunner ||
+		local.PromptRunnerOperatorEnablementChecklistCallsToolRunner ||
+		local.PromptRunnerOperatorEnablementChecklistStartsModelRunner ||
+		local.PromptRunnerOperatorEnablementChecklistStartsToolRunner ||
+		local.PromptRunnerOperatorEnablementChecklistFlushesPendingResponse ||
+		local.PromptRunnerOperatorEnablementChecklistCompletesPrompt ||
+		local.PromptRunnerOperatorEnablementChecklistDispatchesClientResponse ||
+		local.EmitsPromptRunnerOperatorEnablementChecklistContent ||
+		local.StoresPromptRunnerOperatorEnablementChecklistPayload ||
+		local.StoresPromptRunnerControlledActivationEntryPayload {
+		t.Fatalf("unexpected prompt operator enablement checklist meta: %#v", local)
+	}
+}
+
+func assertPromptLocalControlledActivationEntryBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerControlledActivationEntryMode != "non_executing_prompt_runner_controlled_activation_entry" ||
+		local.PromptRunnerControlledActivationEntryReady ||
+		!local.PromptRunnerControlledActivationEntrySkeleton ||
+		local.PromptRunnerControlledActivationEntryAllowed ||
+		local.PromptRunnerControlledActivationEntryMethodCallable ||
+		!local.PromptRunnerControlledActivationEntryEvaluatesOperatorChecklist ||
+		local.PromptRunnerControlledActivationEntryOperatorChecklistReady ||
+		local.PromptRunnerControlledActivationEntrySwitchEnabled ||
+		local.PromptRunnerControlledActivationEntryKillSwitchDisengaged ||
+		local.PromptRunnerControlledActivationEntryAllowlistReady ||
+		local.PromptRunnerControlledActivationEntryRollbackReady ||
+		local.PromptRunnerControlledActivationEntryGateChainReady ||
+		local.PromptRunnerControlledActivationEntryOperatorConfirmation ||
+		local.PromptRunnerControlledActivationEntryTestGateReady ||
+		local.PromptRunnerControlledActivationEntryRegressionGateReady ||
+		local.PromptRunnerControlledActivationEntryReleaseReadinessReady ||
+		!local.PromptRunnerControlledActivationEntryRemoteEndpointClosed ||
+		!local.PromptRunnerControlledActivationEntryNoStorePolicyReady ||
+		local.PromptRunnerControlledActivationEntryBlockedReasonCount != 10 ||
+		local.PromptRunnerControlledActivationEntryCheckCount != 36 ||
+		local.PromptRunnerControlledActivationEntrySummaryCount != 1 ||
+		local.PromptRunnerControlledActivationEntryStartsRunner ||
+		local.PromptRunnerControlledActivationEntryPassesControl ||
+		local.PromptRunnerControlledActivationEntryCallsModelRunner ||
+		local.PromptRunnerControlledActivationEntryCallsToolRunner ||
+		local.PromptRunnerControlledActivationEntryStartsModelRunner ||
+		local.PromptRunnerControlledActivationEntryStartsToolRunner ||
+		local.PromptRunnerControlledActivationEntryFlushesPendingResponse ||
+		local.PromptRunnerControlledActivationEntryCompletesPrompt ||
+		local.PromptRunnerControlledActivationEntryDispatchesClientResponse ||
+		local.EmitsPromptRunnerControlledActivationEntryContent ||
+		local.StoresPromptRunnerControlledActivationEntryPayload {
+		t.Fatalf("unexpected prompt controlled activation entry meta: %#v", local)
+	}
+}
+
+func assertPromptLocalAdapterWiringProofBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerAdapterWiringProofMode != "non_executing_prompt_runner_adapter_wiring_proof" ||
+		local.PromptRunnerAdapterWiringProofReady ||
+		!local.PromptRunnerAdapterWiringProofSkeleton ||
+		local.PromptRunnerAdapterWiringProofAllowed ||
+		local.PromptRunnerAdapterWiringProofMethodCallable ||
+		!local.PromptRunnerAdapterWiringProofEvaluatesControlledActivationEntry ||
+		local.PromptRunnerAdapterWiringProofControlledActivationEntryReady ||
+		local.PromptRunnerAdapterWiringProofSwitchEnabled ||
+		local.PromptRunnerAdapterWiringProofKillSwitchDisengaged ||
+		local.PromptRunnerAdapterWiringProofAdapterWiringReady ||
+		local.PromptRunnerAdapterWiringProofRollbackDrillReady ||
+		local.PromptRunnerAdapterWiringProofFailureEnvelopeReady ||
+		local.PromptRunnerAdapterWiringProofAdapterBoundaryReady ||
+		!local.PromptRunnerAdapterWiringProofRemoteEndpointClosed ||
+		!local.PromptRunnerAdapterWiringProofNoStorePolicyReady ||
+		local.PromptRunnerAdapterWiringProofBlockedReasonCount != 6 ||
+		local.PromptRunnerAdapterWiringProofCheckCount != 33 ||
+		local.PromptRunnerAdapterWiringProofSummaryCount != 1 ||
+		local.PromptRunnerAdapterWiringProofStartsRunner ||
+		local.PromptRunnerAdapterWiringProofPassesControl ||
+		local.PromptRunnerAdapterWiringProofCallsModelRunner ||
+		local.PromptRunnerAdapterWiringProofCallsToolRunner ||
+		local.PromptRunnerAdapterWiringProofStartsModelRunner ||
+		local.PromptRunnerAdapterWiringProofStartsToolRunner ||
+		local.PromptRunnerAdapterWiringProofFlushesPendingResponse ||
+		local.PromptRunnerAdapterWiringProofCompletesPrompt ||
+		local.PromptRunnerAdapterWiringProofDispatchesClientResponse ||
+		local.EmitsPromptRunnerAdapterWiringProofContent ||
+		local.StoresPromptRunnerAdapterWiringProofPayload {
+		t.Fatalf("unexpected prompt adapter wiring proof meta: %#v", local)
+	}
+}
+
+func assertPromptLocalAdapterInvocationQuarantineBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerAdapterInvocationQuarantineMode != "non_executing_prompt_runner_adapter_invocation_quarantine" ||
+		local.PromptRunnerAdapterInvocationQuarantineReady ||
+		!local.PromptRunnerAdapterInvocationQuarantineSkeleton ||
+		local.PromptRunnerAdapterInvocationQuarantineAllowed ||
+		local.PromptRunnerAdapterInvocationQuarantineMethodCallable ||
+		!local.PromptRunnerAdapterInvocationQuarantineEvaluatesAdapterWiringProof ||
+		local.PromptRunnerAdapterInvocationQuarantineAdapterWiringProofReady ||
+		local.PromptRunnerAdapterInvocationQuarantineSwitchEnabled ||
+		local.PromptRunnerAdapterInvocationQuarantineKillSwitchDisengaged ||
+		local.PromptRunnerAdapterInvocationQuarantinePolicyReady ||
+		local.PromptRunnerAdapterInvocationQuarantineAllowlistReady ||
+		local.PromptRunnerAdapterInvocationQuarantineDryRunEnvelopeReady ||
+		local.PromptRunnerAdapterInvocationQuarantineResponseBoundaryReady ||
+		local.PromptRunnerAdapterInvocationQuarantineSideEffectBoundaryReady ||
+		!local.PromptRunnerAdapterInvocationQuarantineRemoteEndpointClosed ||
+		!local.PromptRunnerAdapterInvocationQuarantineNoStorePolicyReady ||
+		local.PromptRunnerAdapterInvocationQuarantineBlockedReasonCount != 7 ||
+		local.PromptRunnerAdapterInvocationQuarantineCheckCount != 35 ||
+		local.PromptRunnerAdapterInvocationQuarantineSummaryCount != 1 ||
+		local.PromptRunnerAdapterInvocationQuarantineCallsAdapter ||
+		local.PromptRunnerAdapterInvocationQuarantineStartsRunner ||
+		local.PromptRunnerAdapterInvocationQuarantinePassesControl ||
+		local.PromptRunnerAdapterInvocationQuarantineCallsModelRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineCallsToolRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineStartsModelRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineStartsToolRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineFlushesPendingResponse ||
+		local.PromptRunnerAdapterInvocationQuarantineCompletesPrompt ||
+		local.PromptRunnerAdapterInvocationQuarantineDispatchesClientResponse ||
+		local.EmitsPromptRunnerAdapterInvocationQuarantineContent ||
+		local.StoresPromptRunnerAdapterInvocationQuarantinePayload {
+		t.Fatalf("unexpected prompt adapter invocation quarantine meta: %#v", local)
+	}
+}
+
+func assertPromptLocalAdapterResultQuarantineBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerAdapterResultQuarantineMode != "non_executing_prompt_runner_adapter_result_quarantine" ||
+		local.PromptRunnerAdapterResultQuarantineReady ||
+		!local.PromptRunnerAdapterResultQuarantineSkeleton ||
+		local.PromptRunnerAdapterResultQuarantineAllowed ||
+		local.PromptRunnerAdapterResultQuarantineMethodCallable ||
+		!local.PromptRunnerAdapterResultQuarantineEvaluatesAdapterInvocationQuarantine ||
+		local.PromptRunnerAdapterResultQuarantineAdapterInvocationQuarantineReady ||
+		local.PromptRunnerAdapterResultQuarantineSwitchEnabled ||
+		local.PromptRunnerAdapterResultQuarantineKillSwitchDisengaged ||
+		local.PromptRunnerAdapterResultQuarantinePolicyReady ||
+		local.PromptRunnerAdapterResultQuarantineEnvelopeReady ||
+		local.PromptRunnerAdapterResultQuarantineResponseCaptureReady ||
+		local.PromptRunnerAdapterResultQuarantineFailureEnvelopeReady ||
+		local.PromptRunnerAdapterResultQuarantineRedactionReady ||
+		!local.PromptRunnerAdapterResultQuarantineRemoteEndpointClosed ||
+		!local.PromptRunnerAdapterResultQuarantineNoStorePolicyReady ||
+		local.PromptRunnerAdapterResultQuarantineBlockedReasonCount != 7 ||
+		local.PromptRunnerAdapterResultQuarantineCheckCount != 36 ||
+		local.PromptRunnerAdapterResultQuarantineSummaryCount != 1 ||
+		local.PromptRunnerAdapterResultQuarantineCallsAdapter ||
+		local.PromptRunnerAdapterResultQuarantineConsumesAdapterResult ||
+		local.PromptRunnerAdapterResultQuarantineStartsRunner ||
+		local.PromptRunnerAdapterResultQuarantinePassesControl ||
+		local.PromptRunnerAdapterResultQuarantineCallsModelRunner ||
+		local.PromptRunnerAdapterResultQuarantineCallsToolRunner ||
+		local.PromptRunnerAdapterResultQuarantineStartsModelRunner ||
+		local.PromptRunnerAdapterResultQuarantineStartsToolRunner ||
+		local.PromptRunnerAdapterResultQuarantineFlushesPendingResponse ||
+		local.PromptRunnerAdapterResultQuarantineCompletesPrompt ||
+		local.PromptRunnerAdapterResultQuarantineDispatchesClientResponse ||
+		local.EmitsPromptRunnerAdapterResultQuarantineContent ||
+		local.StoresPromptRunnerAdapterResultQuarantinePayload {
+		t.Fatalf("unexpected prompt adapter result quarantine meta: %#v", local)
+	}
+}
+
+func assertPromptLocalResponseDispatchQuarantineBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerResponseDispatchQuarantineMode != "non_executing_prompt_runner_response_dispatch_quarantine" ||
+		local.PromptRunnerResponseDispatchQuarantineReady ||
+		!local.PromptRunnerResponseDispatchQuarantineSkeleton ||
+		local.PromptRunnerResponseDispatchQuarantineAllowed ||
+		local.PromptRunnerResponseDispatchQuarantineMethodCallable ||
+		!local.PromptRunnerResponseDispatchQuarantineEvaluatesAdapterResult ||
+		local.PromptRunnerResponseDispatchQuarantineAdapterResultReady ||
+		local.PromptRunnerResponseDispatchQuarantineSwitchEnabled ||
+		local.PromptRunnerResponseDispatchQuarantineKillSwitchDisengaged ||
+		local.PromptRunnerResponseDispatchQuarantinePolicyReady ||
+		local.PromptRunnerResponseDispatchQuarantineEnvelopeReady ||
+		local.PromptRunnerResponseDispatchQuarantineClientResponseReady ||
+		local.PromptRunnerResponseDispatchQuarantineCompletionHandoffReady ||
+		local.PromptRunnerResponseDispatchQuarantineRedactionReady ||
+		!local.PromptRunnerResponseDispatchQuarantineRemoteEndpointClosed ||
+		!local.PromptRunnerResponseDispatchQuarantineNoStorePolicyReady ||
+		local.PromptRunnerResponseDispatchQuarantineBlockedReasonCount != 7 ||
+		local.PromptRunnerResponseDispatchQuarantineCheckCount != 37 ||
+		local.PromptRunnerResponseDispatchQuarantineSummaryCount != 1 ||
+		local.PromptRunnerResponseDispatchQuarantineCallsAdapter ||
+		local.PromptRunnerResponseDispatchQuarantineConsumesAdapterResult ||
+		local.PromptRunnerResponseDispatchQuarantineStartsRunner ||
+		local.PromptRunnerResponseDispatchQuarantinePassesControl ||
+		local.PromptRunnerResponseDispatchQuarantineCallsModelRunner ||
+		local.PromptRunnerResponseDispatchQuarantineCallsToolRunner ||
+		local.PromptRunnerResponseDispatchQuarantineStartsModelRunner ||
+		local.PromptRunnerResponseDispatchQuarantineStartsToolRunner ||
+		local.PromptRunnerResponseDispatchQuarantineFlushesPendingResponse ||
+		local.PromptRunnerResponseDispatchQuarantineCompletesPrompt ||
+		local.PromptRunnerResponseDispatchQuarantineDispatchesClientResponse ||
+		local.EmitsPromptRunnerResponseDispatchQuarantineContent ||
+		local.StoresPromptRunnerResponseDispatchQuarantinePayload {
+		t.Fatalf("unexpected prompt response dispatch quarantine meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnCompletionQuarantineBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnCompletionQuarantineMode != "non_executing_prompt_turn_completion_quarantine" ||
+		local.PromptTurnCompletionQuarantineReady ||
+		!local.PromptTurnCompletionQuarantineSkeleton ||
+		local.PromptTurnCompletionQuarantineAllowed ||
+		local.PromptTurnCompletionQuarantineMethodCallable ||
+		!local.PromptTurnCompletionQuarantineEvaluatesResponseDispatch ||
+		local.PromptTurnCompletionQuarantineResponseDispatchReady ||
+		local.PromptTurnCompletionQuarantineSwitchEnabled ||
+		local.PromptTurnCompletionQuarantineKillSwitchDisengaged ||
+		local.PromptTurnCompletionQuarantinePolicyReady ||
+		local.PromptTurnCompletionQuarantineEnvelopeReady ||
+		local.PromptTurnTerminalStopReasonQuarantineReady ||
+		local.PromptTurnCompletionAuditHandoffReady ||
+		local.PromptTurnCompletionRedactionReady ||
+		!local.PromptTurnCompletionQuarantineRemoteEndpointClosed ||
+		!local.PromptTurnCompletionQuarantineNoStorePolicyReady ||
+		local.PromptTurnCompletionQuarantineBlockedReasonCount != 7 ||
+		local.PromptTurnCompletionQuarantineCheckCount != 38 ||
+		local.PromptTurnCompletionQuarantineSummaryCount != 1 ||
+		local.PromptTurnCompletionQuarantineCallsAdapter ||
+		local.PromptTurnCompletionQuarantineConsumesAdapterResult ||
+		local.PromptTurnCompletionQuarantineStartsRunner ||
+		local.PromptTurnCompletionQuarantinePassesControl ||
+		local.PromptTurnCompletionQuarantineCallsModelRunner ||
+		local.PromptTurnCompletionQuarantineCallsToolRunner ||
+		local.PromptTurnCompletionQuarantineStartsModelRunner ||
+		local.PromptTurnCompletionQuarantineStartsToolRunner ||
+		local.PromptTurnCompletionQuarantineFlushesPendingResponse ||
+		local.PromptTurnCompletionQuarantineCompletesPrompt ||
+		local.PromptTurnCompletionQuarantineDispatchesClientResponse ||
+		local.EmitsPromptTurnCompletionQuarantineContent ||
+		local.StoresPromptTurnCompletionQuarantinePayload {
+		t.Fatalf("unexpected prompt turn completion quarantine meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnFinalResponseHandoffBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnFinalResponseHandoffMode != "non_executing_prompt_turn_final_response_handoff" ||
+		local.PromptTurnFinalResponseHandoffReady ||
+		!local.PromptTurnFinalResponseHandoffSkeleton ||
+		local.PromptTurnFinalResponseHandoffAllowed ||
+		local.PromptTurnFinalResponseHandoffMethodCallable ||
+		!local.PromptTurnFinalResponseHandoffEvaluatesCompletionQuarantine ||
+		local.PromptTurnFinalResponseHandoffCompletionQuarantineReady ||
+		local.PromptTurnFinalResponseHandoffSwitchEnabled ||
+		local.PromptTurnFinalResponseHandoffKillSwitchDisengaged ||
+		local.PromptTurnFinalResponseHandoffPolicyReady ||
+		local.PromptTurnFinalResponseHandoffEnvelopeReady ||
+		local.PromptTurnFinalResponseSingleResponseGuaranteeReady ||
+		local.PromptTurnFinalResponseStopReasonHandoffReady ||
+		local.PromptTurnFinalResponseHandoffRedactionReady ||
+		!local.PromptTurnFinalResponseHandoffRemoteEndpointClosed ||
+		!local.PromptTurnFinalResponseHandoffNoStorePolicyReady ||
+		local.PromptTurnFinalResponseHandoffBlockedReasonCount != 7 ||
+		local.PromptTurnFinalResponseHandoffCheckCount != 39 ||
+		local.PromptTurnFinalResponseHandoffSummaryCount != 1 ||
+		local.PromptTurnFinalResponseHandoffCallsAdapter ||
+		local.PromptTurnFinalResponseHandoffConsumesAdapterResult ||
+		local.PromptTurnFinalResponseHandoffStartsRunner ||
+		local.PromptTurnFinalResponseHandoffPassesControl ||
+		local.PromptTurnFinalResponseHandoffCallsModelRunner ||
+		local.PromptTurnFinalResponseHandoffCallsToolRunner ||
+		local.PromptTurnFinalResponseHandoffStartsModelRunner ||
+		local.PromptTurnFinalResponseHandoffStartsToolRunner ||
+		local.PromptTurnFinalResponseHandoffFlushesPendingResponse ||
+		local.PromptTurnFinalResponseHandoffCompletesPrompt ||
+		local.PromptTurnFinalResponseHandoffDispatchesClientResponse ||
+		local.EmitsPromptTurnFinalResponseHandoffContent ||
+		local.StoresPromptTurnFinalResponseHandoffPayload {
+		t.Fatalf("unexpected prompt turn final response handoff meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnResponseCommitQuarantineBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnResponseCommitQuarantineMode != "non_executing_prompt_turn_response_commit_quarantine" ||
+		local.PromptTurnResponseCommitQuarantineReady ||
+		!local.PromptTurnResponseCommitQuarantineSkeleton ||
+		local.PromptTurnResponseCommitQuarantineAllowed ||
+		local.PromptTurnResponseCommitQuarantineMethodCallable ||
+		!local.PromptTurnResponseCommitQuarantineEvaluatesFinalResponseHandoff ||
+		local.PromptTurnResponseCommitQuarantineFinalResponseHandoffReady ||
+		local.PromptTurnResponseCommitQuarantineSwitchEnabled ||
+		local.PromptTurnResponseCommitQuarantineKillSwitchDisengaged ||
+		local.PromptTurnResponseCommitQuarantinePolicyReady ||
+		local.PromptTurnResponseCommitEnvelopeReady ||
+		local.PromptTurnSingleResponseCommitReady ||
+		local.PromptTurnClientResponseWriteBarrierReady ||
+		local.PromptTurnResponseCommitRedactionReady ||
+		!local.PromptTurnResponseCommitQuarantineRemoteEndpointClosed ||
+		!local.PromptTurnResponseCommitQuarantineNoStorePolicyReady ||
+		local.PromptTurnResponseCommitQuarantineBlockedReasonCount != 7 ||
+		local.PromptTurnResponseCommitQuarantineCheckCount != 40 ||
+		local.PromptTurnResponseCommitQuarantineSummaryCount != 1 ||
+		local.PromptTurnResponseCommitQuarantineCallsAdapter ||
+		local.PromptTurnResponseCommitQuarantineConsumesAdapterResult ||
+		local.PromptTurnResponseCommitQuarantineStartsRunner ||
+		local.PromptTurnResponseCommitQuarantinePassesControl ||
+		local.PromptTurnResponseCommitQuarantineCallsModelRunner ||
+		local.PromptTurnResponseCommitQuarantineCallsToolRunner ||
+		local.PromptTurnResponseCommitQuarantineStartsModelRunner ||
+		local.PromptTurnResponseCommitQuarantineStartsToolRunner ||
+		local.PromptTurnResponseCommitQuarantineFlushesPendingResponse ||
+		local.PromptTurnResponseCommitQuarantineCompletesPrompt ||
+		local.PromptTurnResponseCommitQuarantineDispatchesClientResponse ||
+		local.EmitsPromptTurnResponseCommitQuarantineContent ||
+		local.StoresPromptTurnResponseCommitQuarantinePayload {
+		t.Fatalf("unexpected prompt turn response commit quarantine meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnTerminalResponseDeliveryBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnTerminalResponseDeliveryMode != "non_executing_prompt_turn_terminal_response_delivery" ||
+		local.PromptTurnTerminalResponseDeliveryReady ||
+		!local.PromptTurnTerminalResponseDeliverySkeleton ||
+		local.PromptTurnTerminalResponseDeliveryAllowed ||
+		local.PromptTurnTerminalResponseDeliveryMethodCallable ||
+		!local.PromptTurnTerminalResponseDeliveryEvaluatesResponseCommitQuarantine ||
+		local.PromptTurnTerminalResponseDeliveryResponseCommitQuarantineReady ||
+		local.PromptTurnTerminalResponseDeliverySwitchEnabled ||
+		local.PromptTurnTerminalResponseDeliveryKillSwitchDisengaged ||
+		local.PromptTurnTerminalResponseDeliveryPolicyReady ||
+		local.PromptTurnTerminalResponseEnvelopeReady ||
+		local.PromptTurnSingleTerminalResponseReady ||
+		local.PromptTurnClientDeliveryBarrierReady ||
+		local.PromptTurnTerminalResponseDeliveryRedactionReady ||
+		!local.PromptTurnTerminalResponseDeliveryRemoteEndpointClosed ||
+		!local.PromptTurnTerminalResponseDeliveryNoStorePolicyReady ||
+		local.PromptTurnTerminalResponseDeliveryBlockedReasonCount != 7 ||
+		local.PromptTurnTerminalResponseDeliveryCheckCount != 41 ||
+		local.PromptTurnTerminalResponseDeliverySummaryCount != 1 ||
+		local.PromptTurnTerminalResponseDeliveryCallsAdapter ||
+		local.PromptTurnTerminalResponseDeliveryConsumesAdapterResult ||
+		local.PromptTurnTerminalResponseDeliveryStartsRunner ||
+		local.PromptTurnTerminalResponseDeliveryPassesControl ||
+		local.PromptTurnTerminalResponseDeliveryCallsModelRunner ||
+		local.PromptTurnTerminalResponseDeliveryCallsToolRunner ||
+		local.PromptTurnTerminalResponseDeliveryStartsModelRunner ||
+		local.PromptTurnTerminalResponseDeliveryStartsToolRunner ||
+		local.PromptTurnTerminalResponseDeliveryFlushesPendingResponse ||
+		local.PromptTurnTerminalResponseDeliveryCompletesPrompt ||
+		local.PromptTurnTerminalResponseDeliveryDispatchesClientResponse ||
+		local.EmitsPromptTurnTerminalResponseDeliveryContent ||
+		local.StoresPromptTurnTerminalResponseDeliveryPayload {
+		t.Fatalf("unexpected prompt turn terminal response delivery meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnCompletionStateCommitBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnCompletionStateCommitMode != "non_executing_prompt_turn_completion_state_commit" ||
+		local.PromptTurnCompletionStateCommitReady ||
+		!local.PromptTurnCompletionStateCommitSkeleton ||
+		local.PromptTurnCompletionStateCommitAllowed ||
+		local.PromptTurnCompletionStateCommitMethodCallable ||
+		!local.PromptTurnCompletionStateCommitEvaluatesTerminalResponseDelivery ||
+		local.PromptTurnCompletionStateCommitTerminalResponseDeliveryReady ||
+		local.PromptTurnCompletionStateCommitSwitchEnabled ||
+		local.PromptTurnCompletionStateCommitKillSwitchDisengaged ||
+		local.PromptTurnCompletionStateCommitPolicyReady ||
+		local.PromptTurnCompletionStateEnvelopeReady ||
+		local.PromptTurnSingleTerminalCompletionReady ||
+		local.PromptTurnCompletionStatePersistenceBarrierReady ||
+		local.PromptTurnCompletionStateCommitRedactionReady ||
+		!local.PromptTurnCompletionStateCommitRemoteEndpointClosed ||
+		!local.PromptTurnCompletionStateCommitNoStorePolicyReady ||
+		local.PromptTurnCompletionStateCommitBlockedReasonCount != 7 ||
+		local.PromptTurnCompletionStateCommitCheckCount != 42 ||
+		local.PromptTurnCompletionStateCommitSummaryCount != 1 ||
+		local.PromptTurnCompletionStateCommitCallsAdapter ||
+		local.PromptTurnCompletionStateCommitConsumesAdapterResult ||
+		local.PromptTurnCompletionStateCommitStartsRunner ||
+		local.PromptTurnCompletionStateCommitPassesControl ||
+		local.PromptTurnCompletionStateCommitCallsModelRunner ||
+		local.PromptTurnCompletionStateCommitCallsToolRunner ||
+		local.PromptTurnCompletionStateCommitStartsModelRunner ||
+		local.PromptTurnCompletionStateCommitStartsToolRunner ||
+		local.PromptTurnCompletionStateCommitFlushesPendingResponse ||
+		local.PromptTurnCompletionStateCommitCompletesPrompt ||
+		local.PromptTurnCompletionStateCommitDispatchesClientResponse ||
+		local.EmitsPromptTurnCompletionStateCommitContent ||
+		local.StoresPromptTurnCompletionStateCommitPayload {
+		t.Fatalf("unexpected prompt turn completion state commit meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnLifecycleCloseBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnLifecycleCloseMode != "non_executing_prompt_turn_lifecycle_close" ||
+		local.PromptTurnLifecycleCloseReady ||
+		!local.PromptTurnLifecycleCloseSkeleton ||
+		local.PromptTurnLifecycleCloseAllowed ||
+		local.PromptTurnLifecycleCloseMethodCallable ||
+		!local.PromptTurnLifecycleCloseEvaluatesCompletionStateCommit ||
+		local.PromptTurnLifecycleCloseCompletionStateCommitReady ||
+		local.PromptTurnLifecycleCloseSwitchEnabled ||
+		local.PromptTurnLifecycleCloseKillSwitchDisengaged ||
+		local.PromptTurnLifecycleClosePolicyReady ||
+		local.PromptTurnLifecycleCloseEnvelopeReady ||
+		local.PromptTurnRunRegistryCloseReady ||
+		local.PromptTurnLifecycleCloseAuditReady ||
+		local.PromptTurnLifecycleCloseRedactionReady ||
+		!local.PromptTurnLifecycleCloseRemoteEndpointClosed ||
+		!local.PromptTurnLifecycleCloseNoStorePolicyReady ||
+		local.PromptTurnLifecycleCloseBlockedReasonCount != 7 ||
+		local.PromptTurnLifecycleCloseCheckCount != 43 ||
+		local.PromptTurnLifecycleCloseSummaryCount != 1 ||
+		local.PromptTurnLifecycleCloseCallsAdapter ||
+		local.PromptTurnLifecycleCloseConsumesAdapterResult ||
+		local.PromptTurnLifecycleCloseStartsRunner ||
+		local.PromptTurnLifecycleClosePassesControl ||
+		local.PromptTurnLifecycleCloseCallsModelRunner ||
+		local.PromptTurnLifecycleCloseCallsToolRunner ||
+		local.PromptTurnLifecycleCloseStartsModelRunner ||
+		local.PromptTurnLifecycleCloseStartsToolRunner ||
+		local.PromptTurnLifecycleCloseFlushesPendingResponse ||
+		local.PromptTurnLifecycleCloseCompletesPrompt ||
+		local.PromptTurnLifecycleCloseDispatchesClientResponse ||
+		local.PromptTurnLifecycleCloseClosesRunRegistry ||
+		local.EmitsPromptTurnLifecycleCloseContent ||
+		local.StoresPromptTurnLifecycleClosePayload {
+		t.Fatalf("unexpected prompt turn lifecycle close meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryFinalizerBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryFinalizerMode != "non_executing_prompt_turn_run_registry_finalizer" ||
+		local.PromptTurnRunRegistryFinalizerReady ||
+		!local.PromptTurnRunRegistryFinalizerSkeleton ||
+		local.PromptTurnRunRegistryFinalizerAllowed ||
+		local.PromptTurnRunRegistryFinalizerMethodCallable ||
+		!local.PromptTurnRunRegistryFinalizerEvaluatesLifecycleClose ||
+		local.PromptTurnRunRegistryFinalizerLifecycleCloseReady ||
+		local.PromptTurnRunRegistryFinalizerSwitchEnabled ||
+		local.PromptTurnRunRegistryFinalizerKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryFinalizerPolicyReady ||
+		local.PromptTurnRunRegistryFinalizerEnvelopeReady ||
+		local.PromptTurnRunRegistryFinalizerSingleCloseBarrierReady ||
+		local.PromptTurnRunRegistryFinalizerAuditReady ||
+		local.PromptTurnRunRegistryFinalizerRedactionReady ||
+		!local.PromptTurnRunRegistryFinalizerRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryFinalizerNoStorePolicyReady ||
+		local.PromptTurnRunRegistryFinalizerBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryFinalizerCheckCount != 44 ||
+		local.PromptTurnRunRegistryFinalizerSummaryCount != 1 ||
+		local.PromptTurnRunRegistryFinalizerCallsAdapter ||
+		local.PromptTurnRunRegistryFinalizerConsumesAdapterResult ||
+		local.PromptTurnRunRegistryFinalizerStartsRunner ||
+		local.PromptTurnRunRegistryFinalizerPassesControl ||
+		local.PromptTurnRunRegistryFinalizerCallsModelRunner ||
+		local.PromptTurnRunRegistryFinalizerCallsToolRunner ||
+		local.PromptTurnRunRegistryFinalizerStartsModelRunner ||
+		local.PromptTurnRunRegistryFinalizerStartsToolRunner ||
+		local.PromptTurnRunRegistryFinalizerFlushesPendingResponse ||
+		local.PromptTurnRunRegistryFinalizerCompletesPrompt ||
+		local.PromptTurnRunRegistryFinalizerDispatchesClientResponse ||
+		local.PromptTurnRunRegistryFinalizerClosesRunRegistry ||
+		local.EmitsPromptTurnRunRegistryFinalizerContent ||
+		local.StoresPromptTurnRunRegistryFinalizerPayload {
+		t.Fatalf("unexpected prompt turn run registry finalizer meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryCloseCommitBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryCloseCommitMode != "non_executing_prompt_turn_run_registry_close_commit" ||
+		local.PromptTurnRunRegistryCloseCommitReady ||
+		!local.PromptTurnRunRegistryCloseCommitSkeleton ||
+		local.PromptTurnRunRegistryCloseCommitAllowed ||
+		local.PromptTurnRunRegistryCloseCommitMethodCallable ||
+		!local.PromptTurnRunRegistryCloseCommitEvaluatesRunRegistryFinalizer ||
+		local.PromptTurnRunRegistryCloseCommitRunRegistryFinalizerReady ||
+		local.PromptTurnRunRegistryCloseCommitSwitchEnabled ||
+		local.PromptTurnRunRegistryCloseCommitKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryCloseCommitPolicyReady ||
+		local.PromptTurnRunRegistryCloseCommitEnvelopeReady ||
+		local.PromptTurnRunRegistrySingleCloseCommitReady ||
+		local.PromptTurnRunRegistryCloseCommitAuditReady ||
+		local.PromptTurnRunRegistryCloseCommitRedactionReady ||
+		!local.PromptTurnRunRegistryCloseCommitRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryCloseCommitNoStorePolicyReady ||
+		local.PromptTurnRunRegistryCloseCommitBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryCloseCommitCheckCount != 45 ||
+		local.PromptTurnRunRegistryCloseCommitSummaryCount != 1 ||
+		local.PromptTurnRunRegistryCloseCommitCallsAdapter ||
+		local.PromptTurnRunRegistryCloseCommitConsumesAdapterResult ||
+		local.PromptTurnRunRegistryCloseCommitStartsRunner ||
+		local.PromptTurnRunRegistryCloseCommitPassesControl ||
+		local.PromptTurnRunRegistryCloseCommitCallsModelRunner ||
+		local.PromptTurnRunRegistryCloseCommitCallsToolRunner ||
+		local.PromptTurnRunRegistryCloseCommitStartsModelRunner ||
+		local.PromptTurnRunRegistryCloseCommitStartsToolRunner ||
+		local.PromptTurnRunRegistryCloseCommitFlushesPendingResponse ||
+		local.PromptTurnRunRegistryCloseCommitCompletesPrompt ||
+		local.PromptTurnRunRegistryCloseCommitDispatchesClientResponse ||
+		local.PromptTurnRunRegistryCloseCommitClosesRunRegistry ||
+		local.EmitsPromptTurnRunRegistryCloseCommitContent ||
+		local.StoresPromptTurnRunRegistryCloseCommitPayload {
+		t.Fatalf("unexpected prompt turn run registry close commit meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryCleanupAuditBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryCleanupAuditMode != "non_executing_prompt_turn_run_registry_cleanup_audit" ||
+		local.PromptTurnRunRegistryCleanupAuditReady ||
+		!local.PromptTurnRunRegistryCleanupAuditSkeleton ||
+		local.PromptTurnRunRegistryCleanupAuditAllowed ||
+		local.PromptTurnRunRegistryCleanupAuditMethodCallable ||
+		!local.PromptTurnRunRegistryCleanupAuditEvaluatesCloseCommit ||
+		local.PromptTurnRunRegistryCleanupAuditCloseCommitReady ||
+		local.PromptTurnRunRegistryCleanupAuditSwitchEnabled ||
+		local.PromptTurnRunRegistryCleanupAuditKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryCleanupAuditPolicyReady ||
+		local.PromptTurnRunRegistryCleanupAuditEnvelopeReady ||
+		local.PromptTurnRunRegistrySingleCleanupAuditReady ||
+		local.PromptTurnRunRegistryCleanupAuditRecordReady ||
+		local.PromptTurnRunRegistryCleanupAuditRedactionReady ||
+		!local.PromptTurnRunRegistryCleanupAuditRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryCleanupAuditNoStorePolicyReady ||
+		local.PromptTurnRunRegistryCleanupAuditBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryCleanupAuditCheckCount != 46 ||
+		local.PromptTurnRunRegistryCleanupAuditSummaryCount != 1 ||
+		local.PromptTurnRunRegistryCleanupAuditCallsAdapter ||
+		local.PromptTurnRunRegistryCleanupAuditConsumesAdapterResult ||
+		local.PromptTurnRunRegistryCleanupAuditStartsRunner ||
+		local.PromptTurnRunRegistryCleanupAuditPassesControl ||
+		local.PromptTurnRunRegistryCleanupAuditCallsModelRunner ||
+		local.PromptTurnRunRegistryCleanupAuditCallsToolRunner ||
+		local.PromptTurnRunRegistryCleanupAuditStartsModelRunner ||
+		local.PromptTurnRunRegistryCleanupAuditStartsToolRunner ||
+		local.PromptTurnRunRegistryCleanupAuditFlushesPendingResponse ||
+		local.PromptTurnRunRegistryCleanupAuditCompletesPrompt ||
+		local.PromptTurnRunRegistryCleanupAuditDispatchesClientResponse ||
+		local.PromptTurnRunRegistryCleanupAuditClosesRunRegistry ||
+		local.PromptTurnRunRegistryCleanupAuditCleansRunRegistry ||
+		local.EmitsPromptTurnRunRegistryCleanupAuditContent ||
+		local.StoresPromptTurnRunRegistryCleanupAuditPayload {
+		t.Fatalf("unexpected prompt turn run registry cleanup audit meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPolicyBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPolicyMode != "non_executing_prompt_turn_run_registry_retention_policy" ||
+		local.PromptTurnRunRegistryRetentionPolicyReady ||
+		!local.PromptTurnRunRegistryRetentionPolicySkeleton ||
+		local.PromptTurnRunRegistryRetentionPolicyAllowed ||
+		local.PromptTurnRunRegistryRetentionPolicyMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPolicyEvaluatesCleanupAudit ||
+		local.PromptTurnRunRegistryRetentionPolicyCleanupAuditReady ||
+		local.PromptTurnRunRegistryRetentionPolicySwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPolicyKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPolicyPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPolicyEnvelopeReady ||
+		local.PromptTurnRunRegistryLocalRetentionBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionAuditSummaryReady ||
+		local.PromptTurnRunRegistryRetentionRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPolicyRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPolicyNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPolicyBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPolicyCheckCount != 47 ||
+		local.PromptTurnRunRegistryRetentionPolicySummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPolicyCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPolicyConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPolicyStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyPassesControl ||
+		local.PromptTurnRunRegistryRetentionPolicyCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPolicyCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPolicyDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPolicyClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPolicyCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPolicyAppliesRetention ||
+		local.EmitsPromptTurnRunRegistryRetentionPolicyContent ||
+		local.StoresPromptTurnRunRegistryRetentionPolicyPayload {
+		t.Fatalf("unexpected prompt turn run registry retention policy meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionExpiryReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionExpiryReviewMode != "non_executing_prompt_turn_run_registry_retention_expiry_review" ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewReady ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewEvaluatesRetentionPolicy ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewRetentionPolicyReady ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionExpiryEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionExpiryBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionExpiryAuditReady ||
+		local.PromptTurnRunRegistryRetentionExpiryRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCheckCount != 48 ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionExpiryReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionExpiryReviewPayload {
+		t.Fatalf("unexpected prompt turn run registry retention expiry review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeRehearsalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeRehearsalMode != "non_executing_prompt_turn_run_registry_retention_purge_rehearsal" ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalEvaluatesExpiryReview ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalExpiryReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeDryRunPlanReady ||
+		local.PromptTurnRunRegistryRetentionPurgeBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditReady ||
+		local.PromptTurnRunRegistryRetentionPurgeRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCheckCount != 49 ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeRehearsalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeRehearsalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge rehearsal meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeCommitBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeCommitMode != "non_executing_prompt_turn_run_registry_retention_purge_commit" ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitEvaluatesPurgeRehearsal ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitPurgeRehearsalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitAuditReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCheckCount != 50 ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeCommitContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeCommitPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge commit meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditTrailBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditTrailMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_trail" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailEvaluatesPurgeCommit ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailPurgeCommitReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCheckCount != 51 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditTrailContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditTrailPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit trail meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportEvaluatesPurgeAuditTrail ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPurgeAuditTrailReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCheckCount != 52 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewEvaluatesPurgeAuditExport ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewPurgeAuditExportReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCheckCount != 53 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportReviewPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportPublishBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_publish" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishEvaluatesPurgeAuditExportReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishPurgeAuditExportReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCheckCount != 54 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportPublishContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportPublishPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export publish meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchiveBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveEvaluatesPurgeAuditExportPublish ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePurgeAuditExportPublishReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCheckCount != 55 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchiveContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewEvaluatesPurgeAuditExportArchive ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPurgeAuditExportArchiveReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCheckCount != 56 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishEvaluatesPurgeAuditExportArchiveReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPurgeAuditExportArchiveReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCheckCount != 57 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewEvaluatesPurgeAuditExportArchivePublish ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPurgeAuditExportArchivePublishReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCheckCount != 58 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeEvaluatesPurgeAuditExportArchivePublishReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePurgeAuditExportArchivePublishReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCheckCount != 59 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalEvaluatesPurgeAuditExportArchivePublishReviewFinalize ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPurgeAuditExportArchivePublishReviewFinalizeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCheckCount != 60 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApproval ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPurgeAuditExportArchivePublishReviewFinalizeApprovalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCheckCount != 61 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCheckCount != 62 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCheckCount != 63 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCheckCount != 64 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuation ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCheckCount != 65 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCheckCount != 66 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCheckCount != 67 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCheckCount != 68 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCheckCount != 69 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCheckCount != 70 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCheckCount != 71 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCheckCount != 72 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCheckCount != 73 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCheckCount != 74 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCheckCount != 75 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCheckCount != 76 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCheckCount != 77 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertPromptLocalPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local PromptLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCheckCount != 78 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateNoOpEventUpdateBridgeBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerNoOpEventUpdateBridgeMode != "non_executing_prompt_runner_noop_event_update_bridge" ||
+		local.PromptRunnerNoOpEventUpdateBridgeReady ||
+		!local.PromptRunnerNoOpEventUpdateBridgeSkeleton ||
+		local.PromptRunnerNoOpEventUpdateBridgeAllowed ||
+		local.PromptRunnerNoOpEventUpdateBridgeMethodCallable ||
+		!local.PromptRunnerNoOpEventUpdateBridgeEvaluatesNoOpHarness ||
+		local.PromptRunnerNoOpEventUpdateBridgeNoOpHarnessReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeSwitchEnabled ||
+		local.PromptRunnerNoOpEventUpdateBridgeEventSequenceReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeUpdateEnvelopeReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCompletionEnvelopeReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCancelEnvelopeReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeUpdateRedactionReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCompletionStopReasonReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeCancelStopReasonReady ||
+		!local.PromptRunnerNoOpEventUpdateBridgeNoStorePolicyReady ||
+		local.PromptRunnerNoOpEventUpdateBridgeBlockedReasonCount != 9 ||
+		local.PromptRunnerNoOpEventUpdateBridgeCheckCount != 26 ||
+		local.PromptRunnerNoOpEventUpdateBridgeSummaryCount != 1 ||
+		local.PromptRunnerNoOpEventUpdateBridgeConsumesRunnerEvents ||
+		local.PromptRunnerNoOpEventUpdateBridgeConsumesRunnerCompletion ||
+		local.PromptRunnerNoOpEventUpdateBridgeConsumesRunnerResult ||
+		local.PromptRunnerNoOpEventUpdateBridgeDispatchesClientUpdate ||
+		local.PromptRunnerNoOpEventUpdateBridgeStartsRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgePassesControl ||
+		local.PromptRunnerNoOpEventUpdateBridgeCallsModelRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgeCallsToolRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgeStartsModelRunner ||
+		local.PromptRunnerNoOpEventUpdateBridgeStartsToolRunner ||
+		local.EmitsPromptRunnerNoOpEventUpdateBridgeContent ||
+		local.StoresPromptRunnerNoOpEventUpdateBridgePayload {
+		t.Fatalf("unexpected session update no-op event/update bridge meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateNoOpResponseFlushBridgeBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerNoOpResponseFlushBridgeMode != "non_executing_prompt_runner_noop_response_flush_bridge" ||
+		local.PromptRunnerNoOpResponseFlushBridgeReady ||
+		!local.PromptRunnerNoOpResponseFlushBridgeSkeleton ||
+		local.PromptRunnerNoOpResponseFlushBridgeAllowed ||
+		local.PromptRunnerNoOpResponseFlushBridgeMethodCallable ||
+		!local.PromptRunnerNoOpResponseFlushBridgeEvaluatesEventBridge ||
+		local.PromptRunnerNoOpResponseFlushBridgeEventBridgeReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeSwitchEnabled ||
+		local.PromptRunnerNoOpResponseFlushBridgePendingFlushReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeCompletionFlushReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeCancelledFlushReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeRedactionReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeStopReasonReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeMetaEnvelopeReady ||
+		!local.PromptRunnerNoOpResponseFlushBridgeNoStorePolicyReady ||
+		local.PromptRunnerNoOpResponseFlushBridgeBlockedReasonCount != 8 ||
+		local.PromptRunnerNoOpResponseFlushBridgeCheckCount != 30 ||
+		local.PromptRunnerNoOpResponseFlushBridgeSummaryCount != 1 ||
+		local.PromptRunnerNoOpResponseFlushBridgeFlushesPendingResponse ||
+		local.PromptRunnerNoOpResponseFlushBridgeCompletesPrompt ||
+		local.PromptRunnerNoOpResponseFlushBridgeDispatchesClientResponse ||
+		local.PromptRunnerNoOpResponseFlushBridgeStartsRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgePassesControl ||
+		local.PromptRunnerNoOpResponseFlushBridgeCallsModelRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgeCallsToolRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgeStartsModelRunner ||
+		local.PromptRunnerNoOpResponseFlushBridgeStartsToolRunner ||
+		local.EmitsPromptRunnerNoOpResponseFlushBridgeContent ||
+		local.StoresPromptRunnerNoOpResponseFlushBridgePayload {
+		t.Fatalf("unexpected session update no-op response flush bridge meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateRealRunReadinessReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerRealRunReadinessReviewMode != "non_executing_prompt_runner_real_run_readiness_review" ||
+		local.PromptRunnerRealRunReadinessReviewReady ||
+		!local.PromptRunnerRealRunReadinessReviewSkeleton ||
+		local.PromptRunnerRealRunReadinessReviewAllowed ||
+		local.PromptRunnerRealRunReadinessReviewMethodCallable ||
+		!local.PromptRunnerRealRunReadinessReviewEvaluatesResponseFlushBridge ||
+		local.PromptRunnerRealRunReadinessReviewResponseFlushBridgeReady ||
+		local.PromptRunnerRealRunReadinessReviewSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewKillSwitchDisengaged ||
+		local.PromptRunnerRealRunReadinessReviewActivationSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewImplementationSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewRollbackSwitchEnabled ||
+		local.PromptRunnerRealRunReadinessReviewRollbackPlanReady ||
+		local.PromptRunnerRealRunReadinessReviewLocalOnlyBoundaryReady ||
+		local.PromptRunnerRealRunReadinessReviewOperatorConfirmation ||
+		local.PromptRunnerRealRunReadinessReviewTestGateReady ||
+		local.PromptRunnerRealRunReadinessReviewRegressionGateReady ||
+		!local.PromptRunnerRealRunReadinessReviewRemoteEndpointClosed ||
+		!local.PromptRunnerRealRunReadinessReviewNoStorePolicyReady ||
+		local.PromptRunnerRealRunReadinessReviewBlockedReasonCount != 11 ||
+		local.PromptRunnerRealRunReadinessReviewCheckCount != 34 ||
+		local.PromptRunnerRealRunReadinessReviewSummaryCount != 1 ||
+		local.PromptRunnerRealRunReadinessReviewStartsRunner ||
+		local.PromptRunnerRealRunReadinessReviewPassesControl ||
+		local.PromptRunnerRealRunReadinessReviewCallsModelRunner ||
+		local.PromptRunnerRealRunReadinessReviewCallsToolRunner ||
+		local.PromptRunnerRealRunReadinessReviewStartsModelRunner ||
+		local.PromptRunnerRealRunReadinessReviewStartsToolRunner ||
+		local.PromptRunnerRealRunReadinessReviewFlushesPendingResponse ||
+		local.PromptRunnerRealRunReadinessReviewCompletesPrompt ||
+		local.PromptRunnerRealRunReadinessReviewDispatchesClientResponse ||
+		local.EmitsPromptRunnerRealRunReadinessReviewContent ||
+		local.StoresPromptRunnerRealRunReadinessReviewPayload {
+		t.Fatalf("unexpected session update real-run readiness review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateRealRunActivationRehearsalGateBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	failures := make([]string, 0)
+	if local.PromptRunnerRealRunActivationRehearsalGateMode != "non_executing_prompt_runner_real_run_activation_rehearsal_gate" {
+		failures = append(failures, "mode")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateReady {
+		failures = append(failures, "ready")
+	}
+	if !local.PromptRunnerRealRunActivationRehearsalGateSkeleton {
+		failures = append(failures, "skeleton")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateAllowed {
+		failures = append(failures, "allowed")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateMethodCallable {
+		failures = append(failures, "method_callable")
+	}
+	if !local.PromptRunnerRealRunActivationRehearsalGateEvaluatesReadinessReview {
+		failures = append(failures, "evaluates_readiness_review")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateReadinessReviewReady {
+		failures = append(failures, "readiness_review_ready")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateSwitchEnabled {
+		failures = append(failures, "switch_enabled")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateKillSwitchDisengaged {
+		failures = append(failures, "kill_switch_disengaged")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateRollbackPlanReady {
+		failures = append(failures, "rollback_plan_ready")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateOperatorConfirmation {
+		failures = append(failures, "operator_confirmation")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateTestGateReady {
+		failures = append(failures, "test_gate_ready")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateRegressionGateReady {
+		failures = append(failures, "regression_gate_ready")
+	}
+	if !local.PromptRunnerRealRunActivationRehearsalGateRemoteEndpointClosed {
+		failures = append(failures, "remote_endpoint_closed")
+	}
+	if !local.PromptRunnerRealRunActivationRehearsalGateNoStorePolicyReady {
+		failures = append(failures, "no_store_policy_ready")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateBlockedReasonCount != 7 {
+		failures = append(failures, "blocked_reason_count")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateCheckCount != 31 {
+		failures = append(failures, "check_count")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateSummaryCount != 1 {
+		failures = append(failures, "summary_count")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateStartsRunner {
+		failures = append(failures, "starts_runner")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGatePassesControl {
+		failures = append(failures, "passes_control")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateCallsModelRunner {
+		failures = append(failures, "calls_model_runner")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateCallsToolRunner {
+		failures = append(failures, "calls_tool_runner")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateStartsModelRunner {
+		failures = append(failures, "starts_model_runner")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateStartsToolRunner {
+		failures = append(failures, "starts_tool_runner")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateFlushesPendingResponse {
+		failures = append(failures, "flushes_pending_response")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateCompletesPrompt {
+		failures = append(failures, "completes_prompt")
+	}
+	if local.PromptRunnerRealRunActivationRehearsalGateDispatchesClientResponse {
+		failures = append(failures, "dispatches_client_response")
+	}
+	if local.EmitsPromptRunnerRealRunActivationRehearsalGateContent {
+		failures = append(failures, "emits_content")
+	}
+	if local.StoresPromptRunnerRealRunActivationRehearsalGatePayload {
+		failures = append(failures, "stores_payload")
+	}
+	if len(failures) > 0 {
+		t.Fatalf("unexpected session update real-run activation rehearsal gate meta fields %s: %#v", strings.Join(failures, ", "), local)
+	}
+}
+
+func assertSessionUpdateOperatorEnablementChecklistBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerOperatorEnablementChecklistMode != "non_executing_prompt_runner_operator_enablement_checklist" ||
+		local.PromptRunnerOperatorEnablementChecklistReady ||
+		!local.PromptRunnerOperatorEnablementChecklistSkeleton ||
+		local.PromptRunnerOperatorEnablementChecklistAllowed ||
+		local.PromptRunnerOperatorEnablementChecklistMethodCallable ||
+		!local.PromptRunnerOperatorEnablementChecklistEvaluatesActivationRehearsalGate ||
+		local.PromptRunnerOperatorEnablementChecklistActivationRehearsalGateReady ||
+		local.PromptRunnerOperatorEnablementChecklistSwitchEnabled ||
+		local.PromptRunnerOperatorEnablementChecklistKillSwitchDisengaged ||
+		local.PromptRunnerOperatorEnablementChecklistOperatorConfirmation ||
+		local.PromptRunnerOperatorEnablementChecklistRunbookReady ||
+		local.PromptRunnerOperatorEnablementChecklistRollbackConfirmationReady ||
+		local.PromptRunnerOperatorEnablementChecklistTestGateReady ||
+		local.PromptRunnerOperatorEnablementChecklistRegressionGateReady ||
+		local.PromptRunnerOperatorEnablementChecklistReleaseReadinessReady ||
+		!local.PromptRunnerOperatorEnablementChecklistRemoteEndpointClosed ||
+		!local.PromptRunnerOperatorEnablementChecklistNoStorePolicyReady ||
+		local.PromptRunnerOperatorEnablementChecklistBlockedReasonCount != 9 ||
+		local.PromptRunnerOperatorEnablementChecklistCheckCount != 34 ||
+		local.PromptRunnerOperatorEnablementChecklistSummaryCount != 1 ||
+		local.PromptRunnerOperatorEnablementChecklistStartsRunner ||
+		local.PromptRunnerOperatorEnablementChecklistPassesControl ||
+		local.PromptRunnerOperatorEnablementChecklistCallsModelRunner ||
+		local.PromptRunnerOperatorEnablementChecklistCallsToolRunner ||
+		local.PromptRunnerOperatorEnablementChecklistStartsModelRunner ||
+		local.PromptRunnerOperatorEnablementChecklistStartsToolRunner ||
+		local.PromptRunnerOperatorEnablementChecklistFlushesPendingResponse ||
+		local.PromptRunnerOperatorEnablementChecklistCompletesPrompt ||
+		local.PromptRunnerOperatorEnablementChecklistDispatchesClientResponse ||
+		local.EmitsPromptRunnerOperatorEnablementChecklistContent ||
+		local.StoresPromptRunnerOperatorEnablementChecklistPayload ||
+		local.StoresPromptRunnerControlledActivationEntryPayload {
+		t.Fatalf("unexpected session update operator enablement checklist meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateControlledActivationEntryBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerControlledActivationEntryMode != "non_executing_prompt_runner_controlled_activation_entry" ||
+		local.PromptRunnerControlledActivationEntryReady ||
+		!local.PromptRunnerControlledActivationEntrySkeleton ||
+		local.PromptRunnerControlledActivationEntryAllowed ||
+		local.PromptRunnerControlledActivationEntryMethodCallable ||
+		!local.PromptRunnerControlledActivationEntryEvaluatesOperatorChecklist ||
+		local.PromptRunnerControlledActivationEntryOperatorChecklistReady ||
+		local.PromptRunnerControlledActivationEntrySwitchEnabled ||
+		local.PromptRunnerControlledActivationEntryKillSwitchDisengaged ||
+		local.PromptRunnerControlledActivationEntryAllowlistReady ||
+		local.PromptRunnerControlledActivationEntryRollbackReady ||
+		local.PromptRunnerControlledActivationEntryGateChainReady ||
+		local.PromptRunnerControlledActivationEntryOperatorConfirmation ||
+		local.PromptRunnerControlledActivationEntryTestGateReady ||
+		local.PromptRunnerControlledActivationEntryRegressionGateReady ||
+		local.PromptRunnerControlledActivationEntryReleaseReadinessReady ||
+		!local.PromptRunnerControlledActivationEntryRemoteEndpointClosed ||
+		!local.PromptRunnerControlledActivationEntryNoStorePolicyReady ||
+		local.PromptRunnerControlledActivationEntryBlockedReasonCount != 10 ||
+		local.PromptRunnerControlledActivationEntryCheckCount != 36 ||
+		local.PromptRunnerControlledActivationEntrySummaryCount != 1 ||
+		local.PromptRunnerControlledActivationEntryStartsRunner ||
+		local.PromptRunnerControlledActivationEntryPassesControl ||
+		local.PromptRunnerControlledActivationEntryCallsModelRunner ||
+		local.PromptRunnerControlledActivationEntryCallsToolRunner ||
+		local.PromptRunnerControlledActivationEntryStartsModelRunner ||
+		local.PromptRunnerControlledActivationEntryStartsToolRunner ||
+		local.PromptRunnerControlledActivationEntryFlushesPendingResponse ||
+		local.PromptRunnerControlledActivationEntryCompletesPrompt ||
+		local.PromptRunnerControlledActivationEntryDispatchesClientResponse ||
+		local.EmitsPromptRunnerControlledActivationEntryContent ||
+		local.StoresPromptRunnerControlledActivationEntryPayload {
+		t.Fatalf("unexpected session update controlled activation entry meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateAdapterWiringProofBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerAdapterWiringProofMode != "non_executing_prompt_runner_adapter_wiring_proof" ||
+		local.PromptRunnerAdapterWiringProofReady ||
+		!local.PromptRunnerAdapterWiringProofSkeleton ||
+		local.PromptRunnerAdapterWiringProofAllowed ||
+		local.PromptRunnerAdapterWiringProofMethodCallable ||
+		!local.PromptRunnerAdapterWiringProofEvaluatesControlledActivationEntry ||
+		local.PromptRunnerAdapterWiringProofControlledActivationEntryReady ||
+		local.PromptRunnerAdapterWiringProofSwitchEnabled ||
+		local.PromptRunnerAdapterWiringProofKillSwitchDisengaged ||
+		local.PromptRunnerAdapterWiringProofAdapterWiringReady ||
+		local.PromptRunnerAdapterWiringProofRollbackDrillReady ||
+		local.PromptRunnerAdapterWiringProofFailureEnvelopeReady ||
+		local.PromptRunnerAdapterWiringProofAdapterBoundaryReady ||
+		!local.PromptRunnerAdapterWiringProofRemoteEndpointClosed ||
+		!local.PromptRunnerAdapterWiringProofNoStorePolicyReady ||
+		local.PromptRunnerAdapterWiringProofBlockedReasonCount != 6 ||
+		local.PromptRunnerAdapterWiringProofCheckCount != 33 ||
+		local.PromptRunnerAdapterWiringProofSummaryCount != 1 ||
+		local.PromptRunnerAdapterWiringProofStartsRunner ||
+		local.PromptRunnerAdapterWiringProofPassesControl ||
+		local.PromptRunnerAdapterWiringProofCallsModelRunner ||
+		local.PromptRunnerAdapterWiringProofCallsToolRunner ||
+		local.PromptRunnerAdapterWiringProofStartsModelRunner ||
+		local.PromptRunnerAdapterWiringProofStartsToolRunner ||
+		local.PromptRunnerAdapterWiringProofFlushesPendingResponse ||
+		local.PromptRunnerAdapterWiringProofCompletesPrompt ||
+		local.PromptRunnerAdapterWiringProofDispatchesClientResponse ||
+		local.EmitsPromptRunnerAdapterWiringProofContent ||
+		local.StoresPromptRunnerAdapterWiringProofPayload {
+		t.Fatalf("unexpected session update adapter wiring proof meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateAdapterInvocationQuarantineBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerAdapterInvocationQuarantineMode != "non_executing_prompt_runner_adapter_invocation_quarantine" ||
+		local.PromptRunnerAdapterInvocationQuarantineReady ||
+		!local.PromptRunnerAdapterInvocationQuarantineSkeleton ||
+		local.PromptRunnerAdapterInvocationQuarantineAllowed ||
+		local.PromptRunnerAdapterInvocationQuarantineMethodCallable ||
+		!local.PromptRunnerAdapterInvocationQuarantineEvaluatesAdapterWiringProof ||
+		local.PromptRunnerAdapterInvocationQuarantineAdapterWiringProofReady ||
+		local.PromptRunnerAdapterInvocationQuarantineSwitchEnabled ||
+		local.PromptRunnerAdapterInvocationQuarantineKillSwitchDisengaged ||
+		local.PromptRunnerAdapterInvocationQuarantinePolicyReady ||
+		local.PromptRunnerAdapterInvocationQuarantineAllowlistReady ||
+		local.PromptRunnerAdapterInvocationQuarantineDryRunEnvelopeReady ||
+		local.PromptRunnerAdapterInvocationQuarantineResponseBoundaryReady ||
+		local.PromptRunnerAdapterInvocationQuarantineSideEffectBoundaryReady ||
+		!local.PromptRunnerAdapterInvocationQuarantineRemoteEndpointClosed ||
+		!local.PromptRunnerAdapterInvocationQuarantineNoStorePolicyReady ||
+		local.PromptRunnerAdapterInvocationQuarantineBlockedReasonCount != 7 ||
+		local.PromptRunnerAdapterInvocationQuarantineCheckCount != 35 ||
+		local.PromptRunnerAdapterInvocationQuarantineSummaryCount != 1 ||
+		local.PromptRunnerAdapterInvocationQuarantineCallsAdapter ||
+		local.PromptRunnerAdapterInvocationQuarantineStartsRunner ||
+		local.PromptRunnerAdapterInvocationQuarantinePassesControl ||
+		local.PromptRunnerAdapterInvocationQuarantineCallsModelRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineCallsToolRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineStartsModelRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineStartsToolRunner ||
+		local.PromptRunnerAdapterInvocationQuarantineFlushesPendingResponse ||
+		local.PromptRunnerAdapterInvocationQuarantineCompletesPrompt ||
+		local.PromptRunnerAdapterInvocationQuarantineDispatchesClientResponse ||
+		local.EmitsPromptRunnerAdapterInvocationQuarantineContent ||
+		local.StoresPromptRunnerAdapterInvocationQuarantinePayload {
+		t.Fatalf("unexpected session update adapter invocation quarantine meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateAdapterResultQuarantineBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerAdapterResultQuarantineMode != "non_executing_prompt_runner_adapter_result_quarantine" ||
+		local.PromptRunnerAdapterResultQuarantineReady ||
+		!local.PromptRunnerAdapterResultQuarantineSkeleton ||
+		local.PromptRunnerAdapterResultQuarantineAllowed ||
+		local.PromptRunnerAdapterResultQuarantineMethodCallable ||
+		!local.PromptRunnerAdapterResultQuarantineEvaluatesAdapterInvocationQuarantine ||
+		local.PromptRunnerAdapterResultQuarantineAdapterInvocationQuarantineReady ||
+		local.PromptRunnerAdapterResultQuarantineSwitchEnabled ||
+		local.PromptRunnerAdapterResultQuarantineKillSwitchDisengaged ||
+		local.PromptRunnerAdapterResultQuarantinePolicyReady ||
+		local.PromptRunnerAdapterResultQuarantineEnvelopeReady ||
+		local.PromptRunnerAdapterResultQuarantineResponseCaptureReady ||
+		local.PromptRunnerAdapterResultQuarantineFailureEnvelopeReady ||
+		local.PromptRunnerAdapterResultQuarantineRedactionReady ||
+		!local.PromptRunnerAdapterResultQuarantineRemoteEndpointClosed ||
+		!local.PromptRunnerAdapterResultQuarantineNoStorePolicyReady ||
+		local.PromptRunnerAdapterResultQuarantineBlockedReasonCount != 7 ||
+		local.PromptRunnerAdapterResultQuarantineCheckCount != 36 ||
+		local.PromptRunnerAdapterResultQuarantineSummaryCount != 1 ||
+		local.PromptRunnerAdapterResultQuarantineCallsAdapter ||
+		local.PromptRunnerAdapterResultQuarantineConsumesAdapterResult ||
+		local.PromptRunnerAdapterResultQuarantineStartsRunner ||
+		local.PromptRunnerAdapterResultQuarantinePassesControl ||
+		local.PromptRunnerAdapterResultQuarantineCallsModelRunner ||
+		local.PromptRunnerAdapterResultQuarantineCallsToolRunner ||
+		local.PromptRunnerAdapterResultQuarantineStartsModelRunner ||
+		local.PromptRunnerAdapterResultQuarantineStartsToolRunner ||
+		local.PromptRunnerAdapterResultQuarantineFlushesPendingResponse ||
+		local.PromptRunnerAdapterResultQuarantineCompletesPrompt ||
+		local.PromptRunnerAdapterResultQuarantineDispatchesClientResponse ||
+		local.EmitsPromptRunnerAdapterResultQuarantineContent ||
+		local.StoresPromptRunnerAdapterResultQuarantinePayload {
+		t.Fatalf("unexpected session update adapter result quarantine meta: %#v", local)
+	}
+}
+
+func assertSessionUpdateResponseDispatchQuarantineBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptRunnerResponseDispatchQuarantineMode != "non_executing_prompt_runner_response_dispatch_quarantine" ||
+		local.PromptRunnerResponseDispatchQuarantineReady ||
+		!local.PromptRunnerResponseDispatchQuarantineSkeleton ||
+		local.PromptRunnerResponseDispatchQuarantineAllowed ||
+		local.PromptRunnerResponseDispatchQuarantineMethodCallable ||
+		!local.PromptRunnerResponseDispatchQuarantineEvaluatesAdapterResult ||
+		local.PromptRunnerResponseDispatchQuarantineAdapterResultReady ||
+		local.PromptRunnerResponseDispatchQuarantineSwitchEnabled ||
+		local.PromptRunnerResponseDispatchQuarantineKillSwitchDisengaged ||
+		local.PromptRunnerResponseDispatchQuarantinePolicyReady ||
+		local.PromptRunnerResponseDispatchQuarantineEnvelopeReady ||
+		local.PromptRunnerResponseDispatchQuarantineClientResponseReady ||
+		local.PromptRunnerResponseDispatchQuarantineCompletionHandoffReady ||
+		local.PromptRunnerResponseDispatchQuarantineRedactionReady ||
+		!local.PromptRunnerResponseDispatchQuarantineRemoteEndpointClosed ||
+		!local.PromptRunnerResponseDispatchQuarantineNoStorePolicyReady ||
+		local.PromptRunnerResponseDispatchQuarantineBlockedReasonCount != 7 ||
+		local.PromptRunnerResponseDispatchQuarantineCheckCount != 37 ||
+		local.PromptRunnerResponseDispatchQuarantineSummaryCount != 1 ||
+		local.PromptRunnerResponseDispatchQuarantineCallsAdapter ||
+		local.PromptRunnerResponseDispatchQuarantineConsumesAdapterResult ||
+		local.PromptRunnerResponseDispatchQuarantineStartsRunner ||
+		local.PromptRunnerResponseDispatchQuarantinePassesControl ||
+		local.PromptRunnerResponseDispatchQuarantineCallsModelRunner ||
+		local.PromptRunnerResponseDispatchQuarantineCallsToolRunner ||
+		local.PromptRunnerResponseDispatchQuarantineStartsModelRunner ||
+		local.PromptRunnerResponseDispatchQuarantineStartsToolRunner ||
+		local.PromptRunnerResponseDispatchQuarantineFlushesPendingResponse ||
+		local.PromptRunnerResponseDispatchQuarantineCompletesPrompt ||
+		local.PromptRunnerResponseDispatchQuarantineDispatchesClientResponse ||
+		local.EmitsPromptRunnerResponseDispatchQuarantineContent ||
+		local.StoresPromptRunnerResponseDispatchQuarantinePayload {
+		t.Fatalf("unexpected session update response dispatch quarantine meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnCompletionQuarantineBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnCompletionQuarantineMode != "non_executing_prompt_turn_completion_quarantine" ||
+		local.PromptTurnCompletionQuarantineReady ||
+		!local.PromptTurnCompletionQuarantineSkeleton ||
+		local.PromptTurnCompletionQuarantineAllowed ||
+		local.PromptTurnCompletionQuarantineMethodCallable ||
+		!local.PromptTurnCompletionQuarantineEvaluatesResponseDispatch ||
+		local.PromptTurnCompletionQuarantineResponseDispatchReady ||
+		local.PromptTurnCompletionQuarantineSwitchEnabled ||
+		local.PromptTurnCompletionQuarantineKillSwitchDisengaged ||
+		local.PromptTurnCompletionQuarantinePolicyReady ||
+		local.PromptTurnCompletionQuarantineEnvelopeReady ||
+		local.PromptTurnTerminalStopReasonQuarantineReady ||
+		local.PromptTurnCompletionAuditHandoffReady ||
+		local.PromptTurnCompletionRedactionReady ||
+		!local.PromptTurnCompletionQuarantineRemoteEndpointClosed ||
+		!local.PromptTurnCompletionQuarantineNoStorePolicyReady ||
+		local.PromptTurnCompletionQuarantineBlockedReasonCount != 7 ||
+		local.PromptTurnCompletionQuarantineCheckCount != 38 ||
+		local.PromptTurnCompletionQuarantineSummaryCount != 1 ||
+		local.PromptTurnCompletionQuarantineCallsAdapter ||
+		local.PromptTurnCompletionQuarantineConsumesAdapterResult ||
+		local.PromptTurnCompletionQuarantineStartsRunner ||
+		local.PromptTurnCompletionQuarantinePassesControl ||
+		local.PromptTurnCompletionQuarantineCallsModelRunner ||
+		local.PromptTurnCompletionQuarantineCallsToolRunner ||
+		local.PromptTurnCompletionQuarantineStartsModelRunner ||
+		local.PromptTurnCompletionQuarantineStartsToolRunner ||
+		local.PromptTurnCompletionQuarantineFlushesPendingResponse ||
+		local.PromptTurnCompletionQuarantineCompletesPrompt ||
+		local.PromptTurnCompletionQuarantineDispatchesClientResponse ||
+		local.EmitsPromptTurnCompletionQuarantineContent ||
+		local.StoresPromptTurnCompletionQuarantinePayload {
+		t.Fatalf("unexpected session update prompt turn completion quarantine meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnFinalResponseHandoffBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnFinalResponseHandoffMode != "non_executing_prompt_turn_final_response_handoff" ||
+		local.PromptTurnFinalResponseHandoffReady ||
+		!local.PromptTurnFinalResponseHandoffSkeleton ||
+		local.PromptTurnFinalResponseHandoffAllowed ||
+		local.PromptTurnFinalResponseHandoffMethodCallable ||
+		!local.PromptTurnFinalResponseHandoffEvaluatesCompletionQuarantine ||
+		local.PromptTurnFinalResponseHandoffCompletionQuarantineReady ||
+		local.PromptTurnFinalResponseHandoffSwitchEnabled ||
+		local.PromptTurnFinalResponseHandoffKillSwitchDisengaged ||
+		local.PromptTurnFinalResponseHandoffPolicyReady ||
+		local.PromptTurnFinalResponseHandoffEnvelopeReady ||
+		local.PromptTurnFinalResponseSingleResponseGuaranteeReady ||
+		local.PromptTurnFinalResponseStopReasonHandoffReady ||
+		local.PromptTurnFinalResponseHandoffRedactionReady ||
+		!local.PromptTurnFinalResponseHandoffRemoteEndpointClosed ||
+		!local.PromptTurnFinalResponseHandoffNoStorePolicyReady ||
+		local.PromptTurnFinalResponseHandoffBlockedReasonCount != 7 ||
+		local.PromptTurnFinalResponseHandoffCheckCount != 39 ||
+		local.PromptTurnFinalResponseHandoffSummaryCount != 1 ||
+		local.PromptTurnFinalResponseHandoffCallsAdapter ||
+		local.PromptTurnFinalResponseHandoffConsumesAdapterResult ||
+		local.PromptTurnFinalResponseHandoffStartsRunner ||
+		local.PromptTurnFinalResponseHandoffPassesControl ||
+		local.PromptTurnFinalResponseHandoffCallsModelRunner ||
+		local.PromptTurnFinalResponseHandoffCallsToolRunner ||
+		local.PromptTurnFinalResponseHandoffStartsModelRunner ||
+		local.PromptTurnFinalResponseHandoffStartsToolRunner ||
+		local.PromptTurnFinalResponseHandoffFlushesPendingResponse ||
+		local.PromptTurnFinalResponseHandoffCompletesPrompt ||
+		local.PromptTurnFinalResponseHandoffDispatchesClientResponse ||
+		local.EmitsPromptTurnFinalResponseHandoffContent ||
+		local.StoresPromptTurnFinalResponseHandoffPayload {
+		t.Fatalf("unexpected session update prompt turn final response handoff meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnResponseCommitQuarantineBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnResponseCommitQuarantineMode != "non_executing_prompt_turn_response_commit_quarantine" ||
+		local.PromptTurnResponseCommitQuarantineReady ||
+		!local.PromptTurnResponseCommitQuarantineSkeleton ||
+		local.PromptTurnResponseCommitQuarantineAllowed ||
+		local.PromptTurnResponseCommitQuarantineMethodCallable ||
+		!local.PromptTurnResponseCommitQuarantineEvaluatesFinalResponseHandoff ||
+		local.PromptTurnResponseCommitQuarantineFinalResponseHandoffReady ||
+		local.PromptTurnResponseCommitQuarantineSwitchEnabled ||
+		local.PromptTurnResponseCommitQuarantineKillSwitchDisengaged ||
+		local.PromptTurnResponseCommitQuarantinePolicyReady ||
+		local.PromptTurnResponseCommitEnvelopeReady ||
+		local.PromptTurnSingleResponseCommitReady ||
+		local.PromptTurnClientResponseWriteBarrierReady ||
+		local.PromptTurnResponseCommitRedactionReady ||
+		!local.PromptTurnResponseCommitQuarantineRemoteEndpointClosed ||
+		!local.PromptTurnResponseCommitQuarantineNoStorePolicyReady ||
+		local.PromptTurnResponseCommitQuarantineBlockedReasonCount != 7 ||
+		local.PromptTurnResponseCommitQuarantineCheckCount != 40 ||
+		local.PromptTurnResponseCommitQuarantineSummaryCount != 1 ||
+		local.PromptTurnResponseCommitQuarantineCallsAdapter ||
+		local.PromptTurnResponseCommitQuarantineConsumesAdapterResult ||
+		local.PromptTurnResponseCommitQuarantineStartsRunner ||
+		local.PromptTurnResponseCommitQuarantinePassesControl ||
+		local.PromptTurnResponseCommitQuarantineCallsModelRunner ||
+		local.PromptTurnResponseCommitQuarantineCallsToolRunner ||
+		local.PromptTurnResponseCommitQuarantineStartsModelRunner ||
+		local.PromptTurnResponseCommitQuarantineStartsToolRunner ||
+		local.PromptTurnResponseCommitQuarantineFlushesPendingResponse ||
+		local.PromptTurnResponseCommitQuarantineCompletesPrompt ||
+		local.PromptTurnResponseCommitQuarantineDispatchesClientResponse ||
+		local.EmitsPromptTurnResponseCommitQuarantineContent ||
+		local.StoresPromptTurnResponseCommitQuarantinePayload {
+		t.Fatalf("unexpected session update prompt turn response commit quarantine meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnTerminalResponseDeliveryBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnTerminalResponseDeliveryMode != "non_executing_prompt_turn_terminal_response_delivery" ||
+		local.PromptTurnTerminalResponseDeliveryReady ||
+		!local.PromptTurnTerminalResponseDeliverySkeleton ||
+		local.PromptTurnTerminalResponseDeliveryAllowed ||
+		local.PromptTurnTerminalResponseDeliveryMethodCallable ||
+		!local.PromptTurnTerminalResponseDeliveryEvaluatesResponseCommitQuarantine ||
+		local.PromptTurnTerminalResponseDeliveryResponseCommitQuarantineReady ||
+		local.PromptTurnTerminalResponseDeliverySwitchEnabled ||
+		local.PromptTurnTerminalResponseDeliveryKillSwitchDisengaged ||
+		local.PromptTurnTerminalResponseDeliveryPolicyReady ||
+		local.PromptTurnTerminalResponseEnvelopeReady ||
+		local.PromptTurnSingleTerminalResponseReady ||
+		local.PromptTurnClientDeliveryBarrierReady ||
+		local.PromptTurnTerminalResponseDeliveryRedactionReady ||
+		!local.PromptTurnTerminalResponseDeliveryRemoteEndpointClosed ||
+		!local.PromptTurnTerminalResponseDeliveryNoStorePolicyReady ||
+		local.PromptTurnTerminalResponseDeliveryBlockedReasonCount != 7 ||
+		local.PromptTurnTerminalResponseDeliveryCheckCount != 41 ||
+		local.PromptTurnTerminalResponseDeliverySummaryCount != 1 ||
+		local.PromptTurnTerminalResponseDeliveryCallsAdapter ||
+		local.PromptTurnTerminalResponseDeliveryConsumesAdapterResult ||
+		local.PromptTurnTerminalResponseDeliveryStartsRunner ||
+		local.PromptTurnTerminalResponseDeliveryPassesControl ||
+		local.PromptTurnTerminalResponseDeliveryCallsModelRunner ||
+		local.PromptTurnTerminalResponseDeliveryCallsToolRunner ||
+		local.PromptTurnTerminalResponseDeliveryStartsModelRunner ||
+		local.PromptTurnTerminalResponseDeliveryStartsToolRunner ||
+		local.PromptTurnTerminalResponseDeliveryFlushesPendingResponse ||
+		local.PromptTurnTerminalResponseDeliveryCompletesPrompt ||
+		local.PromptTurnTerminalResponseDeliveryDispatchesClientResponse ||
+		local.EmitsPromptTurnTerminalResponseDeliveryContent ||
+		local.StoresPromptTurnTerminalResponseDeliveryPayload {
+		t.Fatalf("unexpected session update prompt turn terminal response delivery meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnCompletionStateCommitBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnCompletionStateCommitMode != "non_executing_prompt_turn_completion_state_commit" ||
+		local.PromptTurnCompletionStateCommitReady ||
+		!local.PromptTurnCompletionStateCommitSkeleton ||
+		local.PromptTurnCompletionStateCommitAllowed ||
+		local.PromptTurnCompletionStateCommitMethodCallable ||
+		!local.PromptTurnCompletionStateCommitEvaluatesTerminalResponseDelivery ||
+		local.PromptTurnCompletionStateCommitTerminalResponseDeliveryReady ||
+		local.PromptTurnCompletionStateCommitSwitchEnabled ||
+		local.PromptTurnCompletionStateCommitKillSwitchDisengaged ||
+		local.PromptTurnCompletionStateCommitPolicyReady ||
+		local.PromptTurnCompletionStateEnvelopeReady ||
+		local.PromptTurnSingleTerminalCompletionReady ||
+		local.PromptTurnCompletionStatePersistenceBarrierReady ||
+		local.PromptTurnCompletionStateCommitRedactionReady ||
+		!local.PromptTurnCompletionStateCommitRemoteEndpointClosed ||
+		!local.PromptTurnCompletionStateCommitNoStorePolicyReady ||
+		local.PromptTurnCompletionStateCommitBlockedReasonCount != 7 ||
+		local.PromptTurnCompletionStateCommitCheckCount != 42 ||
+		local.PromptTurnCompletionStateCommitSummaryCount != 1 ||
+		local.PromptTurnCompletionStateCommitCallsAdapter ||
+		local.PromptTurnCompletionStateCommitConsumesAdapterResult ||
+		local.PromptTurnCompletionStateCommitStartsRunner ||
+		local.PromptTurnCompletionStateCommitPassesControl ||
+		local.PromptTurnCompletionStateCommitCallsModelRunner ||
+		local.PromptTurnCompletionStateCommitCallsToolRunner ||
+		local.PromptTurnCompletionStateCommitStartsModelRunner ||
+		local.PromptTurnCompletionStateCommitStartsToolRunner ||
+		local.PromptTurnCompletionStateCommitFlushesPendingResponse ||
+		local.PromptTurnCompletionStateCommitCompletesPrompt ||
+		local.PromptTurnCompletionStateCommitDispatchesClientResponse ||
+		local.EmitsPromptTurnCompletionStateCommitContent ||
+		local.StoresPromptTurnCompletionStateCommitPayload {
+		t.Fatalf("unexpected session update prompt turn completion state commit meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnLifecycleCloseBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnLifecycleCloseMode != "non_executing_prompt_turn_lifecycle_close" ||
+		local.PromptTurnLifecycleCloseReady ||
+		!local.PromptTurnLifecycleCloseSkeleton ||
+		local.PromptTurnLifecycleCloseAllowed ||
+		local.PromptTurnLifecycleCloseMethodCallable ||
+		!local.PromptTurnLifecycleCloseEvaluatesCompletionStateCommit ||
+		local.PromptTurnLifecycleCloseCompletionStateCommitReady ||
+		local.PromptTurnLifecycleCloseSwitchEnabled ||
+		local.PromptTurnLifecycleCloseKillSwitchDisengaged ||
+		local.PromptTurnLifecycleClosePolicyReady ||
+		local.PromptTurnLifecycleCloseEnvelopeReady ||
+		local.PromptTurnRunRegistryCloseReady ||
+		local.PromptTurnLifecycleCloseAuditReady ||
+		local.PromptTurnLifecycleCloseRedactionReady ||
+		!local.PromptTurnLifecycleCloseRemoteEndpointClosed ||
+		!local.PromptTurnLifecycleCloseNoStorePolicyReady ||
+		local.PromptTurnLifecycleCloseBlockedReasonCount != 7 ||
+		local.PromptTurnLifecycleCloseCheckCount != 43 ||
+		local.PromptTurnLifecycleCloseSummaryCount != 1 ||
+		local.PromptTurnLifecycleCloseCallsAdapter ||
+		local.PromptTurnLifecycleCloseConsumesAdapterResult ||
+		local.PromptTurnLifecycleCloseStartsRunner ||
+		local.PromptTurnLifecycleClosePassesControl ||
+		local.PromptTurnLifecycleCloseCallsModelRunner ||
+		local.PromptTurnLifecycleCloseCallsToolRunner ||
+		local.PromptTurnLifecycleCloseStartsModelRunner ||
+		local.PromptTurnLifecycleCloseStartsToolRunner ||
+		local.PromptTurnLifecycleCloseFlushesPendingResponse ||
+		local.PromptTurnLifecycleCloseCompletesPrompt ||
+		local.PromptTurnLifecycleCloseDispatchesClientResponse ||
+		local.PromptTurnLifecycleCloseClosesRunRegistry ||
+		local.EmitsPromptTurnLifecycleCloseContent ||
+		local.StoresPromptTurnLifecycleClosePayload {
+		t.Fatalf("unexpected session update prompt turn lifecycle close meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryFinalizerBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryFinalizerMode != "non_executing_prompt_turn_run_registry_finalizer" ||
+		local.PromptTurnRunRegistryFinalizerReady ||
+		!local.PromptTurnRunRegistryFinalizerSkeleton ||
+		local.PromptTurnRunRegistryFinalizerAllowed ||
+		local.PromptTurnRunRegistryFinalizerMethodCallable ||
+		!local.PromptTurnRunRegistryFinalizerEvaluatesLifecycleClose ||
+		local.PromptTurnRunRegistryFinalizerLifecycleCloseReady ||
+		local.PromptTurnRunRegistryFinalizerSwitchEnabled ||
+		local.PromptTurnRunRegistryFinalizerKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryFinalizerPolicyReady ||
+		local.PromptTurnRunRegistryFinalizerEnvelopeReady ||
+		local.PromptTurnRunRegistryFinalizerSingleCloseBarrierReady ||
+		local.PromptTurnRunRegistryFinalizerAuditReady ||
+		local.PromptTurnRunRegistryFinalizerRedactionReady ||
+		!local.PromptTurnRunRegistryFinalizerRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryFinalizerNoStorePolicyReady ||
+		local.PromptTurnRunRegistryFinalizerBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryFinalizerCheckCount != 44 ||
+		local.PromptTurnRunRegistryFinalizerSummaryCount != 1 ||
+		local.PromptTurnRunRegistryFinalizerCallsAdapter ||
+		local.PromptTurnRunRegistryFinalizerConsumesAdapterResult ||
+		local.PromptTurnRunRegistryFinalizerStartsRunner ||
+		local.PromptTurnRunRegistryFinalizerPassesControl ||
+		local.PromptTurnRunRegistryFinalizerCallsModelRunner ||
+		local.PromptTurnRunRegistryFinalizerCallsToolRunner ||
+		local.PromptTurnRunRegistryFinalizerStartsModelRunner ||
+		local.PromptTurnRunRegistryFinalizerStartsToolRunner ||
+		local.PromptTurnRunRegistryFinalizerFlushesPendingResponse ||
+		local.PromptTurnRunRegistryFinalizerCompletesPrompt ||
+		local.PromptTurnRunRegistryFinalizerDispatchesClientResponse ||
+		local.PromptTurnRunRegistryFinalizerClosesRunRegistry ||
+		local.EmitsPromptTurnRunRegistryFinalizerContent ||
+		local.StoresPromptTurnRunRegistryFinalizerPayload {
+		t.Fatalf("unexpected session update prompt turn run registry finalizer meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryCloseCommitBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryCloseCommitMode != "non_executing_prompt_turn_run_registry_close_commit" ||
+		local.PromptTurnRunRegistryCloseCommitReady ||
+		!local.PromptTurnRunRegistryCloseCommitSkeleton ||
+		local.PromptTurnRunRegistryCloseCommitAllowed ||
+		local.PromptTurnRunRegistryCloseCommitMethodCallable ||
+		!local.PromptTurnRunRegistryCloseCommitEvaluatesRunRegistryFinalizer ||
+		local.PromptTurnRunRegistryCloseCommitRunRegistryFinalizerReady ||
+		local.PromptTurnRunRegistryCloseCommitSwitchEnabled ||
+		local.PromptTurnRunRegistryCloseCommitKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryCloseCommitPolicyReady ||
+		local.PromptTurnRunRegistryCloseCommitEnvelopeReady ||
+		local.PromptTurnRunRegistrySingleCloseCommitReady ||
+		local.PromptTurnRunRegistryCloseCommitAuditReady ||
+		local.PromptTurnRunRegistryCloseCommitRedactionReady ||
+		!local.PromptTurnRunRegistryCloseCommitRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryCloseCommitNoStorePolicyReady ||
+		local.PromptTurnRunRegistryCloseCommitBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryCloseCommitCheckCount != 45 ||
+		local.PromptTurnRunRegistryCloseCommitSummaryCount != 1 ||
+		local.PromptTurnRunRegistryCloseCommitCallsAdapter ||
+		local.PromptTurnRunRegistryCloseCommitConsumesAdapterResult ||
+		local.PromptTurnRunRegistryCloseCommitStartsRunner ||
+		local.PromptTurnRunRegistryCloseCommitPassesControl ||
+		local.PromptTurnRunRegistryCloseCommitCallsModelRunner ||
+		local.PromptTurnRunRegistryCloseCommitCallsToolRunner ||
+		local.PromptTurnRunRegistryCloseCommitStartsModelRunner ||
+		local.PromptTurnRunRegistryCloseCommitStartsToolRunner ||
+		local.PromptTurnRunRegistryCloseCommitFlushesPendingResponse ||
+		local.PromptTurnRunRegistryCloseCommitCompletesPrompt ||
+		local.PromptTurnRunRegistryCloseCommitDispatchesClientResponse ||
+		local.PromptTurnRunRegistryCloseCommitClosesRunRegistry ||
+		local.EmitsPromptTurnRunRegistryCloseCommitContent ||
+		local.StoresPromptTurnRunRegistryCloseCommitPayload {
+		t.Fatalf("unexpected session update prompt turn run registry close commit meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryCleanupAuditBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryCleanupAuditMode != "non_executing_prompt_turn_run_registry_cleanup_audit" ||
+		local.PromptTurnRunRegistryCleanupAuditReady ||
+		!local.PromptTurnRunRegistryCleanupAuditSkeleton ||
+		local.PromptTurnRunRegistryCleanupAuditAllowed ||
+		local.PromptTurnRunRegistryCleanupAuditMethodCallable ||
+		!local.PromptTurnRunRegistryCleanupAuditEvaluatesCloseCommit ||
+		local.PromptTurnRunRegistryCleanupAuditCloseCommitReady ||
+		local.PromptTurnRunRegistryCleanupAuditSwitchEnabled ||
+		local.PromptTurnRunRegistryCleanupAuditKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryCleanupAuditPolicyReady ||
+		local.PromptTurnRunRegistryCleanupAuditEnvelopeReady ||
+		local.PromptTurnRunRegistrySingleCleanupAuditReady ||
+		local.PromptTurnRunRegistryCleanupAuditRecordReady ||
+		local.PromptTurnRunRegistryCleanupAuditRedactionReady ||
+		!local.PromptTurnRunRegistryCleanupAuditRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryCleanupAuditNoStorePolicyReady ||
+		local.PromptTurnRunRegistryCleanupAuditBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryCleanupAuditCheckCount != 46 ||
+		local.PromptTurnRunRegistryCleanupAuditSummaryCount != 1 ||
+		local.PromptTurnRunRegistryCleanupAuditCallsAdapter ||
+		local.PromptTurnRunRegistryCleanupAuditConsumesAdapterResult ||
+		local.PromptTurnRunRegistryCleanupAuditStartsRunner ||
+		local.PromptTurnRunRegistryCleanupAuditPassesControl ||
+		local.PromptTurnRunRegistryCleanupAuditCallsModelRunner ||
+		local.PromptTurnRunRegistryCleanupAuditCallsToolRunner ||
+		local.PromptTurnRunRegistryCleanupAuditStartsModelRunner ||
+		local.PromptTurnRunRegistryCleanupAuditStartsToolRunner ||
+		local.PromptTurnRunRegistryCleanupAuditFlushesPendingResponse ||
+		local.PromptTurnRunRegistryCleanupAuditCompletesPrompt ||
+		local.PromptTurnRunRegistryCleanupAuditDispatchesClientResponse ||
+		local.PromptTurnRunRegistryCleanupAuditClosesRunRegistry ||
+		local.PromptTurnRunRegistryCleanupAuditCleansRunRegistry ||
+		local.EmitsPromptTurnRunRegistryCleanupAuditContent ||
+		local.StoresPromptTurnRunRegistryCleanupAuditPayload {
+		t.Fatalf("unexpected session update prompt turn run registry cleanup audit meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPolicyBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPolicyMode != "non_executing_prompt_turn_run_registry_retention_policy" ||
+		local.PromptTurnRunRegistryRetentionPolicyReady ||
+		!local.PromptTurnRunRegistryRetentionPolicySkeleton ||
+		local.PromptTurnRunRegistryRetentionPolicyAllowed ||
+		local.PromptTurnRunRegistryRetentionPolicyMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPolicyEvaluatesCleanupAudit ||
+		local.PromptTurnRunRegistryRetentionPolicyCleanupAuditReady ||
+		local.PromptTurnRunRegistryRetentionPolicySwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPolicyKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPolicyPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPolicyEnvelopeReady ||
+		local.PromptTurnRunRegistryLocalRetentionBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionAuditSummaryReady ||
+		local.PromptTurnRunRegistryRetentionRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPolicyRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPolicyNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPolicyBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPolicyCheckCount != 47 ||
+		local.PromptTurnRunRegistryRetentionPolicySummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPolicyCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPolicyConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPolicyStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyPassesControl ||
+		local.PromptTurnRunRegistryRetentionPolicyCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPolicyFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPolicyCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPolicyDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPolicyClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPolicyCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPolicyAppliesRetention ||
+		local.EmitsPromptTurnRunRegistryRetentionPolicyContent ||
+		local.StoresPromptTurnRunRegistryRetentionPolicyPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention policy meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionExpiryReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionExpiryReviewMode != "non_executing_prompt_turn_run_registry_retention_expiry_review" ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewReady ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewEvaluatesRetentionPolicy ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewRetentionPolicyReady ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionExpiryEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionExpiryBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionExpiryAuditReady ||
+		local.PromptTurnRunRegistryRetentionExpiryRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionExpiryReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCheckCount != 48 ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionExpiryReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionExpiryReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionExpiryReviewPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention expiry review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeRehearsalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeRehearsalMode != "non_executing_prompt_turn_run_registry_retention_purge_rehearsal" ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalEvaluatesExpiryReview ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalExpiryReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeDryRunPlanReady ||
+		local.PromptTurnRunRegistryRetentionPurgeBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditReady ||
+		local.PromptTurnRunRegistryRetentionPurgeRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeRehearsalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCheckCount != 49 ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeRehearsalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeRehearsalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeRehearsalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge rehearsal meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeCommitBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeCommitMode != "non_executing_prompt_turn_run_registry_retention_purge_commit" ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitEvaluatesPurgeRehearsal ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitPurgeRehearsalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitAuditReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeCommitNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCheckCount != 50 ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeCommitDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeCommitContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeCommitPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge commit meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditTrailBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditTrailMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_trail" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailEvaluatesPurgeCommit ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailPurgeCommitReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditTrailNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCheckCount != 51 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditTrailDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditTrailContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditTrailPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit trail meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportEvaluatesPurgeAuditTrail ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPurgeAuditTrailReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCheckCount != 52 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewEvaluatesPurgeAuditExport ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewPurgeAuditExportReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCheckCount != 53 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportReviewPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportPublishBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_publish" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishEvaluatesPurgeAuditExportReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishPurgeAuditExportReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCheckCount != 54 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportPublishDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportPublishContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportPublishPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export publish meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchiveBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveEvaluatesPurgeAuditExportPublish ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePurgeAuditExportPublishReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCheckCount != 55 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchiveContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewEvaluatesPurgeAuditExportArchive ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPurgeAuditExportArchiveReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCheckCount != 56 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchiveReviewPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishEvaluatesPurgeAuditExportArchiveReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPurgeAuditExportArchiveReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCheckCount != 57 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewEvaluatesPurgeAuditExportArchivePublish ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPurgeAuditExportArchivePublishReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCheckCount != 58 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeEvaluatesPurgeAuditExportArchivePublishReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePurgeAuditExportArchivePublishReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCheckCount != 59 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizePayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalEvaluatesPurgeAuditExportArchivePublishReviewFinalize ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPurgeAuditExportArchivePublishReviewFinalizeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCheckCount != 60 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApproval ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPurgeAuditExportArchivePublishReviewFinalizeApprovalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCheckCount != 61 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCheckCount != 62 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCheckCount != 63 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCheckCount != 64 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuation ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCheckCount != 65 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCheckCount != 66 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCheckCount != 67 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReview ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCheckCount != 68 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCheckCount != 69 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCheckCount != 70 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCheckCount != 71 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCheckCount != 72 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCheckCount != 73 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCheckCount != 74 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCheckCount != 75 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCheckCount != 76 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinal ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCheckCount != 77 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func assertSessionUpdatePromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlocked(t *testing.T, local SessionUpdateLocalMeta) {
+	t.Helper()
+	if local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMode != "non_executing_prompt_turn_run_registry_retention_purge_audit_export_archive_publish_review_finalize_approval_review_final_follow_up_continuation_follow_up_final_review_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up_final_follow_up" ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSkeleton ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAllowed ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpMethodCallable ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEvaluatesPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUp ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSwitchEnabled ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpKillSwitchDisengaged ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpEnvelopeReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBoundaryReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRecordReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRedactionReady ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpRemoteEndpointClosed ||
+		!local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpNoStorePolicyReady ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpBlockedReasonCount != 7 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCheckCount != 78 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpSummaryCount != 1 ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsAdapter ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpConsumesAdapterResult ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPassesControl ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCallsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsModelRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpStartsToolRunner ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFlushesPendingResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCompletesPrompt ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDispatchesClientResponse ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpClosesRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpCleansRunRegistry ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpAppliesRetention ||
+		local.PromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpDeletesExpiredEntries ||
+		local.EmitsPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpContent ||
+		local.StoresPromptTurnRunRegistryRetentionPurgeAuditExportArchivePublishReviewFinalizeApprovalReviewFinalFollowUpContinuationFollowUpFinalReviewFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpFinalFollowUpPayload {
+		t.Fatalf("unexpected session update prompt turn run registry retention purge audit export archive publish review finalize approval review final follow-up continuation follow-up final review follow-up final follow-up final follow-up final meta: %#v", local)
+	}
+}
+
+func decodePromptResponse(t *testing.T, result any) PromptResponse {
+	t.Helper()
+	data, err := json.Marshal(result)
+	if err != nil {
+		t.Fatalf("marshal prompt response: %v", err)
+	}
+	var got PromptResponse
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("decode prompt response: %v", err)
+	}
+	return got
+}
+
+func decodeSessionUpdateNotification(t *testing.T, data []byte) SessionUpdateNotification {
+	t.Helper()
+	var got SessionUpdateNotification
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("decode session/update notification: %v\n%s", err, string(data))
+	}
+	return got
+}

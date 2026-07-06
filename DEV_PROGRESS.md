@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-06 - ACP shared test helpers 分面拆分
+
+#### Completed
+
+- 推进 ARC-02 第三十二刀：保持 `internal/acp` 同 package 和测试行为不变，把 `server_test.go` 中剩余共享测试 helper 拆到 focused fixture 文件。
+- 新增 `internal/acp/test_helpers_test.go`，承接 `containsString`、prompt turn ready request builders、prompt / session update meta assert helpers，以及 prompt / session update decode helpers。
+- `server_test.go` 现在只承载 initialize capability 测试，测试 helper 作为独立测试 Interface 被其他 focused test 文件复用。
+- 保持所有 helper 的调用方式、断言内容、no-store / no-execute / no-content-emission 约束不变。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP shared test helpers fixture 分面，`server_test.go` 只剩 initialize capability 顶层测试。
+- 下一步：优先拆 `server.go` 中仍留在巨型文件里的 ACP 辅助逻辑，继续保持同 package 和行为不变。
+- Commit status：本记录随 ACP shared test helpers 分面拆分提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过：1111 pass / 0 review / 0 block。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，并确认本次影响面集中在 Go backend/packages 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过，secret scan 未发现明显敏感信息。
+- `git diff --check` 已通过；仅有 Git CRLF 归一化提示，无 whitespace error。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只移动测试 helper 位置和更新中文进度，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、runner input、runner output、event mapping content、model input、tool input 或完整 stdout/stderr。
+
 ### 2026-07-06 - ACP cancel lifecycle tests 分面拆分
 
 #### Completed
