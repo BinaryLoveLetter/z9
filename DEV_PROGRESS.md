@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-06 - ACP session adapter tests 分面拆分
+
+#### Completed
+
+- 推进 ARC-02 第二十九刀：保持 `internal/acp` 同 package 和测试行为不变，把 `server_test.go` 中 session/new、session/list、session/cancel、session/update、JSON wire 和 notification adapter 测试拆到 focused test 文件。
+- 新增 `internal/acp/session_adapter_test.go`，承接 adapter-local session 创建 / 列表 / cursor / cancel / update inbound rejection / parse error / notification-only / line-delimited JSON-RPC 行为，以及共享 session 测试 helper。
+- 同步 `scripts/agent-regression-check.ps1` 中 `go.acp_stdio_skeleton_tests` 的 paths，让 regression 继续覆盖 session adapter、prompt skeleton 和 outbound update 三个测试分面。
+- 保持 adapter-local session 的 no-exec / no-tool / no-file-write / no-store-content 约束、session/cancel notification-only 约束和 client-sent session/update disabled 约束不变。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP session adapter focused tests 分面，`server_test.go` 不再承载 session/cancel/update adapter 和 JSON wire 测试。
+- 下一步：优先拆 `server_test.go` 中剩余 prompt/no-op runner 测试，或转入 `server.go` 中对应辅助逻辑拆分，继续保持同 package 和行为不变。
+- Commit status：本记录随 ACP session adapter tests 分面拆分提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过：1111 pass / 0 review / 0 block。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles ...` 已通过，并确认本次影响面集中在 Go backend/packages、Local automation scripts 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles ...` 已通过，secret scan 未发现明显敏感信息。
+- `git diff --check` 已通过；仅有 Git CRLF 归一化提示，无 whitespace error。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只移动测试位置和更新 marker / 中文进度，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、runner input、runner output、event mapping content、model input、tool input 或完整 stdout/stderr。
+
 ### 2026-07-06 - ACP runner preflight gate tests 分面拆分
 
 #### Completed
