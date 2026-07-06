@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-06 - ACP stop reason mapping implementation 分面拆分
+
+#### Completed
+
+- 推进 ARC-02 第三十九刀：保持 `internal/acp` 同 package 和外部 Interface 不变，把 `server.go` 中 stop reason mapping request / report / bridge / snapshot / server adapter 拆到 focused implementation 文件。
+- 新增 `internal/acp/stop_reason_mapping.go`，承接 `ACPStopReasonMappingFixtureRequest`、`ACPStopReasonMappingFixtureReport`、`ACPStopReasonMappingFixture`、`stopReasonMappingSnapshot`、`NewACPStopReasonMappingFixture`、`NewStopReasonMappingReport` 和 `newStopReasonMappingSnapshot`。
+- 同步 `scripts/agent-regression-check.ps1` 中 `go.acp_stop_reason_mapping_fixture_boundary` 的路径，让 regression 继续检查同一 stop reason mapping Interface 事实。
+- 保持 no-runner-completion-consumption / no-prompt-turn-end / no-stop-reason-content-emission / no-stop-reason-payload-storage / no-runner-event-payload-storage / no-model-runner-start / no-tool-runner-start / no-execution / no-file-write 约束不变，并在 fixture report 中显式保留 false 字段。
+
+#### Current Position
+
+- 当前阶段：架构收口主线，继续推进 `internal/acp` 行为不变拆分。
+- 最新完成：ACP stop reason mapping implementation 分面，`server.go` 不再承载 stop reason mapping bridge/report/snapshot/server adapter 实现。
+- 下一步：优先继续拆 `server.go` 中 final response envelope、runner execution dry-run 或 prompt-turn 相关辅助逻辑，继续保持同 package 和行为不变。
+- Commit status：本记录随 ACP stop reason mapping implementation 分面拆分提交。
+
+#### Verification
+
+- `go test -run TestDoesNotExist -count=1 ./internal/acp` 已通过，确认拆分后包可编译。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过：1111 pass / 0 review / 0 block。
+- `go test -count=1 -timeout 5m ./internal/acp` 已通过。
+- `go test -count=1 ./internal/architecture` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles DEV_PROGRESS.md docs/ARCHITECTURE_CONSOLIDATION_PLAN.md docs/PROJECT_CONTEXT_SUMMARY.md internal/acp/server.go internal/acp/stop_reason_mapping.go scripts/agent-regression-check.ps1` 已通过，并确认本次影响面集中在 Go backend/packages、Local automation scripts 和 Documentation/progress。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly -Addr 127.0.0.1:20010` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles DEV_PROGRESS.md docs/ARCHITECTURE_CONSOLIDATION_PLAN.md docs/PROJECT_CONTEXT_SUMMARY.md internal/acp/server.go internal/acp/stop_reason_mapping.go scripts/agent-regression-check.ps1` 已通过，secret scan 未发现明显敏感信息。
+- `git diff --check` 已通过；仅有 Git CRLF 归一化提示，无 whitespace error。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；只移动实现位置和更新 marker / 中文进度，不记录真实凭据、认证材料、私密值、消息正文、事件载荷、运行器输入输出、工具输出、diff 内容、文件内容、runner input、runner output、event mapping content、runner event payload、stop reason payload、model runner event payload、tool runner event payload 或完整 stdout/stderr。
+
 ### 2026-07-06 - ACP runner event stream implementation 分面拆分
 
 #### Completed
