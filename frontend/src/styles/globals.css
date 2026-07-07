@@ -874,6 +874,7 @@ body {
   transform: scale(0.98);
 }
 
+.coding-launcher-shell,
 .daily-launcher-shell {
   min-height: 100%;
 }

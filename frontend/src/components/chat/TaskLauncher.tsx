@@ -138,16 +138,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   })), [t])
   const isDailyMode = workMode === 'daily'
   const launcherActions = isDailyMode ? dailyActions : workbenchActions
-  const primaryAction = useMemo(
-    () => launcherActions.find((action) => action.labelKey === 'task.continue' || action.labelKey === 'task.dailyClarify') ?? launcherActions[0],
-    [launcherActions],
-  )
-  const compactWorkbenchActions = useMemo(
-    () => launcherActions.filter((action) => action !== primaryAction),
-    [launcherActions, primaryAction],
-  )
   const launcherTitle = t(isDailyMode ? 'task.dailyTitle' : 'task.workbenchTitle')
-  const showActionDescriptions = !isDailyMode
   const showMoreTemplates = !isDailyMode && secondaryTemplates.length > 0
 
   const selectTemplate = useCallback((template: { labelKey: TranslationKey; label: string; prompt: string }) => {
@@ -205,58 +196,38 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
 
   return (
     <section
-      className="task-launcher-shell flex min-h-[310px] flex-col justify-center px-4 py-5 sm:min-h-[430px] sm:px-6 sm:py-8"
+      className="task-launcher-shell coding-launcher-shell flex flex-col justify-end px-4 pb-8 pt-8 sm:px-6 sm:pb-10"
       aria-labelledby="task-workbench-title"
       style={isMobile ? { paddingLeft: 16, paddingRight: 16 } : undefined}
     >
-      <div className="min-w-0">
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mb-3 sm:text-xs" style={{ color: 'var(--text2)' }}>
-          <Activity size={12} style={{ color: 'var(--accent)' }} />
-          <span>{t('header.workModeCoding')}</span>
+      <div className="mx-auto flex w-full max-w-[48rem] flex-col gap-3">
+        <div className="min-w-0">
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs" style={{ color: 'var(--text2)' }}>
+            <Activity size={12} style={{ color: 'var(--accent)' }} />
+            <span>{t('header.workModeCoding')}</span>
+          </div>
+          <h1 id="task-workbench-title" className="text-[20px] font-semibold leading-tight text-balance sm:text-[24px]" style={{ color: 'var(--text)' }}>
+            {launcherTitle}
+          </h1>
         </div>
-        <h1 id="task-workbench-title" className="text-[19px] font-semibold leading-tight text-balance sm:text-[26px]" style={{ color: 'var(--text)' }}>
-          {launcherTitle}
-        </h1>
 
-        {primaryAction && (
-          <button
-            type="button"
-            onClick={() => selectWorkbenchAction(primaryAction)}
-            className="ui-panel ui-focus-ring group mt-4 flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-[background-color,border-color,transform] hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99] sm:mt-5 sm:gap-3 sm:px-3.5 sm:py-3"
-            style={{ color: 'var(--text)' }}
-            aria-label={showActionDescriptions ? taskActionTitle(primaryAction.label, primaryAction.desc) : primaryAction.label}
-            title={showActionDescriptions ? taskActionTitle(primaryAction.label, primaryAction.desc) : primaryAction.label}
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md sm:h-9 sm:w-9" style={{ background: 'var(--accent)', color: '#fff' }}>
-              <primaryAction.Icon size={15} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold leading-snug">{primaryAction.label}</span>
-              {showActionDescriptions && (
-                <span className="mt-0.5 block truncate text-xs" style={{ color: 'var(--text2)' }}>
-                  {primaryAction.desc}
-                </span>
-              )}
-            </span>
-          </button>
-        )}
-
-        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {compactWorkbenchActions.map(({ Icon, labelKey, label, prompt, desc, tab }) => (
+        <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-5">
+          {launcherActions.map(({ Icon, labelKey, label, prompt, desc, tab }) => (
             <TaskLauncherCompactButton
               key={`${labelKey}-${tab || 'input'}`}
               Icon={Icon}
               label={label}
               labelKey={labelKey}
               prompt={prompt}
-              desc={showActionDescriptions ? desc : ''}
+              desc={desc}
               tab={tab}
+              emphasized={labelKey === 'task.continue'}
               onSelect={selectWorkbenchAction}
             />
           ))}
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:mt-3">
+        <div className="flex flex-wrap items-center gap-2">
           {showMoreTemplates && (
             <button
               type="button"
@@ -312,6 +283,7 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
   prompt,
   desc,
   tab,
+  emphasized = false,
   onSelect,
 }: {
   Icon: typeof BookOpen
@@ -320,6 +292,7 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
   prompt: string
   desc: string
   tab?: string
+  emphasized?: boolean
   onSelect: (template: { labelKey: TranslationKey; label: string; prompt: string; tab?: string }) => void
 }) {
   const title = taskActionTitle(label, desc)
@@ -329,14 +302,14 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
       onClick={() => onSelect({ labelKey, label, prompt, tab })}
       title={title}
       aria-label={title}
-      className="ui-focus-ring flex min-h-9 items-center justify-start gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-xs transition-[background-color,border-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:px-2"
+      className="ui-focus-ring flex min-h-10 items-center justify-start gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-xs transition-[background-color,border-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:px-2"
       style={{
         color: 'var(--text)',
-        borderColor: 'color-mix(in srgb, var(--border) 52%, transparent)',
-        background: 'color-mix(in srgb, var(--bg2) 45%, transparent)',
+        borderColor: emphasized ? 'color-mix(in srgb, var(--accent) 26%, var(--border))' : 'color-mix(in srgb, var(--border) 52%, transparent)',
+        background: emphasized ? 'color-mix(in srgb, var(--accent) 11%, var(--bg2))' : 'color-mix(in srgb, var(--bg2) 45%, transparent)',
       }}
     >
-      <Icon size={13} className="shrink-0" style={{ color: 'var(--text2)' }} />
+      <Icon size={13} className="shrink-0" style={{ color: emphasized ? 'var(--accent)' : 'var(--text2)' }} />
       <span className="min-w-0 truncate font-medium">{label}</span>
     </button>
   )

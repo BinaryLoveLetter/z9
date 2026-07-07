@@ -2,6 +2,38 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-07 - 编码空态动作面板降重
+
+#### Completed
+
+- 继续按“少解释、主聊天区更舒服”的方向推进，把编码模式空态从大号主动作卡片改为输入框上方的轻量动作条。
+- 移除编码空态里“继续推进”的整宽主卡片，五个常用编码动作统一为 40px 高度的按钮；`继续推进` 只保留低饱和强调，不再压住首屏视觉。
+- 编码空态改为像日常模式一样贴近输入框，桌面截图中动作区底部到输入框顶部为 9px，降低中间大面积空白造成的割裂感。
+- 保留 `更多` 和 `打开本地项目...` 入口，但放在动作条下方作为弱入口。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，继续把编码模式和日常模式的视觉重心收敛到输入框附近。
+- 最新完成：编码空态动作面板降重。
+- 下一步：继续观察左侧栏密度和聊天区顶部模式条是否抢注意力，优先处理“重复、不必要、过重”的入口。
+- Commit status：本记录将随编码空态动作面板降重提交。
+
+#### Verification
+
+- `npm test -- --run src/components/chat/TaskLauncher.test.ts src/components/chat/ModePreferenceBar.test.ts` 已通过：2 files / 14 tests。
+- `npm run lint` 已通过。
+- `npm run build` 已通过。
+- `npm run smoke:ui` 已通过。
+- `npm run smoke:daily-workflow` 已通过。
+- `npm run build:embed` 已通过，并同步 `frontend/dist` 到 `internal/app/dist`；本轮同步未产生额外 tracked diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- Playwright 脱敏 mock API 桌面截图已确认编码 / 日常空态底部到输入框顶部均为 9px，且无 console error；截图保存到 `C:\Users\阿凡\Pictures\Screenshots\alaric-launcher-low-noise-coding-20260707.png` 和 `C:\Users\阿凡\Pictures\Screenshots\alaric-launcher-low-noise-daily-20260707.png`。
+- Playwright 脱敏 mock API 移动端截图已确认编码动作按钮无横向溢出；截图保存到 `C:\Users\阿凡\Pictures\Screenshots\alaric-launcher-low-noise-coding-mobile-20260707.png`。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；截图脚本使用本地脱敏 mock API，不读取真实 provider 凭据，不记录真实 API Key、token、cookie、Bearer value、密码、private value、消息正文、工具输出或完整 stdout/stderr。
+
 ### 2026-07-07 - 聊天区模式和偏好前置
 
 #### Completed
