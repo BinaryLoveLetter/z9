@@ -6,6 +6,7 @@ import MessageList from './MessageList'
 import InputArea from './InputArea'
 import TaskLauncher from './TaskLauncher'
 import SessionTabs from './SessionTabs'
+import ModePreferenceBar from './ModePreferenceBar'
 import { ChevronDown } from 'lucide-react'
 import { api } from '../../services/api'
 import { parseJSON } from '../../utils/storage'
@@ -97,6 +98,7 @@ export default function ChatView() {
   return (
     <main className="flex-1 flex flex-col min-w-0 relative" style={{ background: 'var(--bg)' }}>
       <SessionTabs />
+      <ModePreferenceBar />
       <div ref={containerRef} className="flex-1 overflow-y-auto" id="messages-container">
         {messageCount === 0 && <TaskLauncher onOpenProject={openLocalProject} />}
         <MessageList />

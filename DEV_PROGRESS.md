@@ -2,6 +2,40 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-07 - 聊天区模式和偏好前置
+
+#### Completed
+
+- 按用户反馈从“继续拆架构”切回可见体验收益：把编码 / 日常模式、工具输出偏好和审批摘要前置到聊天主界面顶部，让模式状态不用再去设置或 Header 角落里找。
+- 新增 `ModePreferenceBar`，复用现有 `settingsStore` 的 `workMode`、`verboseTools` 和 `approvalMode`，不新增第二套状态。
+- 工具输出偏好支持在聊天区直接切换；审批模式只做摘要和设置入口，不在顶部一键切到高风险自动审批。
+- 去掉 Header 右上角旧编码 / 日常切换，避免桌面出现两套模式入口。
+- 收敛编码空态说明文案，移除“按 Codex 式闭环组织下一步”等长解释段落，只保留模式、标题和可点动作。
+
+#### Current Position
+
+- 当前阶段：UI / 交互主线，优先把已有架构能力落到用户能直接感知的入口上。
+- 最新完成：聊天区模式和偏好前置。
+- 下一步：继续检查编码空态主动作卡片和输入框之间的视觉重心，必要时进一步降低首屏动作面板重量。
+- Commit status：本记录将随聊天区模式和偏好前置提交。
+
+#### Verification
+
+- `npm test -- --run src/components/chat/ModePreferenceBar.test.ts src/components/chat/TaskLauncher.test.ts` 已通过：2 files / 14 tests。
+- `npm run lint` 已通过。
+- `npm run build` 已通过。
+- `npm run smoke:ui` 已通过。
+- `npm run smoke:daily-workflow` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 已通过，secret scan 未发现明显敏感信息。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 已通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -Quiet -TrustFreshRepoMap` 已通过：1111 pass / 0 review / 0 block。
+- `git diff --check` 已通过；仅有 Git CRLF 归一化提示，无 whitespace error。
+- Playwright 脱敏 mock API 截图已确认 Header 不再出现重复模式按钮，聊天区顶部显示编码 / 日常、工具详细和审批摘要；截图保存到 `C:\Users\阿凡\Pictures\Screenshots\alaric-mode-preferences-coding-20260707.png` 和 `C:\Users\阿凡\Pictures\Screenshots\alaric-mode-preferences-daily-20260707.png`。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；截图脚本使用本地脱敏 mock API，不读取真实 provider 凭据，不记录真实 API Key、token、cookie、Bearer value、密码、private value、消息正文、工具输出或完整 stdout/stderr。
+
 ### 2026-07-07 - ACP prompt turn run registry retention purge audit export archive publish review finalize approval review 分面拆分
 
 #### Completed

@@ -147,8 +147,6 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
     [launcherActions, primaryAction],
   )
   const launcherTitle = t(isDailyMode ? 'task.dailyTitle' : 'task.workbenchTitle')
-  const launcherHint = isDailyMode ? '' : t('task.workbenchHint')
-  const launcherModeHint = isDailyMode ? '' : t('task.workbenchSafeMode')
   const showActionDescriptions = !isDailyMode
   const showMoreTemplates = !isDailyMode && secondaryTemplates.length > 0
 
@@ -214,22 +212,11 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
       <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mb-3 sm:text-xs" style={{ color: 'var(--text2)' }}>
           <Activity size={12} style={{ color: 'var(--accent)' }} />
-          <span>{t('task.launcherEyebrow')}</span>
-          {launcherModeHint && (
-            <>
-              <span className="h-1 w-1 rounded-full" style={{ background: 'var(--border)' }} />
-              <span>{launcherModeHint}</span>
-            </>
-          )}
+          <span>{t('header.workModeCoding')}</span>
         </div>
         <h1 id="task-workbench-title" className="text-[19px] font-semibold leading-tight text-balance sm:text-[26px]" style={{ color: 'var(--text)' }}>
           {launcherTitle}
         </h1>
-        {launcherHint && (
-          <p className="mt-2 max-w-[58ch] text-[13px] leading-5 text-pretty sm:text-sm sm:leading-relaxed" style={{ color: 'var(--text2)' }}>
-            {launcherHint}
-          </p>
-        )}
 
         {primaryAction && (
           <button
