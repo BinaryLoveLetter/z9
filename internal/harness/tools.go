@@ -222,6 +222,17 @@ func classifyToolErrorCause(r *executor.ToolTaskResult) string {
 		return "permission_denied"
 	case strings.Contains(errorText, "requires user approval"):
 		return "permission_required"
+	case isMCPSessionExpiredError(errorText):
+		return "mcp_session_expired"
+	case strings.Contains(errorText, "target page, context or browser has been closed") ||
+		strings.Contains(errorText, "browser context has been closed") ||
+		strings.Contains(errorText, "page has been closed"):
+		return "browser_context_closed"
+	case containsBrowserAccessChallengeError(errorText):
+		return "browser_access_challenge"
+	case strings.Contains(errorText, "not found in the current page snapshot") &&
+		strings.Contains(errorText, "try capturing new snapshot"):
+		return "browser_stale_ref"
 	case strings.Contains(errorText, "interrupted") || strings.Contains(errorText, "aborted") || strings.Contains(errorText, "context canceled"):
 		return "interrupted"
 	case r.Error != nil && strings.Contains(strings.ToLower(r.Error.Error()), "panic"):
@@ -231,6 +242,25 @@ func classifyToolErrorCause(r *executor.ToolTaskResult) string {
 	default:
 		return "tool_result_error"
 	}
+}
+
+func isMCPSessionExpiredError(text string) bool {
+	return strings.Contains(text, "404") &&
+		(strings.Contains(text, "session not found") ||
+			strings.Contains(text, "session expired") ||
+			strings.Contains(text, "invalid session"))
+}
+
+func containsBrowserAccessChallengeError(text string) bool {
+	for _, marker := range []string{
+		"slider", "captcha", "verification required", "login required",
+		"滑块", "验证码", "需要登录",
+	} {
+		if strings.Contains(text, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func isToolTaskResultError(r *executor.ToolTaskResult) bool {

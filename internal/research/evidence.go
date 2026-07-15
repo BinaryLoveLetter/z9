@@ -120,7 +120,7 @@ func containsBrowserReadName(name string) bool {
 }
 
 func substantialEvidence(content string) bool {
-	lower := strings.ToLower(strings.TrimSpace(content))
+	lower := strings.ToLower(strings.TrimSpace(withoutBrowserRecoveryMarkers(content)))
 	if utf8.RuneCountInString(lower) < 20 {
 		return false
 	}
@@ -141,6 +141,18 @@ func substantialEvidence(content string) bool {
 		}
 	}
 	return true
+}
+
+func withoutBrowserRecoveryMarkers(content string) string {
+	lines := strings.Split(content, "\n")
+	filtered := lines[:0]
+	for _, line := range lines {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "[alaric browser recovery:") {
+			continue
+		}
+		filtered = append(filtered, line)
+	}
+	return strings.Join(filtered, "\n")
 }
 
 func researchBlocker(result types.ToolResult) string {

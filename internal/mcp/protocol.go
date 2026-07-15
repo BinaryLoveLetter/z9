@@ -95,9 +95,20 @@ type ToolsCapability struct {
 
 // ToolDef MCP 工具定义
 type ToolDef struct {
-	Name        string     `json:"name"`
-	Description string     `json:"description"`
-	InputSchema JSONSchema `json:"inputSchema"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	InputSchema JSONSchema       `json:"inputSchema"`
+	Annotations *ToolAnnotations `json:"annotations,omitempty"`
+}
+
+// ToolAnnotations 保留 MCP 服务端提供的工具行为提示。
+// 它们只用于理解工具语义，不能绕过 Alaric 的权限策略。
+type ToolAnnotations struct {
+	Title           string `json:"title,omitempty"`
+	ReadOnlyHint    *bool  `json:"readOnlyHint,omitempty"`
+	DestructiveHint *bool  `json:"destructiveHint,omitempty"`
+	IdempotentHint  *bool  `json:"idempotentHint,omitempty"`
+	OpenWorldHint   *bool  `json:"openWorldHint,omitempty"`
 }
 
 // JSONSchema JSON Schema
@@ -155,8 +166,8 @@ type ResourceContent struct {
 
 // Prompt 提示词模板定义。
 type Prompt struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
+	Name        string           `json:"name"`
+	Description string           `json:"description,omitempty"`
 	Arguments   []PromptArgument `json:"arguments,omitempty"`
 }
 
@@ -175,14 +186,14 @@ type GetPromptParams struct {
 
 // GetPromptResult prompts/get 返回。
 type GetPromptResult struct {
-	Description string            `json:"description,omitempty"`
-	Messages    []PromptMessage   `json:"messages"`
+	Description string          `json:"description,omitempty"`
+	Messages    []PromptMessage `json:"messages"`
 }
 
 // PromptMessage 提示词中嵌入的消息。
 type PromptMessage struct {
-	Role    string         `json:"role"`
-	Content PromptContent  `json:"content"`
+	Role    string        `json:"role"`
+	Content PromptContent `json:"content"`
 }
 
 // PromptContent 提示词消息内容。

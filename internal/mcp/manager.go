@@ -289,18 +289,45 @@ type remoteTool struct {
 }
 
 func newRemoteTool(server string, client MCPClient, def ToolDef) tools.Tool {
+	parameters := schemaFieldsFromJSONSchema(def.InputSchema)
+	description := strings.TrimSpace(def.Description)
+	if strings.EqualFold(strings.TrimSpace(def.Name), "browser_snapshot") {
+		description = appendSentence(description, "For full-page reads, omit target; element refs are valid only for the latest snapshot.")
+		for index := range parameters {
+			if !strings.EqualFold(parameters[index].Name, "target") {
+				continue
+			}
+			parameters[index].Description = appendSentence(
+				strings.TrimSpace(parameters[index].Description),
+				"For full-page reads, omit target; element refs must come from the latest snapshot.",
+			)
+		}
+	}
+	readOnly := def.Annotations != nil && def.Annotations.ReadOnlyHint != nil && *def.Annotations.ReadOnlyHint
 	return &remoteTool{
 		server: server,
 		client: client,
 		remote: def.Name,
 		def: tools.ToolDef{
 			Name:              "mcp_" + sanitizeToolName(server) + "_" + sanitizeToolName(def.Name),
-			Description:       strings.TrimSpace(def.Description),
-			Parameters:        schemaFieldsFromJSONSchema(def.InputSchema),
-			IsReadOnly:        false,
+			Description:       description,
+			Parameters:        parameters,
+			IsReadOnly:        readOnly,
 			IsConcurrencySafe: false,
 		},
 	}
+}
+
+func appendSentence(existing, guidance string) string {
+	existing = strings.TrimSpace(existing)
+	guidance = strings.TrimSpace(guidance)
+	if existing == "" {
+		return guidance
+	}
+	if guidance == "" || strings.Contains(strings.ToLower(existing), strings.ToLower(guidance)) {
+		return existing
+	}
+	return existing + " " + guidance
 }
 
 func (t *remoteTool) Info() tools.ToolDef { return t.def }
@@ -343,8 +370,27 @@ func safeMCPStatusCommand(command string) string {
 
 func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
 	result, err := t.client.CallTool(ctx, t.remote, input)
+	recoveredStaleRef := false
+	if shouldRetryBrowserSnapshotWithoutTarget(t.remote, input, result, err) {
+		retryInput := cloneToolInputWithoutTarget(input)
+		result, err = t.client.CallTool(ctx, t.remote, retryInput)
+		recoveredStaleRef = true
+	}
 	if err != nil {
-		return types.ToolResult{Error: vault.ScrubSecrets(err.Error()), IsError: true, ToolCallID: toolCtx.CallID}, nil
+		errorText := vault.ScrubSecrets(err.Error())
+		content := ""
+		if recoveredStaleRef {
+			content = browserStaleRefRecoveryMarker
+			errorText = strings.TrimSpace(errorText + "\n" + browserStaleRefRecoveryMarker)
+		}
+		return types.ToolResult{Content: content, Error: errorText, IsError: true, ToolCallID: toolCtx.CallID}, nil
+	}
+	if result == nil {
+		errorText := "MCP tool returned no result"
+		if recoveredStaleRef {
+			errorText += "\n" + browserStaleRefRecoveryMarker
+		}
+		return types.ToolResult{Error: errorText, IsError: true, ToolCallID: toolCtx.CallID}, nil
 	}
 	var parts []string
 	for _, block := range result.Content {
@@ -361,12 +407,95 @@ func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx 
 			}
 		}
 	}
+	if recoveredStaleRef {
+		parts = append(parts, browserStaleRefRecoveryMarker)
+	}
 	return types.ToolResult{
 		Content:    strings.Join(parts, "\n"),
 		Error:      remoteToolError(result.IsError, parts),
 		IsError:    result.IsError,
 		ToolCallID: toolCtx.CallID,
 	}, nil
+}
+
+const browserStaleRefRecoveryMarker = "[alaric browser recovery: stale_snapshot_ref; attempts=2; target_removed=true]"
+
+func shouldRetryBrowserSnapshotWithoutTarget(remote string, input map[string]any, result *CallToolResult, err error) bool {
+	if !strings.EqualFold(strings.TrimSpace(remote), "browser_snapshot") {
+		return false
+	}
+	target, ok := input["target"].(string)
+	if !ok || strings.TrimSpace(target) == "" {
+		return false
+	}
+	if err == nil && (result == nil || !result.IsError) {
+		return false
+	}
+	failureText := remoteToolFailureText(result, err)
+	if containsNonReplayableBrowserFailure(failureText) || containsBrowserAccessChallenge(failureText) {
+		return false
+	}
+	lower := strings.ToLower(failureText)
+	return strings.Contains(lower, "not found in the current page snapshot") &&
+		strings.Contains(lower, "try capturing new snapshot")
+}
+
+func remoteToolFailureText(result *CallToolResult, err error) string {
+	parts := make([]string, 0, 1)
+	if err != nil {
+		parts = append(parts, err.Error())
+	}
+	if result != nil {
+		for _, block := range result.Content {
+			if strings.TrimSpace(block.Text) != "" {
+				parts = append(parts, block.Text)
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func containsNonReplayableBrowserFailure(text string) bool {
+	lower := strings.ToLower(text)
+	for _, marker := range []string{
+		"target page, context or browser has been closed",
+		"browser context has been closed",
+		"page has been closed",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	if !strings.Contains(lower, "404") {
+		return false
+	}
+	return strings.Contains(lower, "session not found") ||
+		strings.Contains(lower, "session expired") ||
+		strings.Contains(lower, "invalid session")
+}
+
+func containsBrowserAccessChallenge(text string) bool {
+	lower := strings.ToLower(text)
+	for _, marker := range []string{
+		"slider", "captcha", "verification required", "login required", "access denied",
+		"滑块", "验证码", "需要登录", "权限不足",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func cloneToolInputWithoutTarget(input map[string]any) map[string]any {
+	cloned := make(map[string]any, len(input))
+	for key, value := range input {
+		if strings.EqualFold(key, "target") {
+			continue
+		}
+		cloned[key] = value
+	}
+	return cloned
 }
 
 func remoteToolError(isError bool, parts []string) string {
