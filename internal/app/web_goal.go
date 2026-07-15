@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -288,6 +290,68 @@ func (s *webServer) finishWebGoalRunStateWithStats(pr *pollRequest, metadata map
 		}
 	}
 	return resolution
+}
+
+func (s *webServer) beginWebGoalRun(metadata map[string]any) error {
+	if s == nil || s.app == nil || !webWholeGoalRunMetadata(metadata) {
+		return nil
+	}
+	return s.app.beginGoalRun(metadata)
+}
+
+func (s *webServer) concludeWebGoalRun(pr *pollRequest, metadata map[string]any, stats harness.RunStats, checklist release.Checklist, retryCount int) goal.RunResolution {
+	validationFailed := webValidationChecklistFailed(checklist)
+	if webWholeGoalRunMetadata(metadata) {
+		metadata["goal_validation_failed"] = validationFailed
+	}
+	resolution := s.finishWebGoalRunStateWithStats(pr, metadata, stats, nil)
+	continuing := false
+	if webWholeGoalRunMetadata(metadata) && resolution.ShouldContinue && s != nil && s.app != nil && s.app.GoalScheduler != nil {
+		goalID := strings.TrimSpace(fmt.Sprint(metadata["goal_id"]))
+		s.app.GoalScheduler.Enqueue(goalID)
+		continuing = true
+	}
+
+	if validationFailed {
+		pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
+		pr.appendFinalReport("failed", checklist, retryCount, "自动验证仍未通过")
+		return resolution
+	}
+	if webWholeGoalRunMetadata(metadata) && resolution.ShouldContinue {
+		status := "incomplete"
+		message := "验收尚未达标"
+		if continuing {
+			status = "continuing"
+			message = "验收尚未达标，已进入下一轮队列"
+		}
+		pr.appendTaskRunStatus(status, message, nil)
+		pr.appendFinalReport("incomplete", checklist, retryCount, resolution.Reason)
+		return resolution
+	}
+	if webWholeGoalRunMetadata(metadata) && resolution.Status != "" && resolution.Status != goal.StatusComplete {
+		message := strings.TrimSpace(resolution.Reason)
+		if message == "" {
+			message = "Goal 未满足完成条件"
+		}
+		status := "incomplete"
+		if resolution.Status == goal.StatusFailed {
+			status = "failed"
+		}
+		pr.appendTaskRunStatus(status, message, nil)
+		pr.appendFinalReport(status, checklist, retryCount, message)
+		return resolution
+	}
+	pr.appendTaskRunStatus("done", "任务已完成", nil)
+	pr.appendFinalReport("done", checklist, retryCount, "")
+	return resolution
+}
+
+func webWholeGoalRunMetadata(metadata map[string]any) bool {
+	if metadata == nil || webGoalStepRunMetadata(metadata) {
+		return false
+	}
+	goalID := strings.TrimSpace(fmt.Sprint(metadata["goal_id"]))
+	return goalID != "" && goalID != "<nil>"
 }
 
 func (s *webServer) updateGoalStepRun(metadata map[string]any, action string, detail string) map[string]any {

@@ -81,6 +81,9 @@ func TestWebGoalRunPersistsStatsAndContinuesWhenOutcomeIsUnmet(t *testing.T) {
 	if record.TurnCount != 1 || record.ToolCallCount != 1 || record.TokenCount != 16 {
 		t.Fatalf("web run facts were not persisted accurately: %#v", record)
 	}
+	if record.LastRunID != started.RunID {
+		t.Fatalf("persisted last run id = %q, want %q", record.LastRunID, started.RunID)
+	}
 	if queued := application.GoalScheduler.Snapshot().Queued; queued != 1 {
 		t.Fatalf("continuable goal should be queued once, got %d", queued)
 	}
@@ -95,6 +98,16 @@ func TestWebGoalRunPersistsStatsAndContinuesWhenOutcomeIsUnmet(t *testing.T) {
 	resolution, _ := report["goal_resolution"].(map[string]any)
 	if resolution["status"] != string(goal.StatusActive) || resolution["should_continue"] != true {
 		t.Fatalf("final report lost goal resolution facts: %#v", report)
+	}
+	metrics, _ := report["goal_run_metrics"].(map[string]any)
+	if turns, ok := webFinalReportInt64(metrics["turn_count"]); !ok || turns != 1 {
+		t.Fatalf("final report lost turn_count: %#v", metrics)
+	}
+	if calls, ok := webFinalReportInt64(metrics["tool_call_count"]); !ok || calls != 1 {
+		t.Fatalf("final report lost tool_call_count: %#v", metrics)
+	}
+	if tokens, ok := webFinalReportInt64(metrics["input_tokens"]); !ok || tokens != 12 {
+		t.Fatalf("final report lost input_tokens: %#v", metrics)
 	}
 }
 

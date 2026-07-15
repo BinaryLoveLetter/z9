@@ -109,6 +109,11 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	if strings.TrimSpace(req.SessionID) != "" {
 		plan.metadata["session_id"] = req.SessionID
 	}
+	if plan.runHarness {
+		if err := s.beginWebGoalRun(plan.metadata); err != nil {
+			return webStartResponse{}, err
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	pr := &pollRequest{
 		cancelFn:      cancel,
@@ -201,9 +206,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 			"error", err,
 		)
 		s.recordRuntimeLog("error", err.Error())
-		if stepEvt := s.finishGoalStepRun(plan.metadata, err); stepEvt != nil {
-			pr.appendEvent(stepEvt)
-		}
+		s.finishWebGoalRunStateWithStats(pr, plan.metadata, harness.RunStats{}, err)
 		pr.appendTaskRunStatus("failed", "执行环境初始化失败", nil)
 		pr.appendFinalReport("failed", release.Checklist{}, 0, webFriendlyRuntimeError(err.Error()))
 		s.requests.Delete(reqID)
@@ -227,8 +230,9 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 		safego.Go("web.harness_run", func() {
 			defer h.CloseEvents()
 			msgs, runErr := h.Run(ctx, plan.messages)
+			runStats := webHarnessRunStats(h)
 			if runErr != nil {
-				s.finishWebGoalRunState(pr, plan.metadata, runErr)
+				s.finishWebGoalRunStateWithStats(pr, plan.metadata, runStats, runErr)
 				if isGoalAbortError(runErr) {
 					pr.appendEvent(map[string]any{"event": "abort", "data": "Command aborted"})
 					pr.appendTaskRunStatus("aborted", "任务已中止", nil)
@@ -267,9 +271,10 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 					retryMessages := append(append([]types.Message(nil), msgs...), executionLoopRetryMessage(1, checklist))
 					pr.appendTaskRunStatus("executing", "正在执行第 1 次自动重试", map[string]any{"attempt": 1})
 					msgs, runErr = retryHarness.Run(ctx, retryMessages)
+					runStats = combineWebHarnessRunStats(runStats, webHarnessRunStats(retryHarness))
 				}
 				if runErr != nil {
-					s.finishWebGoalRunState(pr, plan.metadata, runErr)
+					s.finishWebGoalRunStateWithStats(pr, plan.metadata, runStats, runErr)
 					errMsg := webFriendlyRuntimeError(runErr.Error())
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
@@ -284,15 +289,8 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 				s.sessions.Store(req.SessionID, ws)
 				finalChecklist = s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 			}
-			s.finishWebGoalRunState(pr, plan.metadata, nil)
 			finalChecklist = s.maybeRunRetryPolicyValidation(ctx, pr, plan.metadata, finalChecklist)
-			if webValidationChecklistFailed(finalChecklist) {
-				pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
-				pr.appendFinalReport("failed", finalChecklist, 0, "自动验证仍未通过")
-			} else {
-				pr.appendTaskRunStatus("done", "任务已完成", nil)
-				pr.appendFinalReport("done", finalChecklist, 0, "")
-			}
+			s.concludeWebGoalRun(pr, plan.metadata, runStats, finalChecklist, 0)
 			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		})
 
@@ -356,7 +354,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 		})
 		prepared, err := local.Prepare(runnerCtx, spec)
 		if err != nil {
-			s.finishWebGoalRunState(pr, plan.metadata, err)
+			s.finishWebGoalRunStateWithStats(pr, plan.metadata, harness.RunStats{}, err)
 			errMsg := webFriendlyRuntimeError(err.Error())
 			pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 			pr.appendTaskRunStatus("failed", errMsg, nil)
@@ -365,6 +363,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			return
 		}
 		result, runErr := local.Run(runnerCtx, prepared, spec)
+		runStats := result.RunStats
 		if result.Artifact.RunID != "" {
 			for _, evt := range webRunnerEventToSessionEvents(req.SessionID, runner.Event{
 				Type:      runner.EventArtifactReady,
@@ -382,7 +381,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			s.sessions.Store(req.SessionID, ws)
 		}
 		if runErr != nil {
-			s.finishWebGoalRunState(pr, plan.metadata, runErr)
+			s.finishWebGoalRunStateWithStats(pr, plan.metadata, runStats, runErr)
 			errMsg := webFriendlyRuntimeError(runErr.Error())
 			s.recordRuntimeLog("error", errMsg)
 			pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
@@ -403,7 +402,10 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			retrySpec := spec
 			retrySpec.Messages = append(append([]types.Message(nil), result.Messages...), executionLoopRetryMessage(1, checklist))
 			pr.appendTaskRunStatus("executing", "正在执行第 1 次自动重试", map[string]any{"attempt": 1})
-			result, runErr = local.Run(runnerCtx, prepared, retrySpec)
+			var retryResult runner.Result
+			retryResult, runErr = local.Run(runnerCtx, prepared, retrySpec)
+			runStats = combineWebHarnessRunStats(runStats, retryResult.RunStats)
+			result = retryResult
 			if result.Artifact.RunID != "" {
 				for _, evt := range webRunnerEventToSessionEvents(req.SessionID, runner.Event{
 					Type:      runner.EventArtifactReady,
@@ -421,7 +423,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 				s.sessions.Store(req.SessionID, ws)
 			}
 			if runErr != nil {
-				s.finishWebGoalRunState(pr, plan.metadata, runErr)
+				s.finishWebGoalRunStateWithStats(pr, plan.metadata, runStats, runErr)
 				errMsg := webFriendlyRuntimeError(runErr.Error())
 				s.recordRuntimeLog("error", errMsg)
 				pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
@@ -432,15 +434,8 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			}
 			finalChecklist = s.maybeStartAutoValidation(runnerCtx, pr, plan.metadata)
 		}
-		s.finishWebGoalRunState(pr, plan.metadata, nil)
 		finalChecklist = s.maybeRunRetryPolicyValidation(runnerCtx, pr, plan.metadata, finalChecklist)
-		if webValidationChecklistFailed(finalChecklist) {
-			pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
-			pr.appendFinalReport("failed", finalChecklist, retryCount, "自动验证仍未通过")
-		} else {
-			pr.appendTaskRunStatus("done", "任务已完成", nil)
-			pr.appendFinalReport("done", finalChecklist, retryCount, "")
-		}
+		s.concludeWebGoalRun(pr, plan.metadata, runStats, finalChecklist, retryCount)
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 	})
 }

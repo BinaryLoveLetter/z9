@@ -6,9 +6,12 @@ import (
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/automation"
+	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/google/uuid"
 )
 
 // enqueueAutomationGoal creates a Goal from an automation and enqueues it.
@@ -35,7 +38,7 @@ func (a *App) enqueueAutomationGoal(am automation.Automation) error {
 	return nil
 }
 
-func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) error {
+func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) (resultErr error) {
 	if a == nil {
 		return fmt.Errorf("app unavailable")
 	}
@@ -53,29 +56,66 @@ func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) err
 	if strings.TrimSpace(info.SessionID) == "" {
 		return fmt.Errorf("scheduled goal %s has no session", goalID)
 	}
-	sessionID := info.SessionID
-	h, _, err := a.NewHarness(&sessionID, a.Config.MaxTurns)
-	if err != nil {
-		return err
-	}
-	defer h.CloseEvents()
-	safego.Go("app.drain_harness_events", func() { drainHarnessEvents(h.Events()) })
-	prompt := fmt.Sprintf("继续执行后台 Goal。\n\nGoal ID: %s\n目标: %s\n\n请基于已恢复的历史上下文继续推进，完成后总结结果。", info.ID, info.Description)
-	userMsg := types.Message{
-		Role: types.RoleUser,
-		Parts: []types.ContentPart{
-			types.TextContent{Text: prompt},
-		},
-	}
-	_, runErr := h.Run(ctx, []types.Message{userMsg})
-	a.finishGoalFromMetadata(map[string]any{"goal_id": info.ID}, runErr)
-
-	// Record completion in automation store if this goal came from an automation
 	if a.AutomationStore != nil && info.ParentID != "" {
-		a.AutomationStore.RecordRun(info.ParentID, runErr)
+		defer func() { a.AutomationStore.RecordRun(info.ParentID, resultErr) }()
 	}
-	if runErr != nil {
-		return runErr
+	sessionID := info.SessionID
+	var previousResolution goal.RunResolution
+	for iteration := 1; ; iteration++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		metadata := map[string]any{
+			"goal_id": info.ID,
+			"run_id":  "scheduled-" + uuid.NewString(),
+		}
+		if err := a.beginGoalRun(metadata); err != nil {
+			return err
+		}
+		h, _, err := a.NewHarness(&sessionID, a.Config.MaxTurns)
+		if err != nil {
+			_, _ = a.finishGoalRun(metadata, harness.RunStats{}, err)
+			return err
+		}
+		safego.Go("app.drain_harness_events", func() { drainHarnessEvents(h.Events()) })
+		prompt := scheduledGoalIterationPrompt(info, iteration, previousResolution)
+		userMsg := types.Message{
+			Role:  types.RoleUser,
+			Parts: []types.ContentPart{types.TextContent{Text: prompt}},
+		}
+		_, runErr := h.Run(ctx, []types.Message{userMsg})
+		stats := h.RunStats()
+		h.CloseEvents()
+		resolution, finishErr := a.finishGoalRun(metadata, stats, runErr)
+		if runErr != nil {
+			return runErr
+		}
+		if finishErr != nil {
+			return finishErr
+		}
+		if resolution.ShouldContinue {
+			previousResolution = resolution
+			continue
+		}
+		if resolution.Status == goal.StatusComplete {
+			return nil
+		}
+		reason := strings.TrimSpace(resolution.Reason)
+		if reason == "" {
+			reason = "验收未完成"
+		}
+		return fmt.Errorf("scheduled goal %s ended with status %s: %s", info.ID, resolution.Status, reason)
 	}
-	return nil
+}
+
+func scheduledGoalIterationPrompt(info commands.GoalInfo, iteration int, previous goal.RunResolution) string {
+	prompt := fmt.Sprintf("继续执行后台 Goal。\n\nGoal ID: %s\n目标: %s\n当前迭代: %d\n\n请基于已恢复的历史上下文继续推进，并用可验证证据满足目标后再总结。", info.ID, info.Description, iteration)
+	if previous.Evaluation == nil {
+		return prompt
+	}
+	actions := previous.Evaluation.SuggestedActions
+	if len(actions) == 0 {
+		return prompt
+	}
+	return prompt + "\n\n上一轮仍需改进：\n- " + strings.Join(actions, "\n- ")
 }

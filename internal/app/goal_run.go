@@ -24,12 +24,14 @@ func (a *App) beginGoalRun(metadata map[string]any) error {
 		runID = "goal-run-" + uuid.NewString()
 		metadata["run_id"] = runID
 	}
-	g, err := a.findGoal(goalID)
-	if err != nil {
-		return err
-	}
-	if status := g.Snapshot().Status; status.IsTerminal() {
-		return fmt.Errorf("goal status is %s and cannot run", status)
+	if a.GoalManager != nil || a.DB != nil {
+		g, err := a.findGoal(goalID)
+		if err != nil {
+			return err
+		}
+		if status := g.Snapshot().Status; status.IsTerminal() {
+			return fmt.Errorf("goal status is %s and cannot run", status)
+		}
 	}
 
 	a.goalRunsMu.Lock()
@@ -77,8 +79,8 @@ func (a *App) finishGoalRun(metadata map[string]any, stats harness.RunStats, run
 	metadata["goal_run_metrics"] = map[string]any{
 		"run_id":          runID,
 		"transition":      string(stats.Transition),
-		"turn_count":      stats.TurnCount,
-		"tool_call_count": stats.ToolCallCount,
+		"turn_count":      int64(stats.TurnCount),
+		"tool_call_count": int64(stats.ToolCallCount),
 		"input_tokens":    stats.InputTokens,
 		"output_tokens":   stats.OutputTokens,
 		"elapsed_ms":      stats.Elapsed.Milliseconds(),
@@ -90,9 +92,35 @@ func (a *App) finishGoalRun(metadata map[string]any, stats harness.RunStats, run
 		"should_continue":   resolution.ShouldContinue,
 		"duplicate":         resolution.Duplicate,
 		"reason":            vault.ScrubSecrets(resolution.Reason),
-		"evaluation":        resolution.Evaluation,
+		"evaluation":        goalEvaluationRunMetadata(resolution.Evaluation),
 	}
 	return resolution, nil
+}
+
+func goalEvaluationRunMetadata(evaluation *goal.EvaluationResult) map[string]any {
+	if evaluation == nil {
+		return nil
+	}
+	gaps := make([]map[string]any, 0, len(evaluation.Gaps))
+	for _, gap := range evaluation.Gaps {
+		gaps = append(gaps, map[string]any{
+			"criterion": vault.ScrubSecrets(gap.Criterion),
+			"score":     gap.Score,
+			"required":  gap.Required,
+			"message":   vault.ScrubSecrets(gap.Message),
+		})
+	}
+	actions := make([]string, 0, len(evaluation.SuggestedActions))
+	for _, action := range evaluation.SuggestedActions {
+		actions = append(actions, vault.ScrubSecrets(action))
+	}
+	return map[string]any{
+		"score":             evaluation.Score,
+		"passed":            evaluation.Passed,
+		"gaps":              gaps,
+		"suggested_actions": actions,
+		"evaluated_at":      evaluation.EvaluatedAt,
+	}
 }
 
 func (a *App) finishLegacyGoalCallback(goalID string, runErr error) (goal.RunResolution, error) {

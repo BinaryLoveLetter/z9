@@ -84,6 +84,12 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if triggerEvent := webFinalReportTriggerEvent(pr.metadata); len(triggerEvent) > 0 {
 		data["trigger_event"] = triggerEvent
 	}
+	if metrics := webFinalReportGoalRunMetrics(pr.metadata); len(metrics) > 0 {
+		data["goal_run_metrics"] = metrics
+	}
+	if resolution := webFinalReportGoalResolution(pr.metadata); len(resolution) > 0 {
+		data["goal_resolution"] = resolution
+	}
 	if planReview := webFinalReportPlanReview(pr.metadata, data); len(planReview) > 0 {
 		data["plan_review"] = planReview
 	}
@@ -98,6 +104,50 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 		data["next_steps"] = webFinalReportNextStepsWithPlanReview(data["next_steps"], planReview)
 	}
 	return map[string]any{"event": "final_report", "data": data}
+}
+
+func webFinalReportGoalRunMetrics(metadata map[string]any) map[string]any {
+	raw := webAuditMap(metadata["goal_run_metrics"])
+	if len(raw) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"run_id", "transition"} {
+		if value := webAuditSafeString(raw[key], 120); value != "" {
+			out[key] = value
+		}
+	}
+	for _, key := range []string{"turn_count", "tool_call_count", "input_tokens", "output_tokens", "elapsed_ms"} {
+		if value, ok := webFinalReportInt64(raw[key]); ok && value >= 0 {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+func webFinalReportGoalResolution(metadata map[string]any) map[string]any {
+	raw := webAuditMap(metadata["goal_resolution"])
+	if len(raw) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"decision", "status"} {
+		if value := webAuditSafeString(raw[key], 80); value != "" {
+			out[key] = value
+		}
+	}
+	for _, key := range []string{"contract_enforced", "should_continue", "duplicate"} {
+		if value, ok := raw[key].(bool); ok {
+			out[key] = value
+		}
+	}
+	if reason := webAuditSafeString(raw["reason"], 220); reason != "" {
+		out["reason"] = reason
+	}
+	if evaluation := webAuditMap(raw["evaluation"]); len(evaluation) > 0 {
+		out["evaluation"] = evaluation
+	}
+	return out
 }
 
 func (pr *pollRequest) eventSnapshot() []map[string]any {
