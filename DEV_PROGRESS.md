@@ -2,6 +2,30 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-16 - MiMo Token Plan 接入与真实账号验收
+
+#### Completed
+
+- 新增 Xiaomi MiMo 一等 Provider，内置 Token Plan 中国区地址、`mimo-v2.5-pro` 模型注册、`MIMO_API_KEY` 环境变量检测和 Web 设置面板默认值；请求使用 `max_completion_tokens`，并关闭 thinking 以稳定工具调用。
+- 真实密钥只注入当前 Web 进程，没有写入仓库或本机配置；全局 Vault、Web 错误预览和 Provider 探针新增 `tp-` 凭据脱敏。
+- 使用“央视新闻”公开抖音账号完成真实 Provider、权限、浏览器工具、RunCard、会话恢复和审计导出的核心端到端验收。浏览器首次导航超时后恢复，持久化工具证据可恢复账号名称、认证标识和官方账号简介；抖音滑块验证阻止了作品列表与互动指标的可靠读取，因此业务分析结论保持为部分完成。
+
+#### Decision
+
+- 抖音账号分析继续作为通用智能体的一个场景入口，不建设专用项目模块或专用工作流。后续只有在合规数据源、已授权浏览器登录态和导航稳定性具备后，再评估是否值得固化工作流；不绕过平台验证。
+- ACP 同形 gate 继续冻结，后续维护优先削减巨型文件和重复文档。
+
+#### Verification
+
+- `go vet ./...`、`go test -short -count=1 -timeout=5m ./...`、`go build ./...` 全部通过。
+- 前端 lint、Vitest `41 files / 481 tests`、`npm run build:embed` 和 `smoke:run-details-data` 通过。
+- Agent 回归为 `1113 pass / 0 review / 0 block`；`scripts/pre-commit-local.ps1 -PlanOnly`、`git diff --check` 和敏感值扫描通过。
+- 真实验收的审计导出包含 51 条记录，Run、验证和证据状态均为通过，并明确标记 `redacted=true`、`raw_secret_included=false`；一次额外的极简复测在验收脚本超时后已主动中止，不计为产品失败或成功样本。
+
+#### Safety
+
+- 仓库、提交 diff、文档、测试和审计导出均不包含真实 API Key、token、cookie、Bearer value 或密码；真实账号验收只读取公开资料，不登录、不互动、不上传、不下载、不修改本机或远端数据。
+
 ### 2026-07-15 - 协作 / 代码双模式与稳定性收口
 
 #### Completed

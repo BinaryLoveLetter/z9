@@ -31,7 +31,7 @@ func ModelCapabilities(provider types.ModelProvider, model types.Model) Capabili
 		if isOpenAIReasoningModel(model) {
 			caps.SupportsReasoningEffort = true
 		}
-	case types.ProviderDeepSeek:
+	case types.ProviderDeepSeek, types.ProviderMiMo:
 		caps.UsesMaxCompletionTokens = true
 	case types.ProviderGroq, types.ProviderOpenRouter, types.ProviderXAI, types.ProviderMiniMax,
 		types.ProviderLocal, types.ProviderOllama:

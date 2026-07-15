@@ -82,9 +82,10 @@ Configure provider credentials via environment variables:
 export OPENAI_API_KEY="<your-openai-api-key>"
 export ANTHROPIC_API_KEY="<your-anthropic-api-key>"
 export DEEPSEEK_API_KEY="<your-deepseek-api-key>"
+export MIMO_API_KEY="<your-mimo-token-plan-key>"
 ```
 
-Supported providers: Anthropic, OpenAI, Gemini, DeepSeek, Ollama, Groq, XAI, OpenRouter, Bedrock, Azure, VertexAI, MiniMax, Copilot.
+Supported providers: Anthropic, OpenAI, Gemini, DeepSeek, Xiaomi MiMo, Ollama, Groq, XAI, OpenRouter, Bedrock, Azure, VertexAI, MiniMax, Copilot.
 
 ## Development
 

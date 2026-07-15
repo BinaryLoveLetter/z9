@@ -408,6 +408,28 @@ model = "minimax-m2.7"
 	}
 }
 
+func TestParseTOMLConfigMiMoProviderUsesEnvironmentCredential(t *testing.T) {
+	t.Setenv("MIMO_API_KEY", "runtime-only-test-value")
+	content := `
+default_provider = "mimo"
+
+[provider.mimo]
+base_url = "https://token-plan-cn.xiaomimimo.com/v1"
+model = "mimo-v2.5-pro"
+`
+	entries, defaultProvider, _, _ := parseTOMLConfig(content)
+	if defaultProvider != "mimo" || len(entries) != 1 {
+		t.Fatalf("defaultProvider=%q entries=%d", defaultProvider, len(entries))
+	}
+	entry := entries[0]
+	if entry.Name != types.ProviderMiMo || entry.Model != "mimo-v2.5-pro" {
+		t.Fatalf("entry = %#v", entry)
+	}
+	if entry.BaseURL != "https://token-plan-cn.xiaomimimo.com/v1" || entry.APIKey != "runtime-only-test-value" {
+		t.Fatalf("MiMo runtime settings were not resolved")
+	}
+}
+
 func TestLoadProjectSkillRootsFromTOML(t *testing.T) {
 	workingDir := t.TempDir()
 	path := filepath.Join(workingDir, ".alaric.toml")

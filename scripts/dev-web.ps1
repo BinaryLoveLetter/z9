@@ -139,7 +139,7 @@ if (-not (Test-Path $binary)) {
 
 Write-Step "binary: $binary"
 Write-Step "web url: $url"
-Write-Step "config: .alaric.toml / .z9.toml or provider environment variables"
+Write-Step "config: .alaric.toml or provider environment variables"
 
 if ($CheckOnly) {
     if ($builtBinaryThisRun -and -not $binaryExistedBefore -and (Test-GitIgnored "alaric.exe")) {

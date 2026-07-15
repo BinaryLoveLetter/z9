@@ -228,6 +228,7 @@ const (
 	ProviderOllama     ModelProvider = "ollama"
 	ProviderDeepSeek   ModelProvider = "deepseek"
 	ProviderMiniMax    ModelProvider = "minimax"
+	ProviderMiMo       ModelProvider = "mimo"
 	ProviderLocal      ModelProvider = "local"
 )
 

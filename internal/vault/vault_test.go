@@ -16,6 +16,7 @@ func testJWTValue(parts ...string) string {
 func TestScrubSecrets(t *testing.T) {
 	openAIKey := testSecretValue("sk", "abc123def456")
 	projectKey := testSecretValue("sk", "proj-abc123def456ghi789")
+	tokenPlanKey := testSecretValue("tp", "fixture1")
 	githubToken := "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	awsKey := "AKIA" + "IOSFODNN7EXAMPLE"
 	jwt := testJWTValue("eyJhbGciOiJIUzI1NiJ9", "abc")
@@ -27,6 +28,7 @@ func TestScrubSecrets(t *testing.T) {
 		{"api_key assignment", "api_key=" + openAIKey, `api_key=<redacted>`},
 		{"bearer token", "Authorization: Bearer " + jwt, `Authorization: bearer <redacted>`},
 		{"sk-key", "key=" + projectKey, `key=sk-<redacted>`},
+		{"token-plan key", "provider echoed " + tokenPlanKey, `provider echoed tp-<redacted>`},
 		{"github token", "token=" + githubToken, `token=<redacted>`},
 		{"aws key", "aws_key=" + awsKey, `aws_key=AKIA<redacted>`},
 		{"password assignment", `password=mysecret123`, `password=<redacted>`},
@@ -53,6 +55,7 @@ func TestHasSecrets(t *testing.T) {
 		{"api_key=" + testSecretValue("sk", "abc123def456"), true},
 		{"Bearer " + testJWTValue("eyJhbGciOiJIUzI1NiJ9", "abc"), true},
 		{testSecretValue("sk", "proj-abc123def456ghi789"), true},
+		{testSecretValue("tp", "fixture1"), true},
 		{"ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", true},
 		{"AKIA" + "IOSFODNN7EXAMPLE", true},
 		{`password=mysecret123`, true},

@@ -28,6 +28,7 @@ function ConvertTo-SafeText {
     $safe = $safe -replace '(?i)(api\s*key|api[_-]?key|token|bearer|password|secret)\s*[:=]\s*[^,\s;"]+', '$1=[redacted]'
     $safe = $safe -replace '(?i)bearer\s+[a-z0-9._~+/=-]+', 'Bearer [redacted]'
     $safe = $safe -replace '(?i)sk-[a-z0-9][a-z0-9_-]{7,}', 'sk-[redacted]'
+    $safe = $safe -replace '(?i)tp-[a-z0-9][a-z0-9_-]{7,}', 'tp-[redacted]'
     $safe = $safe -replace '(?i)github_pat_[a-z0-9_]{8,}', 'github_pat_[redacted]'
     $safe = $safe -replace '(?i)gh[pousr]_[a-z0-9_]{8,}', 'gh[redacted]'
     $safe = $safe -replace '(?i)ya29\.[a-z0-9._-]+', 'ya29.[redacted]'
@@ -137,6 +138,13 @@ function Get-ProviderDefaults {
                 provider = "deepseek"
                 env_var  = "DEEPSEEK_API_KEY"
                 base_url = "https://api.deepseek.com"
+            }
+        }
+        "mimo" {
+            return [pscustomobject]@{
+                provider = "mimo"
+                env_var  = "MIMO_API_KEY"
+                base_url = "https://token-plan-cn.xiaomimimo.com/v1"
             }
         }
         "minimax" {

@@ -52,6 +52,52 @@ func TestHandleModelSettingsTestUsesProviderWithoutLeakingAPIKey(t *testing.T) {
 	}
 }
 
+func TestHandleModelSettingsApplySupportsStableMiMoRequest(t *testing.T) {
+	t.Setenv("MIMO_API_KEY", "")
+	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Fatalf("path = %q", r.URL.Path)
+		}
+		var payload map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		thinking, ok := payload["thinking"].(map[string]any)
+		if payload["model"] != "mimo-v2.5-pro" || payload["max_completion_tokens"] != float64(16) || !ok || thinking["type"] != "disabled" {
+			t.Fatalf("MiMo payload = %#v", payload)
+		}
+		if _, ok := payload["max_tokens"]; ok {
+			t.Fatalf("MiMo payload included max_tokens: %#v", payload)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"OK"}}]}`))
+	}))
+	defer providerServer.Close()
+
+	cfg := newModelSettingsTestConfig(t, providerServer.URL+"/v1")
+	app := &App{Config: cfg, MultiProvider: provider.NewMultiProvider(), Vault: vault.New()}
+	srv := newWebServer(app, cfg)
+	body := bytes.NewBufferString(`{"provider":"mimo","base_url":"` + providerServer.URL + `/v1","model":"mimo-v2.5-pro","api_key":"` + webModelSettingsTestKey + `","timeout_seconds":5}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/model/settings/apply", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleModelSettingsApply(rr, req)
+
+	if rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), webModelSettingsTestKey) {
+		t.Fatalf("status/body = %d/%s", rr.Code, rr.Body.String())
+	}
+	var got webModelSettingsResponse
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || !got.Applied || got.Provider != "mimo" || got.Model != "mimo-v2.5-pro" {
+		t.Fatalf("response = %#v", got)
+	}
+	if cfg.DefaultProvider != types.ProviderMiMo || os.Getenv("MIMO_API_KEY") != webModelSettingsTestKey {
+		t.Fatalf("MiMo runtime settings were not applied")
+	}
+}
+
 func TestHandleModelSettingsApplyUpdatesRuntimeStateWithoutLeakingAPIKey(t *testing.T) {
 	providerServer := newOpenAICompatibleModelSettingsServer(t, "custom-model")
 	defer providerServer.Close()
@@ -231,6 +277,10 @@ func TestHandleModelSettingsReturnsProviderDefaultsFromRegistry(t *testing.T) {
 	azureDefault := got.ProviderDefaults["azure"]
 	if azureDefault.BaseURL != "" || azureDefault.Model != "" || azureDefault.EnvVar != "AZURE_OPENAI_API_KEY" {
 		t.Fatalf("azure provider default = %#v", azureDefault)
+	}
+	mimoDefault := got.ProviderDefaults["mimo"]
+	if mimoDefault.BaseURL != "https://token-plan-cn.xiaomimimo.com/v1" || mimoDefault.Model != "mimo-v2.5-pro" || mimoDefault.EnvVar != "MIMO_API_KEY" {
+		t.Fatalf("mimo provider default = %#v", mimoDefault)
 	}
 }
 
@@ -473,6 +523,14 @@ func TestHandleModelSettingsRedactsMaskedKeyTailsFromProviderErrors(t *testing.T
 	}
 	if !strings.Contains(got.ErrorPreview, "[redacted]") {
 		t.Fatalf("error preview was not redacted: %q", got.ErrorPreview)
+	}
+}
+
+func TestWebModelSettingsSafePreviewRedactsTokenPlanCredential(t *testing.T) {
+	credential := strings.Join([]string{"tp", "fixturecredentialvalue1234567890"}, "-")
+	preview := webModelSettingsSafePreview("provider echoed " + credential)
+	if strings.Contains(preview, credential) || !strings.Contains(preview, "<redacted>") {
+		t.Fatalf("preview was not redacted: %q", preview)
 	}
 }
 

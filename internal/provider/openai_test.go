@@ -181,6 +181,16 @@ func TestNewOpenAIProvider_DefaultsMiniMaxBaseURL(t *testing.T) {
 	}
 }
 
+func TestNewOpenAIProvider_DefaultsMiMoBaseURL(t *testing.T) {
+	p, err := newOpenAIProvider(types.ProviderMiMo, ProviderConfig{})
+	if err != nil {
+		t.Fatalf("newOpenAIProvider failed: %v", err)
+	}
+	if p.cfg.BaseURL != "https://token-plan-cn.xiaomimimo.com/v1" {
+		t.Fatalf("BaseURL = %q", p.cfg.BaseURL)
+	}
+}
+
 func TestBuildRequestBody_UsesReasoningTokens(t *testing.T) {
 	p := &openAIProvider{
 		cfg: ProviderConfig{
@@ -201,6 +211,42 @@ func TestBuildRequestBody_UsesReasoningTokens(t *testing.T) {
 	}
 	if !strings.Contains(string(body), "max_completion_tokens") {
 		t.Fatal("推理模型请求体应使用 max_completion_tokens")
+	}
+}
+
+func TestBuildRequestBody_UsesStableMiMoShape(t *testing.T) {
+	p := &openAIProvider{
+		cfg: ProviderConfig{
+			Provider: types.ProviderMiMo,
+			Model: types.Model{
+				Provider:         types.ProviderMiMo,
+				APIModel:         "mimo-v2.5-pro",
+				DefaultMaxTokens: 128,
+				CanReason:        true,
+			},
+		},
+	}
+
+	body, err := p.buildRequestBody(nil, "", nil, false)
+	if err != nil {
+		t.Fatalf("buildRequestBody failed: %v", err)
+	}
+	var req map[string]any
+	if err := json.Unmarshal(body, &req); err != nil {
+		t.Fatalf("decode request: %v", err)
+	}
+	if req["model"] != "mimo-v2.5-pro" {
+		t.Fatalf("model = %#v", req["model"])
+	}
+	if req["max_completion_tokens"] != float64(128) {
+		t.Fatalf("max_completion_tokens = %#v; body=%s", req["max_completion_tokens"], body)
+	}
+	if _, ok := req["max_tokens"]; ok {
+		t.Fatalf("MiMo request must not include max_tokens: %s", body)
+	}
+	thinking, ok := req["thinking"].(map[string]any)
+	if !ok || thinking["type"] != "disabled" {
+		t.Fatalf("thinking = %#v; body=%s", req["thinking"], body)
 	}
 }
 

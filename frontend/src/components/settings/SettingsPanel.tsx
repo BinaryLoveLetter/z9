@@ -114,13 +114,14 @@ interface ModelSettingsForm {
   apiKey: string
 }
 
-const modelProviderOptions = ['deepseek', 'openai', 'openrouter', 'minimax', 'groq', 'xai', 'azure', 'local', 'ollama']
+const modelProviderOptions = ['deepseek', 'openai', 'openrouter', 'minimax', 'mimo', 'groq', 'xai', 'azure', 'local', 'ollama']
 
 const fallbackModelProviderDefaults: Record<string, Pick<ModelSettingsForm, 'baseUrl' | 'model'>> = {
   deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-v4-pro' },
   openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4.1' },
   openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: 'openrouter-claude-sonnet-4' },
   minimax: { baseUrl: 'https://api.minimaxi.com/v1', model: 'minimax-m2.7' },
+  mimo: { baseUrl: 'https://token-plan-cn.xiaomimimo.com/v1', model: 'mimo-v2.5-pro' },
   groq: { baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-4-maverick' },
   xai: { baseUrl: 'https://api.x.ai/v1', model: 'grok-4' },
   azure: { baseUrl: '', model: '' },
@@ -128,10 +129,14 @@ const fallbackModelProviderDefaults: Record<string, Pick<ModelSettingsForm, 'bas
   ollama: { baseUrl: 'http://localhost:11434/v1', model: '' },
 }
 
+export function getFallbackModelProviderDefault(provider: string): Pick<ModelSettingsForm, 'baseUrl' | 'model'> {
+  return fallbackModelProviderDefaults[provider] || { baseUrl: '', model: '' }
+}
+
 const defaultModelForm: ModelSettingsForm = {
   provider: 'deepseek',
-  baseUrl: fallbackModelProviderDefaults.deepseek.baseUrl,
-  model: fallbackModelProviderDefaults.deepseek.model,
+  baseUrl: getFallbackModelProviderDefault('deepseek').baseUrl,
+  model: getFallbackModelProviderDefault('deepseek').model,
   apiKey: '',
 }
 
@@ -223,7 +228,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   }
 
   const handleModelProviderChange = (provider: string) => {
-    const defaults = modelProviderDefaults[provider] || { baseUrl: '', model: '' }
+    const defaults = modelProviderDefaults[provider] || getFallbackModelProviderDefault(provider)
     setModelForm((prev) => ({
       ...prev,
       provider,

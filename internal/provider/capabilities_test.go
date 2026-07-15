@@ -45,6 +45,16 @@ func TestModelCapabilitiesDeepSeekReasoner(t *testing.T) {
 	}
 }
 
+func TestModelCapabilitiesMiMoReasoningModel(t *testing.T) {
+	caps := ModelCapabilities(types.ProviderMiMo, types.Model{
+		APIModel:  "mimo-v2.5-pro",
+		CanReason: true,
+	})
+	if !caps.UsesMaxCompletionTokens || caps.SupportsReasoningEffort || caps.SupportsThinkingBudget {
+		t.Fatalf("caps = %#v", caps)
+	}
+}
+
 func TestModelCapabilitiesAnthropicThinkingBudget(t *testing.T) {
 	caps := ModelCapabilities(types.ProviderAnthropic, types.Model{
 		APIModel:  "claude-sonnet-4-20250514",

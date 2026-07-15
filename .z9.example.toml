@@ -1,5 +1,6 @@
-# Alaric project configuration example.
-# Keep provider credentials in environment variables.
+# Alaric 项目配置示例。
+# 当前运行时只加载仓库根目录的 .alaric.toml；复制本文件时请使用该文件名。
+# Provider 凭据只保存在本机环境变量中。
 
 default_provider = "openai"
 max_turns = 50
@@ -71,6 +72,13 @@ required_env = ["ALARIC_CLOUD_TOKEN"]
 # [provider.minimax]
 # base_url = "https://api.minimaxi.com/v1"
 # model = "minimax-m2.7"
+
+# 小米 MiMo Token Plan 中国区示例。
+# 先在本机环境变量中设置 MIMO_API_KEY，再切换 default_provider。
+# default_provider = "mimo"
+# [provider.mimo]
+# base_url = "https://token-plan-cn.xiaomimimo.com/v1"
+# model = "mimo-v2.5-pro"
 
 # 自定义 OpenAI-compatible endpoint 示例。
 # 真实 API Key 保存在 DEEPSEEK_API_KEY 或其他本机环境变量里。

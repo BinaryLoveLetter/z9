@@ -590,7 +590,7 @@ func (s *webServer) applyModelSettings(resolved webResolvedModelSettings) error 
 
 func webModelSettingsSupportedProvider(providerName types.ModelProvider) bool {
 	switch providerName {
-	case types.ProviderOpenAI, types.ProviderGroq, types.ProviderOpenRouter, types.ProviderXAI, types.ProviderAzure, types.ProviderLocal, types.ProviderDeepSeek, types.ProviderMiniMax, types.ProviderOllama:
+	case types.ProviderOpenAI, types.ProviderGroq, types.ProviderOpenRouter, types.ProviderXAI, types.ProviderAzure, types.ProviderLocal, types.ProviderDeepSeek, types.ProviderMiniMax, types.ProviderMiMo, types.ProviderOllama:
 		return true
 	default:
 		return false
@@ -626,6 +626,7 @@ func webModelSettingsProviderDefaults() map[string]webModelSettingsProviderDefau
 		types.ProviderOpenAI,
 		types.ProviderOpenRouter,
 		types.ProviderMiniMax,
+		types.ProviderMiMo,
 		types.ProviderGroq,
 		types.ProviderXAI,
 		types.ProviderAzure,

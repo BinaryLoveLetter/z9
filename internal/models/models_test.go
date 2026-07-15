@@ -65,6 +65,23 @@ func TestDefaultModel_Anthropic(t *testing.T) {
 	}
 }
 
+func TestMiMoProRegistration(t *testing.T) {
+	m, ok := GetModel("mimo-v2.5-pro")
+	if !ok {
+		t.Fatal("应注册 mimo-v2.5-pro")
+	}
+	if m.Provider != types.ProviderMiMo || m.APIModel != "mimo-v2.5-pro" {
+		t.Fatalf("MiMo model = %#v", m)
+	}
+	if m.ContextWindow != 1048576 || !m.CanReason || m.SupportsAttachments {
+		t.Fatalf("MiMo capabilities = %#v", m)
+	}
+	defaultModel, ok := DefaultModel(types.ProviderMiMo)
+	if !ok || defaultModel.ID != "mimo-v2.5-pro" {
+		t.Fatalf("MiMo default = %#v, ok=%v", defaultModel, ok)
+	}
+}
+
 func TestDefaultModel_NoDefault(t *testing.T) {
 	_, ok := DefaultModel(types.ProviderOllama)
 	if ok {
@@ -75,11 +92,11 @@ func TestDefaultModel_NoDefault(t *testing.T) {
 func TestProviderPopularity_Completeness(t *testing.T) {
 	// 这些 Provider 在 Popularity 中有优先级但暂无注册模型（预留）
 	noModelProviders := map[types.ModelProvider]bool{
-		types.ProviderCopilot:   true,
-		types.ProviderBedrock:   true,
-		types.ProviderAzure:     true,
-		types.ProviderVertexAI:  true,
-		types.ProviderOllama:    true,
+		types.ProviderCopilot:  true,
+		types.ProviderBedrock:  true,
+		types.ProviderAzure:    true,
+		types.ProviderVertexAI: true,
+		types.ProviderOllama:   true,
 	}
 	for provider := range ProviderPopularity {
 		if noModelProviders[provider] {

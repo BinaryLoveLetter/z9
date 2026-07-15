@@ -14,6 +14,7 @@ var (
 	credentialRE = regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:api[_-]?key|secret|token|password)[a-z0-9_.-]*)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`)
 	bearerRE     = regexp.MustCompile(`(?i)\bbearer\s+[a-z0-9._~+/-]+=*`)
 	keyRE        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}\b`)
+	tokenPlanRE  = regexp.MustCompile(`(?i)\btp-[a-z0-9_-]{8,}\b`)
 	ghpRE        = regexp.MustCompile(`\bghp_[A-Za-z0-9]{36}\b`)
 	awsRE        = regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`)
 	passwordRE   = regexp.MustCompile(`(?i)(password|passwd|pwd)\s*[:=]\s*['"]?[^\s'"]{6,}['"]?`)
@@ -25,6 +26,7 @@ func ScrubSecrets(text string) string {
 	text = credentialRE.ReplaceAllString(text, "$1=<redacted>")
 	text = bearerRE.ReplaceAllString(text, "bearer <redacted>")
 	text = keyRE.ReplaceAllString(text, "sk-<redacted>")
+	text = tokenPlanRE.ReplaceAllString(text, "tp-<redacted>")
 	text = ghpRE.ReplaceAllString(text, "ghp_<redacted>")
 	text = awsRE.ReplaceAllString(text, "AKIA<redacted>")
 	return text
@@ -35,6 +37,7 @@ func HasSecrets(text string) bool {
 	return credentialRE.MatchString(text) ||
 		bearerRE.MatchString(text) ||
 		keyRE.MatchString(text) ||
+		tokenPlanRE.MatchString(text) ||
 		ghpRE.MatchString(text) ||
 		awsRE.MatchString(text) ||
 		passwordRE.MatchString(text) ||

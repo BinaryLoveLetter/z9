@@ -40,7 +40,7 @@ func NewProvider(provider types.ModelProvider, cfg ProviderConfig) (Provider, er
 	switch provider {
 	case types.ProviderOpenAI, types.ProviderGroq, types.ProviderOpenRouter,
 		types.ProviderXAI, types.ProviderAzure, types.ProviderLocal,
-		types.ProviderDeepSeek, types.ProviderMiniMax:
+		types.ProviderDeepSeek, types.ProviderMiniMax, types.ProviderMiMo:
 		return newOpenAIProvider(provider, cfg)
 
 	case types.ProviderAnthropic:
@@ -100,8 +100,9 @@ var DetectableProviders = []ProviderDetection{
 	{Provider: types.ProviderAzure, EnvAPIKey: "AZURE_OPENAI_API_KEY", Description: "Azure OpenAI"}, // #nosec G101 -- environment variable name, not a credential value.
 	{Provider: types.ProviderVertexAI, EnvAPIKey: "", Description: "Google Vertex AI"},
 	{Provider: types.ProviderOllama, EnvAPIKey: "", Description: "Ollama (本地)", BaseURL: "http://localhost:11434/v1"},
-	{Provider: types.ProviderDeepSeek, EnvAPIKey: "DEEPSEEK_API_KEY", Description: "DeepSeek", BaseURL: "https://api.deepseek.com"}, // #nosec G101 -- environment variable name, not a credential value.
-	{Provider: types.ProviderMiniMax, EnvAPIKey: "MINIMAX_API_KEY", Description: "MiniMax", BaseURL: "https://api.minimaxi.com/v1"}, // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderDeepSeek, EnvAPIKey: "DEEPSEEK_API_KEY", Description: "DeepSeek", BaseURL: "https://api.deepseek.com"},           // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderMiniMax, EnvAPIKey: "MINIMAX_API_KEY", Description: "MiniMax", BaseURL: "https://api.minimaxi.com/v1"},           // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderMiMo, EnvAPIKey: "MIMO_API_KEY", Description: "Xiaomi MiMo", BaseURL: "https://token-plan-cn.xiaomimimo.com/v1"}, // #nosec G101 -- environment variable name, not a credential value.
 }
 
 // ============================================================================

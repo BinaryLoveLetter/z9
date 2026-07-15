@@ -26,7 +26,8 @@ var ProviderPopularity = map[types.ModelProvider]int{
 	types.ProviderXAI:        10,
 	types.ProviderDeepSeek:   11,
 	types.ProviderMiniMax:    12,
-	types.ProviderOllama:     13,
+	types.ProviderMiMo:       13,
+	types.ProviderOllama:     14,
 }
 
 func init() {
@@ -38,6 +39,7 @@ func init() {
 	registerOpenRouterModels()
 	registerDeepSeekModels()
 	registerMiniMaxModels()
+	registerMiMoModels()
 }
 
 // ============================================================================
@@ -308,6 +310,19 @@ func registerMiniMaxModels() {
 }
 
 // ============================================================================
+// Xiaomi MiMo 模型
+// ============================================================================
+
+func registerMiMoModels() {
+	model := types.Model{
+		ID: "mimo-v2.5-pro", Name: "MiMo V2.5 Pro", Provider: types.ProviderMiMo,
+		APIModel: "mimo-v2.5-pro", ContextWindow: 1048576, DefaultMaxTokens: 8192,
+		CanReason: true, SupportsAttachments: false,
+	}
+	SupportedModels[model.ID] = model
+}
+
+// ============================================================================
 // GetModel / ListModels
 // ============================================================================
 
@@ -348,6 +363,7 @@ func DefaultModel(provider types.ModelProvider) (types.Model, bool) {
 		types.ProviderXAI:        "grok-4",
 		types.ProviderDeepSeek:   "deepseek-v4-pro",
 		types.ProviderMiniMax:    "minimax-m2.7",
+		types.ProviderMiMo:       "mimo-v2.5-pro",
 	}
 	if modelID, ok := defaults[provider]; ok {
 		return GetModel(modelID)

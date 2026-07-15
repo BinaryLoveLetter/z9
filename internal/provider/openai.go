@@ -39,6 +39,8 @@ func newOpenAIProvider(providerType types.ModelProvider, cfg ProviderConfig) (*o
 			cfg.BaseURL = "http://localhost:11434/v1"
 		case types.ProviderMiniMax:
 			cfg.BaseURL = "https://api.minimaxi.com/v1"
+		case types.ProviderMiMo:
+			cfg.BaseURL = "https://token-plan-cn.xiaomimimo.com/v1"
 		}
 	}
 	return &openAIProvider{
@@ -237,6 +239,10 @@ func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt
 	}
 	if effort := effectiveReasoningEffort(providerType, p.cfg.Model, p.cfg.ReasoningEffort); effort != "" {
 		req.ReasoningEffort = string(effort)
+	}
+	if providerType == types.ProviderMiMo {
+		// MiMo 的工具调用在关闭 thinking 时更稳定，也无需跨轮回传 reasoning_content。
+		req.Thinking = &openAIThinkingConfig{Type: "disabled"}
 	}
 
 	return json.Marshal(req)
@@ -696,15 +702,20 @@ func (p *openAIProvider) handleError(resp *http.Response) error {
 // ============================================================================
 
 type openAIChatRequest struct {
-	Model               string               `json:"model"`
-	Messages            []openAIMessage      `json:"messages"`
-	MaxTokens           int64                `json:"max_tokens,omitempty"`
-	MaxCompletionTokens int64                `json:"max_completion_tokens,omitempty"`
-	ReasoningEffort     string               `json:"reasoning_effort,omitempty"`
-	Temperature         float64              `json:"temperature,omitempty"`
-	Tools               []openAIToolDef      `json:"tools,omitempty"`
-	Stream              bool                 `json:"stream"`
-	StreamOptions       *openAIStreamOptions `json:"stream_options,omitempty"`
+	Model               string                `json:"model"`
+	Messages            []openAIMessage       `json:"messages"`
+	MaxTokens           int64                 `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int64                 `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string                `json:"reasoning_effort,omitempty"`
+	Temperature         float64               `json:"temperature,omitempty"`
+	Tools               []openAIToolDef       `json:"tools,omitempty"`
+	Stream              bool                  `json:"stream"`
+	StreamOptions       *openAIStreamOptions  `json:"stream_options,omitempty"`
+	Thinking            *openAIThinkingConfig `json:"thinking,omitempty"`
+}
+
+type openAIThinkingConfig struct {
+	Type string `json:"type"`
 }
 
 type openAIStreamOptions struct {
