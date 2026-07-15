@@ -97,6 +97,29 @@ func TestGroundedResearchSubmissionPassesAllCriteria(t *testing.T) {
 	}
 }
 
+func TestRemoteBrowserNavigateBindsSanitizedSourceToLaterSnapshots(t *testing.T) {
+	messages := toolExchange(
+		"remote-nav",
+		"mcp_playwright_browser_navigate",
+		map[string]any{"url": "https://www.douyin.com/user/creator?token=private#works"},
+		types.ToolResult{Content: strings.Repeat("remote page navigation completed ", 4)},
+	)
+	messages = append(messages, toolExchange(
+		"remote-snapshot",
+		"mcp_playwright_browser_snapshot",
+		map[string]any{},
+		types.ToolResult{Content: strings.Repeat("creator work cards and engagement observations ", 4)},
+	)...)
+
+	assessment := research.Evaluate(research.InferContract("分析这个抖音账号"), messages)
+	if assessment.SourceCount != 1 {
+		t.Fatalf("same remote browser page was counted as %d sources: %#v", assessment.SourceCount, assessment.Sources)
+	}
+	if len(assessment.Sources) != 1 || assessment.Sources[0] != "https://www.douyin.com/user/creator" {
+		t.Fatalf("remote snapshot lost its sanitized page source: %#v", assessment.Sources)
+	}
+}
+
 func groundedGeneralSubmission() research.Submission {
 	return research.Submission{
 		Coverage: []research.CoverageItem{
