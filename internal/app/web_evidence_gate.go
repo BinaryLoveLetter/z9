@@ -40,15 +40,22 @@ func webEvidenceGateRequired(metadata map[string]any) []string {
 	if len(metadata) == 0 {
 		return nil
 	}
+	required := []string{}
 	plan, ok := metadata["capability_plan"].(webCapabilityPlan)
 	if ok {
-		return uniqueStrings(plan.Evidence)
+		required = append(required, plan.Evidence...)
+	} else if planMap, mapOK := metadata["capability_plan"].(map[string]any); mapOK {
+		required = append(required, webEvidenceGateStringList(planMap["evidence"])...)
 	}
-	planMap, ok := metadata["capability_plan"].(map[string]any)
-	if !ok {
-		return nil
+	if contract := webAuditMap(metadata["research_contract"]); len(contract) > 0 {
+		required = append(required,
+			"research_coverage",
+			"research_evidence",
+			"research_synthesis",
+			"research_recommendations",
+		)
 	}
-	return webEvidenceGateStringList(planMap["evidence"])
+	return uniqueStrings(required)
 }
 
 func webEvidenceGateStringList(raw any) []string {
@@ -69,6 +76,9 @@ func webEvidenceGateStringList(raw any) []string {
 func webEvidenceGateCheck(id string, report map[string]any) webEvidenceGateItem {
 	id = strings.TrimSpace(id)
 	item := webEvidenceGateItem{ID: id, Status: "missing"}
+	if strings.HasPrefix(id, "research_") {
+		return webEvidenceGateResearchCriterion(id, report)
+	}
 	switch id {
 	case "final_report":
 		if strings.TrimSpace(fmt.Sprint(report["summary"])) != "" {
@@ -100,6 +110,30 @@ func webEvidenceGateCheck(id string, report map[string]any) webEvidenceGateItem 
 	default:
 		item.Status = "not_required"
 		item.Message = "evidence type is not enforced yet"
+	}
+	return item
+}
+
+func webEvidenceGateResearchCriterion(id string, report map[string]any) webEvidenceGateItem {
+	item := webEvidenceGateItem{ID: id, Status: "missing", Message: "research assessment is missing"}
+	dimension := strings.TrimPrefix(id, "research_")
+	assessment := webAuditMap(report["research_assessment"])
+	criteria := webAuditMap(assessment["criteria"])
+	criterion := webAuditMap(criteria[dimension])
+	if len(criterion) == 0 {
+		return item
+	}
+	if passed, _ := criterion["passed"].(bool); passed {
+		item.Status = "present"
+		item.Message = "research criterion passed: " + dimension
+		return item
+	}
+	if gaps := webFinalReportStringSlice(criterion["gaps"]); len(gaps) > 0 {
+		item.Message = truncateForWebEvent(webRuntimeLogMessage(gaps[0]), 180)
+	} else if summary := webAuditSafeString(criterion["summary"], 180); summary != "" {
+		item.Message = summary
+	} else {
+		item.Message = "research criterion did not pass: " + dimension
 	}
 	return item
 }

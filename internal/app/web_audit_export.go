@@ -259,6 +259,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	if gate := webAuditEvidenceGate(data["evidence_gate"]); len(gate) > 0 {
 		out["evidence_gate"] = gate
 	}
+	if assessment := webFinalReportResearchAssessment(map[string]any{"research_assessment": data["research_assessment"]}); len(assessment) > 0 {
+		out["research_assessment"] = assessment
+	}
 	if policy := webPolicySnapshotFromAny(data["policy_snapshot"]); len(policy) > 0 {
 		out["policy_snapshot"] = policy
 	}
