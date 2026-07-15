@@ -11,12 +11,24 @@ import (
 
 // NewHarness 创建编排引擎（自动创建或恢复 Session）
 func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *types.Session, error) {
+	return a.newHarness(sessionID, maxTurns, "")
+}
+
+// NewHarnessForThread 创建绑定到指定 Agent 线程的编排引擎。
+func (a *App) NewHarnessForThread(sessionID *string, maxTurns int, threadID string) (*harness.Harness, *types.Session, error) {
+	return a.newHarness(sessionID, maxTurns, threadID)
+}
+
+func (a *App) newHarness(sessionID *string, maxTurns int, threadID string) (*harness.Harness, *types.Session, error) {
 	defaultProvider, err := a.defaultHarnessProvider()
 	if err != nil {
 		return nil, nil, fmt.Errorf("没有可用的 Provider: %w", err)
 	}
 
 	var opts []harness.Option
+	if threadID != "" {
+		opts = append(opts, harness.WithThreadID(threadID))
+	}
 	if a.Config != nil && a.Config.ModelRouting.Enabled {
 		if plannerProvider, _, ok := a.providerForModelRoute(config.ModelRoutePlanner); ok {
 			defaultProvider = plannerProvider

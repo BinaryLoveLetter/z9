@@ -39,13 +39,14 @@ func newLifecycleTestServer(t *testing.T, harnesses *[]*fakeWebHarness, runner w
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int, threadID string) (webHarnessRunner, *types.Session, error) {
 		if sessionID == nil || *sessionID != session.ID {
 			t.Fatalf("unexpected harness session id: %v", sessionID)
 		}
 		fakeHarness := newFakeWebHarness()
 		fakeHarness.database = database
 		fakeHarness.sessionID = session.ID
+		fakeHarness.threadID = threadID
 		*harnesses = append(*harnesses, fakeHarness)
 		return fakeHarness, session, nil
 	}, runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -244,6 +245,9 @@ func TestE2ETaskLifecycle_RetryThenSucceed(t *testing.T) {
 	totalRuns := 0
 	for _, h := range harnesses {
 		totalRuns += h.runCount
+		if h.threadID != started.RunID {
+			t.Fatalf("retry harness thread id = %q, want run id %q", h.threadID, started.RunID)
+		}
 	}
 	if totalRuns != 2 {
 		t.Fatalf("expected harness to run twice, got %d", totalRuns)

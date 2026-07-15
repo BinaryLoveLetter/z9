@@ -17,8 +17,14 @@ export interface ChatMessage {
   toolName?: string
   toolInput?: Record<string, unknown>
   toolResult?: string
+  toolError?: string
   isError?: boolean
   turnNumber?: number
+  runId?: string
+  requestId?: string
+  toolCallId?: string
+  runStatus?: string
+  statusMessage?: string
 }
 
 interface ChatState {

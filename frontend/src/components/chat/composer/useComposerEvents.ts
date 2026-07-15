@@ -7,13 +7,15 @@ import { api } from '../../../services/api'
 interface ComposerEventsOptions {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   onSend: () => void
+  onAbort: () => void
 }
 
-export function useComposerEvents({ textareaRef, onSend }: ComposerEventsOptions) {
+export function useComposerEvents({ textareaRef, onSend, onAbort }: ComposerEventsOptions) {
   useEffect(() => {
     textareaRef.current?.focus()
     const sendHandler = () => onSend()
     const focusHandler = () => textareaRef.current?.focus()
+    const abortHandler = () => onAbort()
     const newSessionHandler = () => {
       const chat = useChatStore.getState()
       if (chat.running) {
@@ -32,11 +34,13 @@ export function useComposerEvents({ textareaRef, onSend }: ComposerEventsOptions
 
     document.addEventListener('alaric-send-message', sendHandler)
     document.addEventListener('alaric-focus-input', focusHandler)
+    document.addEventListener('alaric-abort-task', abortHandler)
     document.addEventListener('alaric-new-session', newSessionHandler)
     return () => {
       document.removeEventListener('alaric-send-message', sendHandler)
       document.removeEventListener('alaric-focus-input', focusHandler)
+      document.removeEventListener('alaric-abort-task', abortHandler)
       document.removeEventListener('alaric-new-session', newSessionHandler)
     }
-  }, [onSend, textareaRef])
+  }, [onAbort, onSend, textareaRef])
 }

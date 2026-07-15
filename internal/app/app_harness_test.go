@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/lsp"
 	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/skills"
@@ -80,6 +81,68 @@ when_to_use: 处理本项目任务时
 	}
 	if !strings.Contains(h.SystemPrompt(), "详细内容按需读取") {
 		t.Fatalf("system prompt missing progressive disclosure summary: %q", h.SystemPrompt())
+	}
+}
+
+func TestNewHarnessForThreadPersistsEventsUnderThreadID(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "thread-bound harness", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:          t.TempDir(),
+			MaxTurns:            1,
+			MaxToolCallsPerTurn: 8,
+			PermissionMode:      types.ModeAcceptEdits,
+		},
+		DB:            database,
+		MultiProvider: provider.NewMultiProvider(),
+	}
+	application.MultiProvider.Register(appTestProvider{})
+	application.MultiProvider.SetDefault(types.ProviderLocal)
+
+	h, _, err := application.NewHarnessForThread(&session.ID, 1, "run-thread-bound")
+	if err != nil {
+		t.Fatalf("NewHarnessForThread failed: %v", err)
+	}
+	drained := make(chan struct{})
+	go func() {
+		drainHarnessEvents(h.Events())
+		close(drained)
+	}()
+	_, runErr := h.Run(context.Background(), []types.Message{{
+		ID:        "thread-user-message",
+		SessionID: session.ID,
+		Role:      types.RoleUser,
+		Parts:     []types.ContentPart{types.TextContent{Text: "test thread persistence"}},
+	}})
+	h.CloseEvents()
+	<-drained
+	if runErr != nil {
+		t.Fatalf("harness run failed: %v", runErr)
+	}
+
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: "run-thread-bound",
+		Type:     types.SessionEventUserMessage,
+		Limit:    10,
+	})
+	if err != nil {
+		t.Fatalf("list session events: %v", err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("thread-bound user events = %#v", events)
+	}
+	data, _ := events[0].Data.(map[string]any)
+	if data["message_id"] != "thread-user-message" {
+		t.Fatalf("persisted event = %#v", events[0])
 	}
 }
 

@@ -1,13 +1,13 @@
 package app
 
 type webLocalRunnerGrayScenario struct {
-	ID                  string
-	Title               string
-	RunnerEnabled       bool
-	ExpectedStatus      string
-	ExpectedEvidence    []string
-	ExpectedNextAction  string
-	AllowsDefaultEnable bool
+	ID                 string
+	Title              string
+	RunnerEnabled      bool
+	ExpectedStatus     string
+	ExpectedEvidence   []string
+	ExpectedNextAction string
+	DefaultEnabled     bool
 }
 
 func webLocalRunnerGrayValidationMatrix() []webLocalRunnerGrayScenario {
@@ -18,7 +18,8 @@ func webLocalRunnerGrayValidationMatrix() []webLocalRunnerGrayScenario {
 			RunnerEnabled:      true,
 			ExpectedStatus:     "done",
 			ExpectedEvidence:   []string{"runner_event.started", "runner_event.completed", "final_report", "timeline"},
-			ExpectedNextAction: "review delivery evidence before expanding gray usage",
+			ExpectedNextAction: "review delivery evidence before release",
+			DefaultEnabled:     true,
 		},
 		{
 			ID:                 "validation_failed",
@@ -26,7 +27,8 @@ func webLocalRunnerGrayValidationMatrix() []webLocalRunnerGrayScenario {
 			RunnerEnabled:      true,
 			ExpectedStatus:     "failed",
 			ExpectedEvidence:   []string{"validation_summary.failed", "validation_evidence.failed", "final_report.failed"},
-			ExpectedNextAction: "fix failed validation before expanding gray usage",
+			ExpectedNextAction: "fix failed validation before release review",
+			DefaultEnabled:     true,
 		},
 		{
 			ID:                 "retry_resolved",
@@ -34,7 +36,8 @@ func webLocalRunnerGrayValidationMatrix() []webLocalRunnerGrayScenario {
 			RunnerEnabled:      true,
 			ExpectedStatus:     "done",
 			ExpectedEvidence:   []string{"execution_retry", "validation_summary.failed", "validation_summary.passed", "final_report.done"},
-			ExpectedNextAction: "keep retry evidence and review before wider gray usage",
+			ExpectedNextAction: "keep retry evidence for release review",
+			DefaultEnabled:     true,
 		},
 		{
 			ID:                 "retry_failed",
@@ -42,7 +45,8 @@ func webLocalRunnerGrayValidationMatrix() []webLocalRunnerGrayScenario {
 			RunnerEnabled:      true,
 			ExpectedStatus:     "failed",
 			ExpectedEvidence:   []string{"execution_retry", "validation_summary.failed", "final_report.failed"},
-			ExpectedNextAction: "do not expand gray usage until repeated failure is fixed",
+			ExpectedNextAction: "keep release under review until repeated failure is fixed",
+			DefaultEnabled:     true,
 		},
 		{
 			ID:                 "artifact_missing",
@@ -51,14 +55,15 @@ func webLocalRunnerGrayValidationMatrix() []webLocalRunnerGrayScenario {
 			ExpectedStatus:     "review",
 			ExpectedEvidence:   []string{"final_report", "missing_artifact"},
 			ExpectedNextAction: "review missing artifact evidence before relying on the run",
+			DefaultEnabled:     true,
 		},
 		{
 			ID:                 "runner_unavailable",
-			Title:              "Local runner remains unavailable or disabled and falls back to legacy harness",
+			Title:              "Local runner is explicitly disabled or unavailable and falls back to legacy harness",
 			RunnerEnabled:      false,
 			ExpectedStatus:     "skipped",
 			ExpectedEvidence:   []string{"runner_plan.fallback_reason", "release_preflight.review_item"},
-			ExpectedNextAction: "keep local runner disabled unless preflight and smoke pass",
+			ExpectedNextAction: "confirm explicit disable or restore the enabled default and rerun preflight",
 		},
 	}
 }

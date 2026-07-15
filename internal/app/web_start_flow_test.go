@@ -35,6 +35,7 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	fakeHarness := newFakeWebHarness()
 	fakeHarness.database = database
 	fakeHarness.sessionID = session.ID
+	harnessThreadID := ""
 	workingDir := t.TempDir()
 	sandboxCfg := sandbox.DefaultConfig()
 	sandboxCfg.Level = sandbox.LevelPolicy
@@ -45,7 +46,8 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 		SandboxManager:  sandbox.NewManager(sandboxCfg),
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, newHarness: func(sessionID *string, maxTurns int, threadID string) (webHarnessRunner, *types.Session, error) {
+		harnessThreadID = threadID
 		if sessionID == nil || *sessionID != session.ID {
 			t.Fatalf("unexpected harness session id: %v", sessionID)
 		}
@@ -72,6 +74,9 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	}
 	if started.RequestID == "" || started.RunID == "" || started.SessionID != session.ID {
 		t.Fatalf("unexpected start response: %#v", started)
+	}
+	if harnessThreadID != started.RunID {
+		t.Fatalf("harness thread id = %q, want run id %q", harnessThreadID, started.RunID)
 	}
 
 	events, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
@@ -202,7 +207,7 @@ func TestWebStartUsesLocalRunnerWhenEnabled(t *testing.T) {
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 		harnessCreated = true
 		if sessionID == nil || *sessionID != session.ID {
 			t.Fatalf("unexpected harness session id: %v", sessionID)
@@ -279,7 +284,7 @@ func TestWebStartLocalRunnerFailurePersistsReportAndArtifact(t *testing.T) {
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 		if sessionID == nil || *sessionID != session.ID {
 			t.Fatalf("unexpected harness session id: %v", sessionID)
 		}
@@ -393,7 +398,7 @@ func TestWebStartLocalRunnerRetriesOnceAfterValidationFailure(t *testing.T) {
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 		if sessionID == nil || *sessionID != session.ID {
 			t.Fatalf("unexpected harness session id: %v", sessionID)
 		}
@@ -500,7 +505,7 @@ func TestWebStartLocalRunnerRetryPersistsFailedValidation(t *testing.T) {
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 		if sessionID == nil || *sessionID != session.ID {
 			t.Fatalf("unexpected harness session id: %v", sessionID)
 		}
@@ -621,7 +626,7 @@ func TestWebStartLocalRunnerSmoke(t *testing.T) {
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 		return fakeHarness, session, nil
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))

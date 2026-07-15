@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { createStreamEventHandler, validationStatusLabel, formatFinalReport, STREAM_FLUSH_CHAR_LIMIT, STREAM_FLUSH_INTERVAL_MS } from './streamEvents'
+import { createStreamEventHandler, validationStatusLabel, taskRunStatusLabel, formatFinalReport, STREAM_FLUSH_CHAR_LIMIT, STREAM_FLUSH_INTERVAL_MS } from './streamEvents'
 import { useChatStore } from '../../../store/chatStore'
 
 if (typeof globalThis.document === 'undefined') {
@@ -158,6 +158,14 @@ describe('formatFinalReport', () => {
   })
 })
 
+describe('taskRunStatusLabel', () => {
+  it('maps protocol states to user-facing labels', () => {
+    expect(taskRunStatusLabel('planning')).toBe('正在理解任务')
+    expect(taskRunStatusLabel('validating')).toBe('正在核对结果')
+    expect(taskRunStatusLabel('aborted')).toBe('任务已停止')
+  })
+})
+
 describe('createStreamEventHandler batching', () => {
   function setupStreamingAssistant() {
     useChatStore.setState({
@@ -206,5 +214,45 @@ describe('createStreamEventHandler batching', () => {
     const msg = useChatStore.getState().messages[0]
     expect(msg.thinking).toBe('reasoning')
     expect(msg.isStreaming).toBe(false)
+  })
+
+  it('keeps the task running after content_done until the terminal done event', () => {
+    const setRunning = vi.fn()
+    const handler = createStreamEventHandler({
+      addMessage: useChatStore.getState().addMessage,
+      setStreaming: vi.fn(),
+      setRunning,
+      setCurReq: vi.fn(),
+      setTurnCount: vi.fn(),
+    })
+
+    handler.handleEvent('content_done', { content: '报告正文' })
+    expect(setRunning).not.toHaveBeenCalled()
+    handler.handleEvent('done', {})
+    expect(setRunning).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps run and call identifiers and supports camelCase tool errors', () => {
+    const handler = createStreamEventHandler({
+      addMessage: useChatStore.getState().addMessage,
+      setStreaming: vi.fn(),
+      setRunning: vi.fn(),
+      setCurReq: vi.fn(),
+      setTurnCount: vi.fn(),
+    })
+    handler.handleEvent('tool_result', {
+      run_id: 'run-1',
+      request_id: 'request-1',
+      callId: 'call-1',
+      name: 'browser_navigate',
+      content: 'blocked',
+      isError: true,
+    })
+    expect(useChatStore.getState().messages.at(-1)).toMatchObject({
+      runId: 'run-1',
+      requestId: 'request-1',
+      toolCallId: 'call-1',
+      isError: true,
+    })
   })
 })

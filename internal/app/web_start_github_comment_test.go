@@ -95,7 +95,7 @@ func TestHandleGitHubCommentStartDelegatesToStartFlow(t *testing.T) {
 			DB:     database,
 			Config: &config.Config{WorkingDir: workingDir, MaxTurns: 3},
 		},
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			select {
 			case called <- struct{}{}:
 			default:

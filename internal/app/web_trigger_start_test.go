@@ -83,7 +83,7 @@ func TestHandleTriggerStartConfirmFalseDoesNotRunHarness(t *testing.T) {
 	called := make(chan struct{}, 1)
 	srv := &webServer{
 		app: &App{DB: database},
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			called <- struct{}{}
 			return nil, nil, fmt.Errorf("should not run")
 		},
@@ -188,7 +188,7 @@ func TestHandleTriggerStartConfirmDelegatesToStartFlow(t *testing.T) {
 			DB:     database,
 			Config: &config.Config{WorkingDir: t.TempDir(), MaxTurns: 3},
 		},
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			called <- struct{}{}
 			return fakeHarness, session, nil
 		},
@@ -259,7 +259,7 @@ func TestHandleTriggerStartConfirmRetryRecordsMetadata(t *testing.T) {
 			DB:     database,
 			Config: &config.Config{WorkingDir: t.TempDir(), MaxTurns: 3},
 		},
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {

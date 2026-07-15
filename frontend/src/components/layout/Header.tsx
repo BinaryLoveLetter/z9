@@ -16,6 +16,7 @@ function Header() {
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
   const toggleZenMode = useSettingsStore((s) => s.toggleZenMode)
   const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
+  const workMode = useSettingsStore((s) => s.workMode)
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
   const toggleWorkbench = useSettingsStore((s) => s.toggleWorkbench)
@@ -119,11 +120,11 @@ function Header() {
         {isMobile && (
           <button
             type="button"
-            aria-label={t('header.inspector')}
+            aria-label={t(workMode === 'daily' ? 'collaboration.panelTitle' : 'header.inspector')}
             onClick={() => setMobileInspectorOpen(true)}
             className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
             style={{ color: 'var(--text2)' }}
-            title={t('header.inspector')}
+            title={t(workMode === 'daily' ? 'collaboration.panelTitle' : 'header.inspector')}
           >
             <PanelRight size={18} />
           </button>

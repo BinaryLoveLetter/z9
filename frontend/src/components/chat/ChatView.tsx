@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
 import { useSessionStore } from '../../store/sessionStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import MessageList from './MessageList'
 import InputArea from './InputArea'
 import TaskLauncher from './TaskLauncher'
@@ -9,7 +10,7 @@ import SessionTabs from './SessionTabs'
 import ModePreferenceBar from './ModePreferenceBar'
 import { ChevronDown } from 'lucide-react'
 import { api } from '../../services/api'
-import { parseJSON } from '../../utils/storage'
+import { restoreSessionMessages, type SessionPayload } from './sessionRestore'
 
 export default function ChatView() {
   const { t } = useTranslation()
@@ -26,6 +27,7 @@ export default function ChatView() {
   const previousMessageCountRef = useRef(0)
   const [showScrollBtn, setShowScrollBtn] = useState(false)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
+  const workMode = useSettingsStore((s) => s.workMode)
   const openLocalProject = async () => {
     try {
       const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' })
@@ -38,20 +40,10 @@ export default function ChatView() {
   // Load historical messages when switching sessions
   useEffect(() => {
     if (!currentSessionId) return
-    api.get<{ messages?: Array<{ id: string; role: string; content: string; images?: Array<{ url: string; detail?: string }>; tool_name?: string; tool_input?: string; is_error?: boolean; created_at: number }> }>(`/session?id=${currentSessionId}`)
+    api.get<SessionPayload>(`/session?id=${currentSessionId}`)
       .then((data) => {
-        if (data.messages && data.messages.length > 0) {
-          useChatStore.setState({ messages: data.messages.map((m) => ({
-            id: m.id,
-            role: (m.role === 'tool_result' ? 'tool_result' : m.role === 'tool' ? 'tool' : m.role) as 'user'|'assistant'|'tool'|'system'|'tool_result',
-            content: m.content || '',
-            images: m.images?.map((img) => ({ url: img.url, detail: img.detail === 'low' || img.detail === 'high' ? img.detail : 'auto' })),
-            toolName: m.tool_name,
-            toolInput: m.tool_input ? parseJSON<Record<string, unknown> | undefined>(m.tool_input, undefined) : undefined,
-            isError: m.is_error,
-            timestamp: m.created_at * 1000,
-          })) })
-        }
+        const messages = restoreSessionMessages(data)
+        if (messages.length > 0) useChatStore.setState({ messages })
       })
       .catch(() => undefined)
   }, [currentSessionId])
@@ -96,9 +88,9 @@ export default function ChatView() {
   }
 
   return (
-    <main className="flex-1 flex flex-col min-w-0 relative" style={{ background: 'var(--bg)' }}>
-      <SessionTabs />
+    <main className={`chat-view flex-1 flex flex-col min-w-0 relative ${workMode === 'daily' ? 'collaboration-chat-view' : 'coding-chat-view'}`}>
       <ModePreferenceBar />
+      {workMode === 'coding' && <SessionTabs />}
       <div ref={containerRef} className="flex-1 overflow-y-auto" id="messages-container">
         {messageCount === 0 && <TaskLauncher onOpenProject={openLocalProject} />}
         <MessageList />

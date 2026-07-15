@@ -133,6 +133,7 @@ type fakeWebHarness struct {
 	events    chan harness.Event
 	database  *db.DB
 	sessionID string
+	threadID  string
 	runErr    error
 	runCount  int
 	done      chan struct{}

@@ -150,6 +150,7 @@ const SIDEBAR_SEARCH_BG = 'color-mix(in srgb, var(--bg3) 42%, transparent)'
 function LeftTree({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
+  const workMode = useSettingsStore((s) => s.workMode)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const isMobile = useSettingsStore((s) => s.isMobile)
@@ -178,7 +179,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
   const archivedSet = useMemo(() => new Set(archivedIds), [archivedIds])
   const archivedCount = useMemo(() => sessions.reduce((count, session) => count + (archivedSet.has(session.id) ? 1 : 0), 0), [archivedSet, sessions])
   const normalizedSearch = useMemo(() => search.toLowerCase(), [search])
-  const sections = useMemo(() => (isMobile ? MOBILE_SECTIONS : SECTIONS), [isMobile])
+  const sections = useMemo(() => workMode === 'daily' ? [SECTIONS[0]] : (isMobile ? MOBILE_SECTIONS : SECTIONS), [isMobile, workMode])
 
   const toggleArchive = useCallback((id: string) => {
     setArchivedIds((prev) => {

@@ -4,6 +4,7 @@ import Header from './components/layout/Header'
 import LeftTree from './components/layout/LeftTree'
 import ChatView from './components/chat/ChatView'
 import RightContext from './components/layout/RightContext'
+import CollaborationContext from './components/layout/CollaborationContext'
 import StatusBar from './components/layout/StatusBar'
 import CommandCenter from './components/common/CommandCenter'
 import KeyboardHelp from './components/common/KeyboardHelp'
@@ -61,16 +62,21 @@ function AuthenticatedApp() {
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const zenMode = useSettingsStore((s) => s.zenMode)
   const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
+  const workMode = useSettingsStore((s) => s.workMode)
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
+  const collaborationPanelVisible = useSettingsStore((s) => s.collaborationPanelVisible)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
   const messageCount = useChatStore((s) => s.messages.length)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
   const [newSessionFocus, setNewSessionFocus] = useState(false)
   const hasConversation = messageCount > 0
+  const isCollaboration = workMode === 'daily'
   const emptyFocusMode = !isMobile && !hasConversation && !currentSessionId && newSessionFocus
-  const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
-  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible)
+  const showLeftPanel = !zenMode && (isMobile ? mobileSidebarOpen : isCollaboration || (workbenchEnabled && leftPanelVisible))
+  const showRightPanel = !zenMode && (isMobile
+    ? mobileInspectorOpen
+    : isCollaboration ? collaborationPanelVisible : workbenchEnabled && rightPanelVisible)
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
@@ -123,16 +129,16 @@ function AuthenticatedApp() {
     <>
       <Header />
       <ErrorBoundary>
-        <div className="flex flex-1 overflow-hidden">
-          {showLeftPanel && <LeftTree compact={emptyFocusMode} />}
-          {showLeftPanel && !isMobile && !emptyFocusMode && (
+        <div className={`app-main flex flex-1 overflow-hidden ${isCollaboration ? 'collaboration-layout' : 'coding-layout'}`}>
+          {showLeftPanel && <LeftTree compact={isCollaboration || emptyFocusMode} />}
+          {showLeftPanel && !isMobile && !emptyFocusMode && !isCollaboration && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
           <ChatView />
           {showRightPanel && !isMobile && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
-          {showRightPanel && <RightContext />}
+          {showRightPanel && (isCollaboration ? <CollaborationContext /> : <RightContext />)}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}
@@ -145,7 +151,7 @@ function AuthenticatedApp() {
           }}
         />
       )}
-      {!zenMode && <StatusBar />}
+      {!zenMode && !isCollaboration && <StatusBar />}
       {terminalVisible && (
         <Suspense fallback={null}>
           <TerminalPanel />

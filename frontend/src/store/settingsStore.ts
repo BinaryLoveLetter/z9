@@ -17,6 +17,7 @@ interface SettingsState {
   workbenchEnabled: boolean
   leftPanelVisible: boolean
   rightPanelVisible: boolean
+  collaborationPanelVisible: boolean
   inspectorCollapsed: boolean
   terminalVisible: boolean
   sidebarTab: string
@@ -61,6 +62,7 @@ interface SettingsState {
   toggleWorkbench: () => void
   toggleLeftPanel: () => void
   toggleRightPanel: () => void
+  toggleCollaborationPanel: () => void
   toggleInspector: () => void
   toggleTerminal: () => void
   toggleZenMode: () => void
@@ -80,6 +82,7 @@ interface SettingsState {
 }
 
 export const RIGHT_PANEL_VISIBLE_KEY = 'alaric-right-panel-visible'
+export const COLLABORATION_PANEL_VISIBLE_KEY = 'alaric-collaboration-panel-visible'
 export const RIGHT_PANEL_LAYOUT_VERSION_KEY = 'alaric-right-panel-layout-version'
 export const RIGHT_PANEL_LAYOUT_VERSION = 'hidden-default-v1'
 export const WORK_MODE_KEY = 'alaric-work-mode'
@@ -141,6 +144,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   workbenchEnabled: initialWorkMode === 'daily' ? false : readString('alaric-workbench-enabled', 'true') !== 'false',
   leftPanelVisible: initialWorkMode === 'daily' ? false : readString('alaric-left-panel-visible', 'true') !== 'false',
   rightPanelVisible: initialWorkMode === 'daily' ? false : readInitialRightPanelVisible(),
+  collaborationPanelVisible: readString(COLLABORATION_PANEL_VISIBLE_KEY, 'false') === 'true',
   inspectorCollapsed: readString('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
@@ -180,6 +184,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       writeString(RIGHT_PANEL_VISIBLE_KEY, String(next))
       if (next) writeString(WORK_MODE_KEY, 'coding')
       return { rightPanelVisible: next, workMode: next ? 'coding' : s.workMode }
+    }),
+  toggleCollaborationPanel: () =>
+    set((s) => {
+      const next = !s.collaborationPanelVisible
+      writeString(COLLABORATION_PANEL_VISIBLE_KEY, String(next))
+      return { collaborationPanelVisible: next }
     }),
   toggleInspector: () =>
     set((s) => {

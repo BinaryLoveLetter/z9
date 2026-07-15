@@ -725,9 +725,10 @@ function statusColor(status: string | undefined): string {
 }
 
 function preflightAdvisory(preflight: ReleasePreflightSummary, running: boolean, t: Translate): string {
-  if (running || preflight.required_status === 'running') return t('release.preflight.waiting')
+  const localRunnerStatus = safeText(preflight.local_runner?.status).toLowerCase()
+  if (running || preflight.required_status === 'running' || localRunnerStatus === 'running') return t('release.preflight.waiting')
   if (preflight.required_status === 'pending') return t('release.preflight.pendingHint')
-  if (preflight.local_runner?.status === 'skipped') return t('release.preflight.localSkippedHint')
+  if (localRunnerStatus === 'skipped') return t('release.preflight.localSkippedHint')
   const cloudStatus = safeText(preflight.cloud_runner?.status)
   const cloudGate = safeText(preflight.cloud_runner?.readiness_gate)
   if (cloudStatus === 'blocked' || cloudGate === 'blocked') return t('release.preflight.cloudBlockedHint')

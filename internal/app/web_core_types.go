@@ -122,7 +122,7 @@ type webHarnessRunner interface {
 	SetPermissionRequester(types.PermissionRequester)
 }
 
-type webHarnessFactory func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error)
+type webHarnessFactory func(sessionID *string, maxTurns int, threadID string) (webHarnessRunner, *types.Session, error)
 
 type webToolCallState struct {
 	Name  string

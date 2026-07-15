@@ -95,6 +95,29 @@ export const validationStatusLabel = (status: string) => {
   }
 }
 
+export const taskRunStatusLabel = (status: string) => {
+  switch (status.trim().toLowerCase()) {
+    case 'planning':
+      return i18n('runCard.statusPlanning')
+    case 'validating':
+      return i18n('runCard.statusValidating')
+    case 'retrying':
+      return i18n('runCard.statusRetrying')
+    case 'done':
+    case 'completed':
+      return i18n('runCard.statusDone')
+    case 'failed':
+      return i18n('runCard.statusFailed')
+    case 'aborted':
+    case 'cancelled':
+      return i18n('runCard.statusAborted')
+    case 'running':
+    case 'executing':
+    default:
+      return i18n('runCard.statusExecuting')
+  }
+}
+
 const formatExecutionSummary = (payload: Record<string, unknown>) => {
   const intentLabel = String(payload.intent_label || payload.intent || i18n('stream.defaultTask'))
   const confidence = payload.confidence ? `${i18n('stream.confidence')}${String(payload.confidence)}` : ''
@@ -356,6 +379,9 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           content: '',
           toolName,
           toolInput: (payload.input || payload.arguments || {}) as Record<string, unknown>,
+          runId: String(payload.run_id || ''),
+          requestId: String(payload.request_id || ''),
+          toolCallId: String(payload.id || payload.callId || payload.call_id || ''),
         })
         trackToolUsed(toolName)
         streamingContent = ''
@@ -367,7 +393,10 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'tool_result',
           content: (payload.content || payload.result || '') as string,
           toolName: (payload.name || payload.tool_name || 'tool') as string,
-          isError: (payload.is_error as boolean) || false,
+          isError: Boolean(payload.isError ?? payload.is_error),
+          runId: String(payload.run_id || ''),
+          requestId: String(payload.request_id || ''),
+          toolCallId: String(payload.callId || payload.call_id || payload.id || ''),
         })
         break
       }
@@ -389,6 +418,20 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
             { label: i18n('stream.actionViewActivity'), tab: 'agents' },
             { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
           ],
+        })
+        break
+      }
+      case 'task_run': {
+        const status = String(payload.status || 'running')
+        const statusMessage = String(payload.message || '')
+        addMessage({
+          id: '',
+          role: 'system',
+          content: statusMessage || taskRunStatusLabel(status),
+          runId: String(payload.run_id || ''),
+          requestId: String(payload.request_id || ''),
+          runStatus: status,
+          statusMessage,
         })
         break
       }
@@ -452,6 +495,9 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           id: '',
           role: 'system',
           content: formatFinalReport(payload as FinalReportPayload),
+          runId: String(payload.run_id || ''),
+          requestId: String(payload.request_id || ''),
+          runStatus: String(payload.status || 'done'),
           actions: [
             { label: i18n('stream.actionViewEvidence'), tab: 'events' },
             { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
@@ -481,7 +527,13 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         })
         break
       }
-      case 'content_done':
+      case 'content_done': {
+        const finalText = (payload.content || payload.text || '') as string
+        if (finalText && !streamingContent) streamingContent = finalText
+        finalizeStreamingAssistant(finalText || undefined)
+        setStreaming(false)
+        break
+      }
       case 'done': {
         const finalText = (payload.content || payload.text || '') as string
         if (finalText && !streamingContent) streamingContent = finalText

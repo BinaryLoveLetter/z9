@@ -1,14 +1,15 @@
 import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
 import { t as translate, useTranslation } from '../../i18n'
-import { Bot, User, AlertCircle, Copy, RefreshCw, Search, X } from 'lucide-react'
-import ToolCard from '../common/ToolCard'
+import { Bot, User, AlertCircle, Copy, RefreshCw, Search, X, FileText } from 'lucide-react'
 import ThinkingBlock from '../common/ThinkingBlock'
 import MascotAvatar from '../common/MascotAvatar'
 import MessageContextMenu from './MessageContextMenu'
 import { useSettingsStore } from '../../store/settingsStore'
 import { lazy, memo, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
+import TaskRunCard from './TaskRunCard'
+import { buildConversationItems } from './runPresentation'
 
 const MAX_VISIBLE = 200
 const LOAD_STEP = 100
@@ -23,6 +24,8 @@ export default function MessageList() {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [relativeTimeTick, setRelativeTimeTick] = useState(0)
+  const running = useChatStore((s) => s.running)
+  const workMode = useSettingsStore((s) => s.workMode)
 
   // Unified timer for all messages (refresh relative timestamps)
   useEffect(() => {
@@ -72,9 +75,11 @@ export default function MessageList() {
       : baseVisible
     return { hasMore: more, visible: filtered }
   }, [messages, searchQuery, visibleCount])
+  const conversationItems = useMemo(() => buildConversationItems(visible), [visible])
+  const latestRunItemId = useMemo(() => [...conversationItems].reverse().find((item) => item.type === 'run')?.id, [conversationItems])
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-4 pb-8 pt-4">
+    <div className={`message-list mx-auto max-w-3xl space-y-5 px-4 pb-8 pt-4 ${workMode === 'daily' ? 'collaboration-message-list' : 'coding-message-list'}`}>
       {count > 5 && (
         <div className="flex items-center justify-end gap-1">
           {searchOpen && (
@@ -125,8 +130,15 @@ export default function MessageList() {
           {t('message.loadMore', { count: messages.length - visibleCount })}
         </div>
       )}
-      {visible.map((msg) => (
-        <MessageBlock key={msg.id} msg={msg} relativeTimeTick={relativeTimeTick} />
+      {conversationItems.map((item) => item.type === 'run' ? (
+        <TaskRunCard
+          key={item.id}
+          messages={item.messages}
+          taskTitle={item.taskTitle}
+          running={running && item.id === latestRunItemId}
+        />
+      ) : (
+        <MessageBlock key={item.id} msg={item.message} relativeTimeTick={relativeTimeTick} />
       ))}
     </div>
   )
@@ -145,9 +157,8 @@ function formatTime(ts: number): string {
 
 const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; relativeTimeTick: number }) {
   const { t } = useTranslation()
-  const verbose = useSettingsStore((s) => s.verboseTools)
+  const workMode = useSettingsStore((s) => s.workMode)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
-  const [collapsed, setCollapsed] = useState(!verbose)
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null)
 
   const onContextMenu = useCallback((e: React.MouseEvent) => {
@@ -167,29 +178,15 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
 
   const closeContextMenu = useCallback(() => setCtxMenu(null), [])
 
-  if (msg.role === 'tool' || msg.role === 'tool_result') {
-    return (
-      <ToolCard
-        name={msg.toolName || 'tool'}
-        input={msg.toolInput}
-        result={msg.toolResult || msg.content}
-        isError={msg.isError}
-        isResult={msg.role === 'tool_result'}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((value) => !value)}
-      />
-    )
-  }
-
   const isUser = msg.role === 'user'
   const isError = msg.role === 'error'
   const isAssistant = msg.role === 'assistant'
 
   return (
-    <div className={`flex gap-3 animate-fade-in group ${isUser ? 'flex-row-reverse' : ''}`}
+    <div className={`message-block flex gap-3 animate-fade-in group ${isUser ? 'message-block-user flex-row-reverse' : isAssistant ? 'message-block-assistant' : 'message-block-error'} ${workMode === 'daily' ? 'is-collaboration' : ''}`}
       onContextMenu={onContextMenu}>
       {/* Avatar */}
-      <div className="shrink-0 mt-0.5">
+      <div className="message-avatar shrink-0 mt-0.5">
         {isUser ? (
           <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
             <User size={14} color="#fff" />
@@ -203,7 +200,7 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
           </div>
         )}
       </div>
-      <div className={`min-w-0 ${isUser ? 'max-w-[75%]' : 'flex-1 max-w-[85%]'}`}>
+      <div className={`message-body min-w-0 ${isUser ? 'max-w-[75%]' : 'flex-1 max-w-[85%]'}`}>
         {/* Role label */}
         <div className="flex items-center gap-2 mb-0.5">
           <span className="text-xs font-semibold" style={{ color: isUser ? 'var(--accent)' : isError ? 'var(--red)' : 'var(--text2)' }}>
@@ -234,6 +231,12 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
             </div>
           ) : (
             <>
+              {isAssistant && workMode === 'daily' && !msg.isStreaming && msg.content && (
+                <div className="collaboration-result-label">
+                  <FileText size={12} />
+                  <span>{t('collaboration.resultLabel')}</span>
+                </div>
+              )}
               {isAssistant && msg.thinking && (
                 <ThinkingBlock content={msg.thinking} isStreaming={msg.isStreaming} />
               )}
@@ -260,14 +263,6 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
         ) : null}
         <MessageHoverActions content={msg.content} isUser={isUser} isStreaming={Boolean(msg.isStreaming)} />
       </div>
-      {/* User avatar */}
-      {isUser && (
-        <div className="shrink-0 mt-0.5">
-          <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
-            <User size={14} color="#fff" />
-          </div>
-        </div>
-      )}
       {ctxMenu && (
         <MessageContextMenu x={ctxMenu.x} y={ctxMenu.y} role={msg.role} content={msg.content} onClose={closeContextMenu} />
       )}

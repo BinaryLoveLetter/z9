@@ -241,7 +241,7 @@ func TestHandleStartEmitsValidationSummary(t *testing.T) {
 			CommandRegistry: commands.NewRegistry(),
 			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 		},
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -334,7 +334,7 @@ func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
 			CommandRegistry: commands.NewRegistry(),
 			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 		},
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -398,7 +398,7 @@ func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
 			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 		},
 		settings: settings,
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -457,7 +457,7 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 		},
 		settings: settings,
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			fakeHarness := newFakeWebHarness()
 			return fakeHarness, session, nil
 		},

@@ -72,19 +72,19 @@ describe('taskLauncherTemplates', () => {
 
   it('keeps daily mode starters conversational instead of coding-first', () => {
     expect(taskDailyActions.map((item) => item.labelKey)).toEqual([
-      'task.dailyClarify',
+      'task.dailyAnalyzeAccount',
+      'task.dailyResearch',
       'task.dailySummarize',
       'task.dailyPlan',
-      'task.dailyReview',
     ])
-    expect(t('task.dailyTitle')).toContain('处理')
+    expect(t('task.dailyTitle')).toContain('完成')
     expect([
-      t('task.dailyClarify'),
+      t('task.dailyAnalyzeAccount'),
+      t('task.dailyResearch'),
       t('task.dailySummarize'),
       t('task.dailyPlan'),
-      t('task.dailyReview'),
-    ].every((label) => label.length <= 2)).toBe(true)
-    expect(t('task.prompt.dailyReview')).toContain('先不要动代码')
+    ].every((label) => label.length <= 4)).toBe(true)
+    expect(t('task.prompt.dailyAnalyzeAccount')).toContain('事实、推断和数据缺失')
     expect(taskDailyActions.every((item) => item.tab === undefined)).toBe(true)
   })
 

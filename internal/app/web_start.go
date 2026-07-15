@@ -193,7 +193,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	}
 
 	maxTurns := s.webStartMaxTurns()
-	h, _, err := s.createWebHarness(&req.SessionID, maxTurns)
+	h, _, err := s.createWebHarness(&req.SessionID, maxTurns, runID)
 	if err != nil {
 		slog.Error("web.start.new_harness_failed",
 			"trace_id", traceID,
@@ -255,7 +255,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 				if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
 					pr.appendEvent(retryEvt)
 				}
-				retryHarness, _, retryHarnessErr := s.createWebHarness(&req.SessionID, maxTurns)
+				retryHarness, _, retryHarnessErr := s.createWebHarness(&req.SessionID, maxTurns, runID)
 				if retryHarnessErr != nil {
 					runErr = retryHarnessErr
 				} else {
@@ -321,7 +321,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 		if s != nil && s.app != nil {
 			database = s.app.DB
 		}
-		h, _, err := s.createWebHarness(&req.SessionID, maxTurns)
+		h, _, err := s.createWebHarness(&req.SessionID, maxTurns, spec.ThreadID)
 		if err != nil {
 			return nil, err
 		}
@@ -517,11 +517,11 @@ func forwardWebHarnessEventsWithState(ctx context.Context, h webHarnessRunner, s
 	}
 }
 
-func (s *webServer) createWebHarness(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+func (s *webServer) createWebHarness(sessionID *string, maxTurns int, threadID string) (webHarnessRunner, *types.Session, error) {
 	if s != nil && s.newHarness != nil {
-		return s.newHarness(sessionID, maxTurns)
+		return s.newHarness(sessionID, maxTurns, threadID)
 	}
-	return s.app.NewHarness(sessionID, maxTurns)
+	return s.app.NewHarnessForThread(sessionID, maxTurns, threadID)
 }
 
 func (s *webServer) webStartMaxTurns() int {

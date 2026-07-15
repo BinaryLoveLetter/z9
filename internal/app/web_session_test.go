@@ -317,3 +317,415 @@ func TestWebMessageInfosIncludesImageAttachments(t *testing.T) {
 		t.Fatalf("image info = %#v", infos[0].Images[0])
 	}
 }
+
+func TestWebMessageInfosIncludesToolResultImageEvidence(t *testing.T) {
+	infos := webMessageInfos([]types.Message{{
+		ID:   "result-1",
+		Role: types.RoleTool,
+		Parts: []types.ContentPart{types.ToolResult{
+			ToolCallID: "call-1",
+			Content:    "captured",
+			Images: []types.ImageArtifact{{
+				ID:       "image-1",
+				MimeType: "image/png",
+				DataURL:  "data:image/png;base64,QUJD",
+			}},
+		}},
+	}})
+	if len(infos) != 1 || len(infos[0].Images) != 1 {
+		t.Fatalf("tool result image evidence missing: %#v", infos)
+	}
+	if infos[0].Images[0].URL != "data:image/png;base64,QUJD" || infos[0].Images[0].Detail != "auto" {
+		t.Fatalf("tool result image info = %#v", infos[0].Images[0])
+	}
+}
+
+func TestHandleSessionReturnsEachToolCallPart(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "multiple tool calls", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	message := types.Message{
+		ID:        "assistant-tools",
+		SessionID: session.ID,
+		Role:      types.RoleAssistant,
+		Parts: []types.ContentPart{
+			types.ToolCall{ID: "call-read", Name: "read", Input: json.RawMessage(`{"path":"README.md"}`)},
+			types.ToolCall{ID: "call-search", Name: "web_search", Input: json.RawMessage(`{"query":"Alaric"}`)},
+		},
+	}
+	if err := database.SaveMessage(&message); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+	for _, event := range []types.SessionEvent{
+		{
+			SessionID: session.ID,
+			ThreadID:  "run-tools",
+			Type:      types.SessionEventTaskRun,
+			Data:      map[string]any{"run_id": "run-tools", "request_id": "request-tools", "status": "executing"},
+		},
+		{
+			SessionID: session.ID,
+			ThreadID:  "run-tools",
+			Type:      types.SessionEventAgentToolUse,
+			Data:      map[string]any{"call_id": "call-read", "name": "read", "input": map[string]any{"path": "README.md"}},
+		},
+		{
+			SessionID: session.ID,
+			ThreadID:  "run-tools",
+			Type:      types.SessionEventAgentToolUse,
+			Data:      map[string]any{"call_id": "call-search", "name": "web_search", "input": map[string]any{"query": "Alaric"}},
+		},
+	} {
+		if _, err := database.AppendSessionEvent(&event); err != nil {
+			t.Fatalf("append %s event: %v", event.Type, err)
+		}
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/session?id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleSession(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		Messages []struct {
+			ID         string `json:"id"`
+			Role       string `json:"role"`
+			ToolName   string `json:"tool_name"`
+			ToolInput  string `json:"tool_input"`
+			ToolCallID string `json:"tool_call_id"`
+			RunID      string `json:"run_id"`
+			RequestID  string `json:"request_id"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode session: %v", err)
+	}
+	if len(got.Messages) != 2 {
+		t.Fatalf("tool call messages = %#v, want both tool call parts", got.Messages)
+	}
+	if got.Messages[0].ID == got.Messages[1].ID {
+		t.Fatalf("tool call message IDs must be unique: %#v", got.Messages)
+	}
+	for i, want := range []struct {
+		name, callID, input string
+	}{
+		{"read", "call-read", `{"path":"README.md"}`},
+		{"web_search", "call-search", `{"query":"Alaric"}`},
+	} {
+		message := got.Messages[i]
+		if message.Role != "tool" || message.ToolName != want.name || message.ToolCallID != want.callID || message.ToolInput != want.input {
+			t.Fatalf("tool call %d = %#v", i, message)
+		}
+		if message.RunID != "run-tools" || message.RequestID != "request-tools" {
+			t.Fatalf("tool call %d lost run metadata: %#v", i, message)
+		}
+	}
+}
+
+func TestHandleSessionPreservesRunCardMetadata(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "run metadata", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	messages := []types.Message{
+		{
+			ID:        "tool-call-message",
+			SessionID: session.ID,
+			Role:      types.RoleAssistant,
+			Parts: []types.ContentPart{types.ToolCall{
+				ID:     "call-1",
+				Name:   "web_search",
+				Input:  json.RawMessage(`{"query":"alaric"}`),
+				Status: "running",
+			}},
+		},
+		{
+			ID:        "tool-result-message",
+			SessionID: session.ID,
+			Role:      types.RoleTool,
+			Parts: []types.ContentPart{types.ToolResult{
+				ToolCallID: "call-1",
+				Content:    "search failed",
+				Error:      "permission denied",
+				IsError:    true,
+			}},
+		},
+	}
+	for i := range messages {
+		if err := database.SaveMessage(&messages[i]); err != nil {
+			t.Fatalf("save message %d: %v", i, err)
+		}
+	}
+	for _, event := range []types.SessionEvent{
+		{
+			SessionID: session.ID,
+			ThreadID:  "run-1",
+			Type:      types.SessionEventTaskRun,
+			Data: map[string]any{
+				"run_id": "run-1", "request_id": "request-1", "status": "planning", "message": "task created",
+			},
+		},
+		{
+			SessionID: session.ID,
+			ThreadID:  "main",
+			Type:      types.SessionEventAgentToolUse,
+			Data: map[string]any{
+				"call_id": "call-1", "name": "web_search", "input": map[string]any{"query": "alaric"}, "status": "running",
+			},
+		},
+		{
+			SessionID: session.ID,
+			ThreadID:  "main",
+			Type:      types.SessionEventAgentToolResult,
+			Data: map[string]any{
+				"call_id": "call-1", "name": "web_search", "content": "search failed", "is_error": true, "error": "permission denied",
+			},
+		},
+		{
+			SessionID: session.ID,
+			ThreadID:  "run-1",
+			Type:      types.SessionEventTaskRun,
+			Data: map[string]any{
+				"run_id": "run-1", "request_id": "request-1", "status": "failed", "message": "task failed",
+			},
+		},
+	} {
+		if _, err := database.AppendSessionEvent(&event); err != nil {
+			t.Fatalf("append %s event: %v", event.Type, err)
+		}
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/session?id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleSession(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		Messages []struct {
+			Role          string `json:"role"`
+			ToolName      string `json:"tool_name"`
+			ToolInput     string `json:"tool_input"`
+			ToolCallID    string `json:"tool_call_id"`
+			ToolError     string `json:"tool_error"`
+			IsError       bool   `json:"is_error"`
+			RunID         string `json:"run_id"`
+			RequestID     string `json:"request_id"`
+			RunStatus     string `json:"run_status"`
+			StatusMessage string `json:"status_message"`
+		} `json:"messages"`
+		RunEvents []struct {
+			Event     string `json:"event"`
+			RunID     string `json:"run_id"`
+			RequestID string `json:"request_id"`
+			Status    string `json:"status"`
+			Message   string `json:"message"`
+		} `json:"run_events"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode session: %v", err)
+	}
+	if len(got.Messages) != 2 {
+		t.Fatalf("messages = %#v", got.Messages)
+	}
+	call, result := got.Messages[0], got.Messages[1]
+	if call.Role != "tool" || call.ToolName != "web_search" || call.ToolCallID != "call-1" || call.ToolInput != `{"query":"alaric"}` {
+		t.Fatalf("tool call metadata lost: %#v", call)
+	}
+	if result.Role != "tool_result" || result.ToolName != "web_search" || result.ToolCallID != "call-1" || !result.IsError || result.ToolError != "permission denied" {
+		t.Fatalf("tool result metadata lost: %#v", result)
+	}
+	for _, message := range got.Messages {
+		if message.RunID != "run-1" || message.RequestID != "request-1" || message.RunStatus != "failed" || message.StatusMessage != "task failed" {
+			t.Fatalf("run metadata lost: %#v", message)
+		}
+	}
+	if len(got.RunEvents) != 2 || got.RunEvents[0].Event != "task_run" || got.RunEvents[1].Status != "failed" || got.RunEvents[1].Message != "task failed" {
+		t.Fatalf("run events lost: %#v", got.RunEvents)
+	}
+}
+
+func TestHandleSessionAssociatesOrdinaryMessagesWithTheirRuns(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "ordinary run metadata", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	messages := []types.Message{
+		{ID: "user-1", SessionID: session.ID, Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "first task"}}},
+		{ID: "assistant-1", SessionID: session.ID, Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "first answer"}}},
+		{ID: "user-2", SessionID: session.ID, Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "second task"}}},
+		{ID: "assistant-2", SessionID: session.ID, Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "second answer"}}},
+	}
+	for i := range messages {
+		if err := database.SaveMessage(&messages[i]); err != nil {
+			t.Fatalf("save message %d: %v", i, err)
+		}
+	}
+	events := []types.SessionEvent{
+		{SessionID: session.ID, ThreadID: "run-1", Type: types.SessionEventTaskRun, Data: map[string]any{"run_id": "run-1", "request_id": "request-1", "status": "planning"}},
+		{SessionID: session.ID, ThreadID: "run-1", Type: types.SessionEventUserMessage, Data: map[string]any{"message_id": "user-1"}},
+		{SessionID: session.ID, ThreadID: "run-1", Type: types.SessionEventAgentMessage, Data: map[string]any{"message_id": "assistant-1"}},
+		{SessionID: session.ID, ThreadID: "run-1", Type: types.SessionEventTaskRun, Data: map[string]any{"run_id": "run-1", "request_id": "request-1", "status": "done", "message": "first completed"}},
+		{SessionID: session.ID, ThreadID: "run-2", Type: types.SessionEventTaskRun, Data: map[string]any{"run_id": "run-2", "request_id": "request-2", "status": "planning"}},
+		{SessionID: session.ID, ThreadID: "run-2", Type: types.SessionEventUserMessage, Data: map[string]any{"message_id": "user-2"}},
+		{SessionID: session.ID, ThreadID: "run-2", Type: types.SessionEventAgentMessage, Data: map[string]any{"message_id": "assistant-2"}},
+		{SessionID: session.ID, ThreadID: "run-2", Type: types.SessionEventTaskRun, Data: map[string]any{"run_id": "run-2", "request_id": "request-2", "status": "done", "message": "second completed"}},
+	}
+	for i := range events {
+		if _, err := database.AppendSessionEvent(&events[i]); err != nil {
+			t.Fatalf("append event %d: %v", i, err)
+		}
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/session?id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleSession(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		Messages []struct {
+			ID            string `json:"id"`
+			RunID         string `json:"run_id"`
+			RequestID     string `json:"request_id"`
+			RunStatus     string `json:"run_status"`
+			StatusMessage string `json:"status_message"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode session: %v", err)
+	}
+	if len(got.Messages) != 4 {
+		t.Fatalf("messages = %#v", got.Messages)
+	}
+	for i, want := range []struct {
+		runID, requestID, statusMessage string
+	}{
+		{"run-1", "request-1", "first completed"},
+		{"run-1", "request-1", "first completed"},
+		{"run-2", "request-2", "second completed"},
+		{"run-2", "request-2", "second completed"},
+	} {
+		message := got.Messages[i]
+		if message.RunID != want.runID || message.RequestID != want.requestID || message.RunStatus != "done" || message.StatusMessage != want.statusMessage {
+			t.Fatalf("message %s run metadata = %#v", message.ID, message)
+		}
+	}
+}
+
+func TestWebMessageInfosWithEventsKeepsInterleavedRunsSeparate(t *testing.T) {
+	messages := []types.Message{
+		{ID: "assistant-run-1", Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "first"}}},
+		{ID: "assistant-run-2", Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "second"}}},
+	}
+	events := []types.SessionEvent{
+		{ThreadID: "run-1", Type: types.SessionEventTaskRun, Data: map[string]any{"run_id": "run-1", "request_id": "request-1", "status": "executing"}},
+		{ThreadID: "run-2", Type: types.SessionEventTaskRun, Data: map[string]any{"run_id": "run-2", "request_id": "request-2", "status": "executing"}},
+		{ThreadID: "run-1", Type: types.SessionEventAgentMessage, Data: map[string]any{"message_id": "assistant-run-1"}},
+		{ThreadID: "run-2", Type: types.SessionEventAgentMessage, Data: map[string]any{"message_id": "assistant-run-2"}},
+	}
+
+	infos := webMessageInfosWithEvents(messages, events)
+	if len(infos) != 2 {
+		t.Fatalf("message infos = %#v", infos)
+	}
+	if infos[0].RunID != "run-1" || infos[0].RequestID != "request-1" {
+		t.Fatalf("first interleaved run metadata = %#v", infos[0])
+	}
+	if infos[1].RunID != "run-2" || infos[1].RequestID != "request-2" {
+		t.Fatalf("second interleaved run metadata = %#v", infos[1])
+	}
+}
+
+func TestHandleSessionRestoresRunMetadataAfterLargeEventHistory(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "large event history", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	message := types.Message{
+		ID:        "late-tool-call",
+		SessionID: session.ID,
+		Role:      types.RoleAssistant,
+		Parts: []types.ContentPart{types.ToolCall{
+			ID: "late-call", Name: "read", Input: json.RawMessage(`{"path":"README.md"}`), Status: "running",
+		}},
+	}
+	if err := database.SaveMessage(&message); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+	for i := 0; i < 500; i++ {
+		if _, err := database.AppendSessionEvent(&types.SessionEvent{
+			SessionID: session.ID,
+			ThreadID:  "main",
+			Type:      types.SessionEventAgentMessage,
+			Data:      map[string]any{"summary": fmt.Sprintf("history-%d", i)},
+		}); err != nil {
+			t.Fatalf("append history event %d: %v", i, err)
+		}
+	}
+	for _, event := range []types.SessionEvent{
+		{
+			SessionID: session.ID,
+			ThreadID:  "late-run",
+			Type:      types.SessionEventTaskRun,
+			Data:      map[string]any{"run_id": "late-run", "request_id": "late-request", "status": "done", "message": "completed"},
+		},
+		{
+			SessionID: session.ID,
+			ThreadID:  "late-run",
+			Type:      types.SessionEventAgentToolUse,
+			Data:      map[string]any{"call_id": "late-call", "name": "read"},
+		},
+	} {
+		if _, err := database.AppendSessionEvent(&event); err != nil {
+			t.Fatalf("append late event: %v", err)
+		}
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/session?id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleSession(rr, req)
+	var got struct {
+		Messages []struct {
+			RunID     string `json:"run_id"`
+			RequestID string `json:"request_id"`
+			RunStatus string `json:"run_status"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode session: %v", err)
+	}
+	if len(got.Messages) != 1 || got.Messages[0].RunID != "late-run" || got.Messages[0].RequestID != "late-request" || got.Messages[0].RunStatus != "done" {
+		t.Fatalf("late run metadata lost: %#v", got.Messages)
+	}
+}

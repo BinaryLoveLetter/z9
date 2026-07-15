@@ -50,10 +50,10 @@ export const taskWorkbenchActions = [
 const WORKBENCH_ACTION_KEYS = new Set<TranslationKey>(taskWorkbenchActions.map((action) => action.labelKey))
 
 export const taskDailyActions = [
-  { icon: BookOpen, labelKey: 'task.dailyClarify', promptKey: 'task.prompt.dailyClarify', descKey: 'task.desc.dailyClarify', tab: undefined },
+  { icon: FileSearch, labelKey: 'task.dailyAnalyzeAccount', promptKey: 'task.prompt.dailyAnalyzeAccount', descKey: 'task.desc.dailyAnalyzeAccount', tab: undefined },
+  { icon: BookOpen, labelKey: 'task.dailyResearch', promptKey: 'task.prompt.dailyResearch', descKey: 'task.desc.dailyResearch', tab: undefined },
   { icon: FileText, labelKey: 'task.dailySummarize', promptKey: 'task.prompt.dailySummarize', descKey: 'task.desc.dailySummarize', tab: undefined },
   { icon: CalendarCheck, labelKey: 'task.dailyPlan', promptKey: 'task.prompt.dailyPlan', descKey: 'task.desc.dailyPlan', tab: undefined },
-  { icon: FileSearch, labelKey: 'task.dailyReview', promptKey: 'task.prompt.dailyReview', descKey: 'task.desc.dailyReview', tab: undefined },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey; tab?: string }>
 
 export type TaskInlineAction = {
@@ -172,18 +172,24 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         aria-labelledby="task-workbench-title"
         style={isMobile ? { paddingLeft: 16, paddingRight: 16 } : undefined}
       >
-        <div className="mx-auto flex w-full max-w-[30rem] flex-col items-center gap-4 text-center sm:gap-3">
+        <div className="collaboration-launcher-intro mx-auto flex w-full max-w-[40rem] flex-col items-start gap-3 text-left">
+          <div className="collaboration-launcher-kicker">
+            <Activity size={12} />
+            <span>{t('header.workModeDaily')}</span>
+          </div>
           <h1 id="task-workbench-title" className="text-[21px] font-semibold leading-tight text-balance sm:text-[24px]" style={{ color: 'var(--text)' }}>
             {launcherTitle}
           </h1>
-          <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {launcherActions.map(({ Icon, labelKey, label, prompt, tab }) => (
+          <p className="collaboration-launcher-subtitle">{t('task.dailySubtitle')}</p>
+          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+            {launcherActions.map(({ Icon, labelKey, label, prompt, desc, tab }) => (
               <TaskLauncherDailyButton
                 key={`${labelKey}-${tab || 'input'}`}
                 Icon={Icon}
                 label={label}
                 labelKey={labelKey}
                 prompt={prompt}
+                desc={desc}
                 tab={tab}
                 onSelect={selectWorkbenchAction}
               />
@@ -320,6 +326,7 @@ const TaskLauncherDailyButton = memo(function TaskLauncherDailyButton({
   label,
   labelKey,
   prompt,
+  desc,
   tab,
   onSelect,
 }: {
@@ -327,6 +334,7 @@ const TaskLauncherDailyButton = memo(function TaskLauncherDailyButton({
   label: string
   labelKey: TranslationKey
   prompt: string
+  desc: string
   tab?: string
   onSelect: (template: { labelKey: TranslationKey; label: string; prompt: string; tab?: string }) => void
 }) {
@@ -334,17 +342,20 @@ const TaskLauncherDailyButton = memo(function TaskLauncherDailyButton({
     <button
       type="button"
       onClick={() => onSelect({ labelKey, label, prompt, tab })}
-      title={label}
-      aria-label={label}
-      className="ui-focus-ring inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-[background-color,border-color,color,transform] hover:bg-[var(--bg2)] active:scale-[0.98]"
+      title={taskActionTitle(label, desc)}
+      aria-label={taskActionTitle(label, desc)}
+      className="collaboration-launcher-action ui-focus-ring"
       style={{
         color: 'var(--text)',
         borderColor: 'color-mix(in srgb, var(--border) 48%, transparent)',
         background: 'transparent',
       }}
     >
-      <Icon size={13} className="shrink-0" style={{ color: 'var(--text2)' }} />
-      <span className="truncate">{label}</span>
+      <span className="collaboration-launcher-action-icon"><Icon size={15} /></span>
+      <span className="min-w-0">
+        <strong>{label}</strong>
+        <small>{desc}</small>
+      </span>
     </button>
   )
 })

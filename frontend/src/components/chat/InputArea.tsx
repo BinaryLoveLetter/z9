@@ -2,6 +2,7 @@ import { useRef, useState, useCallback } from 'react'
 import { useChatStore, type ChatImageAttachment } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import ContextHints from './ContextHints'
 import ContextQuickInsert from './ContextQuickInsert'
 import PermissionModeIndicator from './PermissionModeIndicator'
@@ -22,7 +23,9 @@ export default function InputArea() {
   const attachments = useChatStore((s) => s.attachments)
   const addAttachments = useChatStore((s) => s.addAttachments)
   const removeAttachment = useChatStore((s) => s.removeAttachment)
-  const hasOpenTabs = useWorkspaceStore((s) => Object.keys(s.openTabs).length > 0)
+  const workMode = useSettingsStore((s) => s.workMode)
+  const workspaceHasOpenTabs = useWorkspaceStore((s) => Object.keys(s.openTabs).length > 0)
+  const hasOpenTabs = workMode === 'coding' && workspaceHasOpenTabs
   const showContextControls = messageCount > 0 || hasOpenTabs
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -46,7 +49,7 @@ export default function InputArea() {
     onSend: doSend,
   })
 
-  useComposerEvents({ textareaRef, onSend: doSend })
+  useComposerEvents({ textareaRef, onSend: doSend, onAbort: abort })
   const [dragging, setDragging] = useState(false)
   const dragCounter = useRef(0)
 
@@ -150,7 +153,7 @@ export default function InputArea() {
         onChange={(e) => handleFiles(e.target.files)}
       />
       <div className="chat-composer-inner">
-        {showContextControls && (
+        {showContextControls && workMode === 'coding' && (
           <div className="chat-composer-assists">
             {messageCount > 0 && <TaskActionRail />}
             <ContextHints />

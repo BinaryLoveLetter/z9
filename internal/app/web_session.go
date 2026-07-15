@@ -14,14 +14,32 @@ import (
 )
 
 type webSessionMessageInfo struct {
-	ID        string                `json:"id"`
-	Role      string                `json:"role"`
-	Content   string                `json:"content"`
-	CreatedAt int64                 `json:"created_at"`
-	ToolName  string                `json:"tool_name,omitempty"`
-	ToolInput string                `json:"tool_input,omitempty"`
-	IsError   bool                  `json:"is_error,omitempty"`
-	Images    []webSessionImageInfo `json:"images,omitempty"`
+	ID            string                `json:"id"`
+	Role          string                `json:"role"`
+	Content       string                `json:"content"`
+	CreatedAt     int64                 `json:"created_at"`
+	ToolName      string                `json:"tool_name,omitempty"`
+	ToolInput     string                `json:"tool_input,omitempty"`
+	ToolCallID    string                `json:"tool_call_id,omitempty"`
+	ToolError     string                `json:"tool_error,omitempty"`
+	IsError       bool                  `json:"is_error,omitempty"`
+	RunID         string                `json:"run_id,omitempty"`
+	RequestID     string                `json:"request_id,omitempty"`
+	RunStatus     string                `json:"run_status,omitempty"`
+	StatusMessage string                `json:"status_message,omitempty"`
+	Images        []webSessionImageInfo `json:"images,omitempty"`
+
+	sourceMessageID string
+}
+
+type webSessionRunEventInfo struct {
+	ID        string `json:"id"`
+	Event     string `json:"event"`
+	RunID     string `json:"run_id"`
+	RequestID string `json:"request_id,omitempty"`
+	Status    string `json:"status"`
+	Message   string `json:"message,omitempty"`
+	CreatedAt int64  `json:"created_at"`
 }
 
 type webSessionImageInfo struct {
@@ -318,12 +336,13 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type resp struct {
-		ID        string                  `json:"id"`
-		Title     string                  `json:"title"`
-		Count     int32                   `json:"count"`
-		CreatedAt int64                   `json:"created_at"`
-		UpdatedAt int64                   `json:"updated_at"`
-		Messages  []webSessionMessageInfo `json:"messages"`
+		ID        string                   `json:"id"`
+		Title     string                   `json:"title"`
+		Count     int32                    `json:"count"`
+		CreatedAt int64                    `json:"created_at"`
+		UpdatedAt int64                    `json:"updated_at"`
+		Messages  []webSessionMessageInfo  `json:"messages"`
+		RunEvents []webSessionRunEventInfo `json:"run_events,omitempty"`
 	}
 
 	if s.app != nil && s.app.DB != nil {
@@ -337,13 +356,19 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 			webHTTPError(w, err, http.StatusInternalServerError)
 			return
 		}
+		events, err := webSessionEventsForRestore(s.app.DB, id)
+		if err != nil {
+			webHTTPError(w, err, http.StatusInternalServerError)
+			return
+		}
 		out := resp{
 			ID:        sess.ID,
 			Title:     sess.Title,
 			Count:     sess.MessageCount,
 			CreatedAt: sess.CreatedAt.Unix(),
 			UpdatedAt: sess.UpdatedAt.Unix(),
-			Messages:  webMessageInfos(messages),
+			Messages:  webMessageInfosWithEvents(messages, events),
+			RunEvents: webSessionRunEvents(events),
 		}
 		ws := s.getSession(id)
 		ws.mu.Lock()
@@ -360,6 +385,30 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	webJSON(w, http.StatusOK, resp{ID: id, Title: id, Count: int32Saturating(len(messages)), Messages: webMessageInfos(messages)})
 }
 
+func webSessionEventsForRestore(database *db.DB, sessionID string) ([]types.SessionEvent, error) {
+	const pageSize = 200
+	events := make([]types.SessionEvent, 0)
+	after := int64(0)
+	for {
+		page, err := database.ReadEventsFrom(sessionID, after, pageSize)
+		if err != nil {
+			return nil, err
+		}
+		if len(page) == 0 {
+			return events, nil
+		}
+		events = append(events, page...)
+		next := page[len(page)-1].Position
+		if next <= after {
+			return nil, fmt.Errorf("session event pagination did not advance")
+		}
+		after = next
+		if len(page) < pageSize {
+			return events, nil
+		}
+	}
+}
+
 const maxInt32Value = int64(1<<31 - 1)
 
 func int32Saturating(n int) int32 {
@@ -371,38 +420,257 @@ func int32Saturating(n int) int32 {
 
 func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
 	out := make([]webSessionMessageInfo, 0, len(messages))
+	toolNames := make(map[string]string)
 	for _, msg := range messages {
+		for _, part := range msg.Parts {
+			if call, ok := part.(types.ToolCall); ok && call.ID != "" {
+				toolNames[call.ID] = call.Name
+			}
+		}
+	}
+	for messageIndex, msg := range messages {
 		createdAt := int64(0)
 		if !msg.CreatedAt.IsZero() {
 			createdAt = msg.CreatedAt.Unix()
 		}
-		info := webSessionMessageInfo{
-			ID:        msg.ID,
-			Role:      string(msg.Role),
-			CreatedAt: createdAt,
+		base := webSessionMessageInfo{
+			Role:            string(msg.Role),
+			CreatedAt:       createdAt,
+			sourceMessageID: msg.ID,
 		}
-		// Extract tool info from parts
+		parts := make([]webSessionMessageInfo, 0, len(msg.Parts)+1)
 		for _, part := range msg.Parts {
 			switch p := part.(type) {
 			case types.TextContent:
-				info.Content = p.Text
+				base.Content = p.Text
 			case types.ImageURLContent:
-				info.Images = append(info.Images, webSessionImageInfo{URL: p.URL, Detail: p.Detail})
+				base.Images = append(base.Images, webSessionImageInfo{URL: p.URL, Detail: p.Detail})
 			case types.ToolCall:
-				info.Role = "tool"
-				info.ToolName = p.Name
-				info.ToolInput = string(p.Input)
+				parts = append(parts, webSessionMessageInfo{
+					Role:            "tool",
+					CreatedAt:       createdAt,
+					ToolName:        p.Name,
+					ToolInput:       string(p.Input),
+					ToolCallID:      p.ID,
+					sourceMessageID: msg.ID,
+				})
 			case types.ToolResult:
-				info.Role = "tool_result"
-				info.Content = p.Content
-				info.IsError = p.IsError
+				result := webSessionMessageInfo{
+					Role:            "tool_result",
+					Content:         p.Content,
+					CreatedAt:       createdAt,
+					ToolCallID:      p.ToolCallID,
+					ToolName:        toolNames[p.ToolCallID],
+					ToolError:       p.Error,
+					IsError:         p.IsError,
+					sourceMessageID: msg.ID,
+				}
+				for _, image := range p.Images {
+					if image.DataURL != "" {
+						result.Images = append(result.Images, webSessionImageInfo{URL: image.DataURL, Detail: "auto"})
+					}
+				}
+				parts = append(parts, result)
 			}
 		}
-		// Only skip truly empty messages (no content and no tool info)
-		if info.Content == "" && info.ToolName == "" && len(info.Images) == 0 {
+		if base.Content != "" || len(base.Images) > 0 {
+			parts = append([]webSessionMessageInfo{base}, parts...)
+		}
+		if len(parts) == 0 {
 			continue
 		}
-		out = append(out, info)
+		for partIndex := range parts {
+			parts[partIndex].ID = webSessionMessagePartID(msg.ID, messageIndex, partIndex, len(parts))
+		}
+		out = append(out, parts...)
 	}
 	return out
+}
+
+func webSessionMessagePartID(messageID string, messageIndex, partIndex, partCount int) string {
+	if partCount == 1 {
+		return messageID
+	}
+	if messageID != "" {
+		return fmt.Sprintf("%s:part:%d", messageID, partIndex+1)
+	}
+	return fmt.Sprintf("message:%d:part:%d", messageIndex+1, partIndex+1)
+}
+
+type webSessionRunState struct {
+	RunID         string
+	RequestID     string
+	Status        string
+	StatusMessage string
+}
+
+type webSessionToolState struct {
+	RunID     string
+	RequestID string
+	ToolName  string
+	ToolInput string
+	IsError   bool
+	ToolError string
+}
+
+func webMessageInfosWithEvents(messages []types.Message, events []types.SessionEvent) []webSessionMessageInfo {
+	infos := webMessageInfos(messages)
+	runs, tools, messageRuns := webSessionRunMetadata(events)
+	for i := range infos {
+		info := &infos[i]
+		messageID := info.sourceMessageID
+		if messageID == "" {
+			messageID = info.ID
+		}
+		runID := messageRuns[messageID]
+		if info.ToolCallID != "" {
+			tool := tools[info.ToolCallID]
+			if info.ToolName == "" {
+				info.ToolName = tool.ToolName
+			}
+			if info.ToolInput == "" {
+				info.ToolInput = tool.ToolInput
+			}
+			if info.ToolError == "" {
+				info.ToolError = tool.ToolError
+			}
+			if tool.IsError {
+				info.IsError = true
+			}
+			if tool.RunID != "" {
+				runID = tool.RunID
+			}
+			info.RequestID = tool.RequestID
+		}
+		info.RunID = runID
+		if run, ok := runs[runID]; ok {
+			if info.RequestID == "" {
+				info.RequestID = run.RequestID
+			}
+			info.RunStatus = run.Status
+			info.StatusMessage = run.StatusMessage
+		}
+	}
+	return infos
+}
+
+func webSessionRunEvents(events []types.SessionEvent) []webSessionRunEventInfo {
+	out := make([]webSessionRunEventInfo, 0)
+	for _, event := range events {
+		if event.Type != types.SessionEventTaskRun {
+			continue
+		}
+		data, _ := event.Data.(map[string]any)
+		runID := webSessionEventString(data, "run_id")
+		if runID == "" {
+			runID = strings.TrimSpace(event.ThreadID)
+		}
+		status := webSessionEventString(data, "status")
+		if runID == "" || status == "" {
+			continue
+		}
+		out = append(out, webSessionRunEventInfo{
+			ID:        event.ID,
+			Event:     "task_run",
+			RunID:     runID,
+			RequestID: webSessionEventString(data, "request_id"),
+			Status:    status,
+			Message:   webSessionEventString(data, "message"),
+			CreatedAt: event.CreatedAt.Unix(),
+		})
+	}
+	return out
+}
+
+func webSessionRunMetadata(events []types.SessionEvent) (map[string]webSessionRunState, map[string]webSessionToolState, map[string]string) {
+	runs := make(map[string]webSessionRunState)
+	tools := make(map[string]webSessionToolState)
+	messageRuns := make(map[string]string)
+	activeRunID := ""
+	for _, event := range events {
+		data, _ := event.Data.(map[string]any)
+		switch event.Type {
+		case types.SessionEventTaskRun:
+			runID := webSessionEventString(data, "run_id")
+			if runID == "" {
+				runID = strings.TrimSpace(event.ThreadID)
+			}
+			if runID == "" {
+				continue
+			}
+			state := runs[runID]
+			state.RunID = runID
+			if requestID := webSessionEventString(data, "request_id"); requestID != "" {
+				state.RequestID = requestID
+			}
+			if status := webSessionEventString(data, "status"); status != "" {
+				state.Status = status
+			}
+			if message := webSessionEventString(data, "message"); message != "" {
+				state.StatusMessage = message
+			}
+			runs[runID] = state
+			activeRunID = runID
+		case types.SessionEventUserMessage, types.SessionEventAgentMessage:
+			messageID := webSessionEventString(data, "message_id")
+			if messageID == "" {
+				continue
+			}
+			if runID := webSessionAssociatedRunID(event, data, activeRunID); runID != "" {
+				messageRuns[messageID] = runID
+			}
+		case types.SessionEventAgentToolUse, types.SessionEventAgentToolResult:
+			callID := webSessionEventString(data, "call_id")
+			if callID == "" {
+				callID = webSessionEventString(data, "tool_call_id")
+			}
+			if callID == "" {
+				continue
+			}
+			tool := tools[callID]
+			runID := webSessionAssociatedRunID(event, data, activeRunID)
+			if runID != "" {
+				tool.RunID = runID
+				tool.RequestID = runs[runID].RequestID
+			}
+			if name := webSessionEventString(data, "name"); name != "" {
+				tool.ToolName = name
+			}
+			if input, ok := data["input"]; ok && tool.ToolInput == "" {
+				if encoded, err := json.Marshal(input); err == nil {
+					tool.ToolInput = string(encoded)
+				}
+			}
+			if event.Type == types.SessionEventAgentToolResult {
+				if isError, ok := data["is_error"].(bool); ok {
+					tool.IsError = isError
+				}
+				tool.ToolError = webSessionEventString(data, "error")
+			}
+			tools[callID] = tool
+		}
+	}
+	return runs, tools, messageRuns
+}
+
+func webSessionAssociatedRunID(event types.SessionEvent, data map[string]any, activeRunID string) string {
+	runID := webSessionEventString(data, "run_id")
+	if runID == "" {
+		runID = strings.TrimSpace(event.ThreadID)
+	}
+	if runID == "" || runID == "main" {
+		runID = activeRunID
+	}
+	return runID
+}
+
+func webSessionEventString(data map[string]any, key string) string {
+	if data == nil {
+		return ""
+	}
+	value, ok := data[key].(string)
+	if !ok {
+		return ""
+	}
+	return strings.TrimSpace(value)
 }

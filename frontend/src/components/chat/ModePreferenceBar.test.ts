@@ -6,7 +6,7 @@ describe('modePreferenceSummary', () => {
   it('labels daily mode with brief tool output', () => {
     const summary = modePreferenceSummary('daily', false, 'manual')
 
-    expect(t(summary.workModeLabelKey)).toBe('日常')
+    expect(t(summary.workModeLabelKey)).toBe('协作')
     expect(t(summary.verboseLabelKey)).toBe('工具简洁')
     expect(t(summary.verboseTitleKey)).toContain('摘要')
     expect(t(summary.approvalLabelKey)).toBe('审批：手动')
@@ -16,7 +16,7 @@ describe('modePreferenceSummary', () => {
   it('surfaces automatic approval as a distinct risk tone', () => {
     const summary = modePreferenceSummary('coding', true, 'auto')
 
-    expect(t(summary.workModeLabelKey)).toBe('编码')
+    expect(t(summary.workModeLabelKey)).toBe('代码')
     expect(t(summary.verboseLabelKey)).toBe('工具详细')
     expect(t(summary.approvalLabelKey)).toBe('审批：自动')
     expect(summary.approvalTone).toBe('auto')

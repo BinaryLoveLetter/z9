@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
+  COLLABORATION_PANEL_VISIBLE_KEY,
   readInitialRightPanelVisible,
   RIGHT_PANEL_LAYOUT_VERSION,
   RIGHT_PANEL_LAYOUT_VERSION_KEY,
@@ -33,6 +34,7 @@ beforeEach(() => {
     workbenchEnabled: true,
     leftPanelVisible: true,
     rightPanelVisible: true,
+    collaborationPanelVisible: false,
     inspectorCollapsed: false,
     terminalVisible: false,
     sidebarTab: 'sessions',
@@ -98,6 +100,14 @@ describe('settingsStore layout toggles', () => {
     useSettingsStore.getState().toggleRightPanel()
     expect(useSettingsStore.getState().rightPanelVisible).toBe(false)
     expect(localStorage.getItem(RIGHT_PANEL_VISIBLE_KEY)).toBe('false')
+  })
+
+  it('toggles the collaboration evidence panel without changing work mode', () => {
+    useSettingsStore.setState({ workMode: 'daily', collaborationPanelVisible: false })
+    useSettingsStore.getState().toggleCollaborationPanel()
+    expect(useSettingsStore.getState().collaborationPanelVisible).toBe(true)
+    expect(useSettingsStore.getState().workMode).toBe('daily')
+    expect(localStorage.getItem(COLLABORATION_PANEL_VISIBLE_KEY)).toBe('true')
   })
 
   it('toggleInspector flips inspectorCollapsed', () => {

@@ -36,8 +36,8 @@ func TestWebLocalRunnerGrayValidationMatrixCoverage(t *testing.T) {
 		if len(scenario.ExpectedEvidence) == 0 {
 			t.Fatalf("scenario missing expected evidence: %#v", scenario)
 		}
-		if scenario.AllowsDefaultEnable {
-			t.Fatalf("gray scenario must not default-enable local runner: %#v", scenario)
+		if scenario.RunnerEnabled != scenario.DefaultEnabled {
+			t.Fatalf("gray scenario default-enable contract must match its runner setting: %#v", scenario)
 		}
 		seen[scenario.ID] = scenario
 	}
@@ -47,7 +47,7 @@ func TestWebLocalRunnerGrayValidationMatrixCoverage(t *testing.T) {
 		}
 	}
 	if seen["runner_unavailable"].RunnerEnabled {
-		t.Fatalf("runner_unavailable scenario should keep local runner disabled: %#v", seen["runner_unavailable"])
+		t.Fatalf("runner_unavailable scenario should exercise the explicitly disabled fallback: %#v", seen["runner_unavailable"])
 	}
 }
 
@@ -70,6 +70,7 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 	settings := defaultSettings()
 	settings.LocalRunnerEnabled = true
 	settings.AutoRunHeavyValidation = true
+	harnessThreadIDs := make(chan string, 1)
 	srv := &webServer{
 		app: &App{
 			DB:              database,
@@ -78,7 +79,8 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 		},
 		settings: settings,
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, threadID string) (webHarnessRunner, *types.Session, error) {
+			harnessThreadIDs <- threadID
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -103,6 +105,14 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 	events, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
 	if !done {
 		t.Fatalf("local runner gray request did not finish: %#v", eventNames(events))
+	}
+	select {
+	case harnessThreadID := <-harnessThreadIDs:
+		if harnessThreadID != started.RunID {
+			t.Fatalf("local runner harness thread id = %q, want run id %q", harnessThreadID, started.RunID)
+		}
+	default:
+		t.Fatal("local runner did not create a harness")
 	}
 
 	runnerOrder := runnerEventOrder(events)
@@ -139,7 +149,7 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 	waitValidationIDsForTest(t, validationRunner.ids, 10*time.Second, "expected validation runner to be called")
 }
 
-func TestWebStartLocalRunnerDefaultDisabledRecordsFallbackEvidence(t *testing.T) {
+func TestWebStartLocalRunnerExplicitlyDisabledRecordsFallbackEvidence(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
@@ -166,7 +176,7 @@ func TestWebStartLocalRunnerDefaultDisabledRecordsFallbackEvidence(t *testing.T)
 			s.LocalRunnerEnabled = false // explicitly disable to test fallback path
 			return s
 		}(),
-		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		newHarness: func(sessionID *string, maxTurns int, _ string) (webHarnessRunner, *types.Session, error) {
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -194,13 +204,13 @@ func TestWebStartLocalRunnerDefaultDisabledRecordsFallbackEvidence(t *testing.T)
 	report := finalReportData(events)
 	runnerPlan, _ := report["runner_plan"].(map[string]any)
 	if runnerPlan["execution_mode"] != webRunnerPlanModeLegacyHarness {
-		t.Fatalf("default disabled local runner should use legacy harness: %#v", runnerPlan)
+		t.Fatalf("explicitly disabled local runner should use legacy harness: %#v", runnerPlan)
 	}
 	if runnerPlan["fallback_to"] != "web_harness" || runnerPlan["fallback_reason"] != "runner_execution_not_enabled" {
 		t.Fatalf("fallback evidence missing: %#v", runnerPlan)
 	}
 	if hasTaskRunRunnerEvent(events, "started") {
-		t.Fatalf("default disabled path should not emit local runner started event: %#v", eventNames(events))
+		t.Fatalf("explicitly disabled path should not emit local runner started event: %#v", eventNames(events))
 	}
 }
 
