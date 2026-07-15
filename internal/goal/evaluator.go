@@ -21,6 +21,10 @@ func (e *Evaluator) Evaluate(g *Goal) *EvaluationResult {
 	}
 	snap := g.Snapshot()
 
+	return e.evaluateSnapshot(snap)
+}
+
+func (e *Evaluator) evaluateSnapshot(snap Snapshot) *EvaluationResult {
 	if len(snap.Rubric) == 0 {
 		return e.evaluateBySteps(snap)
 	}
@@ -117,6 +121,16 @@ func (e *Evaluator) evaluateByRubric(snap Snapshot) *EvaluationResult {
 	var actions []string
 
 	for _, item := range snap.Rubric {
+		if !supportedRubricCriterion(item.Criterion) || item.Weight <= 0 || item.PassThreshold <= 0 || item.PassThreshold > 1 {
+			gaps = append(gaps, Gap{
+				Criterion: item.Criterion,
+				Score:     0,
+				Required:  item.PassThreshold,
+				Message:   "评分规则无效或不受支持",
+			})
+			actions = append(actions, "修正评分规则 "+item.Criterion)
+			continue
+		}
 		totalWeight += item.Weight
 
 		var itemScore float64
@@ -152,7 +166,7 @@ func (e *Evaluator) evaluateByRubric(snap Snapshot) *EvaluationResult {
 				itemScore = stepsScore
 			}
 		default:
-			itemScore = stepsScore
+			itemScore = 0
 		}
 
 		weightedScore += itemScore * item.Weight

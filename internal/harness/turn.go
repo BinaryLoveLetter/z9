@@ -39,6 +39,7 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	}
 
 	h.state.TurnCount++
+	h.runStats.TurnCount++
 	turnCount := h.state.TurnCount
 	pendingSummary := h.state.PendingToolSummary
 	h.state.PendingToolSummary = ""

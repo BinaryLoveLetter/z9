@@ -198,7 +198,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		if err != nil {
 			return err
 		}
-		g.SetOutcome(outcome, rubric, maxIterations)
+		if err := g.SetOutcome(outcome, rubric, maxIterations); err != nil {
+			return err
+		}
 		return a.saveGoal(g, "")
 	}
 

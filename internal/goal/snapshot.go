@@ -14,6 +14,7 @@ type Snapshot struct {
 	MaxIterations      int
 	IterationCount     int
 	EvaluationResult   *EvaluationResult
+	LastRunID          string
 	Steps              []GoalStep
 }
 
@@ -32,6 +33,7 @@ func FromSnapshot(s Snapshot) *Goal {
 		MaxIterations:      s.MaxIterations,
 		IterationCount:     s.IterationCount,
 		EvaluationResult:   s.EvaluationResult,
+		LastRunID:          s.LastRunID,
 		steps:              cloneGoalSteps(s.Steps),
 	}
 }
@@ -56,6 +58,7 @@ func (g *Goal) Snapshot() Snapshot {
 		MaxIterations:      g.MaxIterations,
 		IterationCount:     g.IterationCount,
 		EvaluationResult:   g.EvaluationResult,
+		LastRunID:          g.LastRunID,
 		Steps:              cloneGoalSteps(g.steps),
 	}
 }

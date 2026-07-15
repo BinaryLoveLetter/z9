@@ -21,6 +21,7 @@ type GoalModel struct {
 	Description        string
 	Status             string
 	TurnCount          uint32
+	ToolCallCount      uint32
 	TokenCount         uint32
 	TokenBudget        uint32
 	WallClockMS        int64
@@ -30,6 +31,7 @@ type GoalModel struct {
 	ParentID           string
 	CheckpointData     string
 	CheckpointToken    uint32
+	LastRunID          string
 	StepsJSON          string
 	OutcomeDescription string
 	RubricJSON         string
@@ -51,17 +53,18 @@ func (db *DB) SaveGoal(m *GoalModel) error {
 	now := time.Now().Unix()
 	_, err := db.conn.Exec(
 		`INSERT INTO goals (
-			id, session_id, description, status, turn_count, token_count,
+			id, session_id, description, status, turn_count, tool_call_count, token_count,
 			token_budget, wall_clock_ms, time_budget_ms, started_at,
 			last_active_at, parent_id, checkpoint_data, checkpoint_token,
-			steps_json, outcome_description, rubric_json, max_iterations,
+			last_run_id, steps_json, outcome_description, rubric_json, max_iterations,
 			iteration_count, evaluation_json, created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET
 		   session_id=COALESCE(excluded.session_id, goals.session_id),
 		   description=excluded.description,
 		   status=excluded.status,
 		   turn_count=excluded.turn_count,
+		   tool_call_count=excluded.tool_call_count,
 		   token_count=excluded.token_count,
 		   token_budget=excluded.token_budget,
 		   wall_clock_ms=excluded.wall_clock_ms,
@@ -71,6 +74,7 @@ func (db *DB) SaveGoal(m *GoalModel) error {
 		   parent_id=excluded.parent_id,
 		   checkpoint_data=excluded.checkpoint_data,
 		   checkpoint_token=excluded.checkpoint_token,
+		   last_run_id=excluded.last_run_id,
 		   steps_json=excluded.steps_json,
 		   outcome_description=excluded.outcome_description,
 		   rubric_json=excluded.rubric_json,
@@ -83,6 +87,7 @@ func (db *DB) SaveGoal(m *GoalModel) error {
 		m.Description,
 		m.Status,
 		int64(m.TurnCount),
+		int64(m.ToolCallCount),
 		int64(m.TokenCount),
 		int64(m.TokenBudget),
 		m.WallClockMS,
@@ -92,6 +97,7 @@ func (db *DB) SaveGoal(m *GoalModel) error {
 		nullableString(m.ParentID),
 		nullableString(m.CheckpointData),
 		int64(m.CheckpointToken),
+		nullableString(m.LastRunID),
 		nullableString(m.StepsJSON),
 		nullableString(m.OutcomeDescription),
 		nullableString(m.RubricJSON),
@@ -113,10 +119,10 @@ func (db *DB) GetGoal(id string) (*GoalModel, error) {
 		return nil, fmt.Errorf("database is not connected")
 	}
 	row := db.conn.QueryRow(
-		`SELECT id, session_id, description, status, turn_count, token_count,
+		`SELECT id, session_id, description, status, turn_count, tool_call_count, token_count,
 		        token_budget, wall_clock_ms, time_budget_ms, started_at,
 		        last_active_at, parent_id, checkpoint_data, checkpoint_token,
-		        steps_json, outcome_description, rubric_json, max_iterations,
+		        last_run_id, steps_json, outcome_description, rubric_json, max_iterations,
 		        iteration_count, evaluation_json, created_at, updated_at
 		 FROM goals WHERE id = ?`,
 		id,
@@ -130,10 +136,10 @@ func (db *DB) ListGoals() ([]GoalModel, error) {
 		return nil, fmt.Errorf("database is not connected")
 	}
 	rows, err := db.conn.Query(
-		`SELECT id, session_id, description, status, turn_count, token_count,
+		`SELECT id, session_id, description, status, turn_count, tool_call_count, token_count,
 		        token_budget, wall_clock_ms, time_budget_ms, started_at,
 		        last_active_at, parent_id, checkpoint_data, checkpoint_token,
-		        steps_json, outcome_description, rubric_json, max_iterations,
+		        last_run_id, steps_json, outcome_description, rubric_json, max_iterations,
 		        iteration_count, evaluation_json, created_at, updated_at
 		 FROM goals ORDER BY updated_at DESC LIMIT 200`,
 	)
@@ -163,6 +169,7 @@ func scanGoalModel(scanner goalScanner) (*GoalModel, error) {
 		description        string
 		status             string
 		turnCount          int64
+		toolCallCount      sql.NullInt64
 		tokenCount         int64
 		tokenBudget        int64
 		wallClockMS        int64
@@ -172,6 +179,7 @@ func scanGoalModel(scanner goalScanner) (*GoalModel, error) {
 		parentID           sql.NullString
 		checkpointData     sql.NullString
 		checkpointToken    int64
+		lastRunID          sql.NullString
 		stepsJSON          sql.NullString
 		outcomeDescription sql.NullString
 		rubricJSON         sql.NullString
@@ -187,6 +195,7 @@ func scanGoalModel(scanner goalScanner) (*GoalModel, error) {
 		&description,
 		&status,
 		&turnCount,
+		&toolCallCount,
 		&tokenCount,
 		&tokenBudget,
 		&wallClockMS,
@@ -196,6 +205,7 @@ func scanGoalModel(scanner goalScanner) (*GoalModel, error) {
 		&parentID,
 		&checkpointData,
 		&checkpointToken,
+		&lastRunID,
 		&stepsJSON,
 		&outcomeDescription,
 		&rubricJSON,
@@ -223,6 +233,9 @@ func scanGoalModel(scanner goalScanner) (*GoalModel, error) {
 		CreatedAtUnix:    createdAt,
 		UpdatedAtUnix:    updatedAt,
 	}
+	if toolCallCount.Valid {
+		m.ToolCallCount = uint32Saturating(toolCallCount.Int64)
+	}
 	if sessionID.Valid {
 		m.SessionID = sessionID.String
 	}
@@ -231,6 +244,9 @@ func scanGoalModel(scanner goalScanner) (*GoalModel, error) {
 	}
 	if checkpointData.Valid {
 		m.CheckpointData = checkpointData.String
+	}
+	if lastRunID.Valid {
+		m.LastRunID = lastRunID.String
 	}
 	if outcomeDescription.Valid {
 		m.OutcomeDescription = outcomeDescription.String

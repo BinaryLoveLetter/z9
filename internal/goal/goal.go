@@ -28,6 +28,7 @@ type Goal struct {
 	MaxIterations      int               `json:"max_iterations,omitempty"`
 	IterationCount     int               `json:"iteration_count,omitempty"`
 	EvaluationResult   *EvaluationResult `json:"evaluation_result,omitempty"`
+	LastRunID          string            `json:"last_run_id,omitempty"`
 
 	steps []GoalStep
 
@@ -83,6 +84,14 @@ func (g *Goal) Fail(reason string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.Status = StatusFailed
+	g.CheckpointData = reason
+}
+
+// MarkIncomplete 标记目标已停止执行，但验收结果尚未达成。
+func (g *Goal) MarkIncomplete(reason string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.Status = StatusIncomplete
 	g.CheckpointData = reason
 }
 

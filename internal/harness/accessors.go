@@ -33,6 +33,13 @@ func (h *Harness) State() State {
 	return *h.state
 }
 
+// RunStats 返回最近一次 Run 调用结束时的稳定统计快照。
+func (h *Harness) RunStats() RunStats {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.runStats
+}
+
 func (h *Harness) Messages() []types.Message {
 	h.mu.Lock()
 	defer h.mu.Unlock()

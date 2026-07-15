@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -13,12 +14,20 @@ import (
 
 // Run 启动编排循环
 func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
+	startedAt := time.Now()
 	h.mu.Lock()
+	h.runStats = RunStats{}
 	appended := h.appendMessagesLocked(messages)
 	if len(messages) > 0 && h.state.Transition != TransitionContinue {
 		h.state.Transition = TransitionContinue
 	}
 	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.runStats.Elapsed = time.Since(startedAt)
+		h.runStats.Transition = h.state.Transition
+		h.mu.Unlock()
+	}()
 	h.recordMessages(types.SessionEventUserMessage, appended)
 
 	// 入口处检查 context 是否已取消

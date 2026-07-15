@@ -78,6 +78,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 				Context: h.state.ToolContext,
 			}
 			h.executor.QueueTask(ctx, task)
+			h.mu.Lock()
+			h.runStats.ToolCallCount++
+			h.mu.Unlock()
 			h.emitEvent(EventToolCall, ToolCallData{
 				ID:     call.ID,
 				Name:   call.Name,
@@ -196,7 +199,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 
 	h.generateToolSummary(results)
 
+	h.mu.Lock()
 	h.state.Transition = TransitionContinue
+	h.mu.Unlock()
 	return desktopCircuitBreakerErr
 }
 

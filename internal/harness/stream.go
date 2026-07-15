@@ -57,6 +57,10 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 		case types.EventComplete:
 			if event.Usage != nil {
 				totalUsage = *event.Usage
+				h.mu.Lock()
+				h.runStats.InputTokens += totalUsage.TotalInputTokens()
+				h.runStats.OutputTokens += totalUsage.OutputTokens
+				h.mu.Unlock()
 				h.emitEvent(EventUsage, UsageData{
 					InputTokens:  totalUsage.TotalInputTokens(),
 					OutputTokens: totalUsage.OutputTokens,

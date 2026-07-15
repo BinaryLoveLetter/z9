@@ -86,6 +86,7 @@ func (db *DB) migrate() error {
 			description      TEXT NOT NULL,
 			status           TEXT NOT NULL,
 			turn_count       INTEGER DEFAULT 0,
+			tool_call_count  INTEGER DEFAULT 0,
 			token_count      INTEGER DEFAULT 0,
 			token_budget     INTEGER DEFAULT 0,
 			wall_clock_ms    INTEGER DEFAULT 0,
@@ -95,6 +96,7 @@ func (db *DB) migrate() error {
 			parent_id        TEXT,
 			checkpoint_data  TEXT,
 			checkpoint_token INTEGER DEFAULT 0,
+			last_run_id      TEXT,
 			steps_json       TEXT,
 			created_at       INTEGER NOT NULL,
 			updated_at       INTEGER NOT NULL,
@@ -193,6 +195,12 @@ func (db *DB) migrate() error {
 		}
 	}
 	if err := db.ensureColumn("goals", "steps_json", "TEXT"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("goals", "tool_call_count", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("goals", "last_run_id", "TEXT"); err != nil {
 		return err
 	}
 	if err := db.ensureColumn("goals", "outcome_description", "TEXT"); err != nil {

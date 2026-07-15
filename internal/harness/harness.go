@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
@@ -124,10 +125,21 @@ type Harness struct {
 	aborted   bool
 
 	// 事件流
-	eventCh chan Event
+	eventCh  chan Event
+	runStats RunStats
 
 	// 模型路由: 简单任务用便宜 executor
 	executorProvider LLMProvider
+}
+
+// RunStats 是最近一次 Run 调用的权威运行统计，不依赖可能丢弃的事件通道。
+type RunStats struct {
+	Transition    Transition    `json:"transition"`
+	TurnCount     uint32        `json:"turn_count"`
+	ToolCallCount uint32        `json:"tool_call_count"`
+	InputTokens   int64         `json:"input_tokens"`
+	OutputTokens  int64         `json:"output_tokens"`
+	Elapsed       time.Duration `json:"elapsed"`
 }
 
 // routeForTask selects the right provider based on task complexity.
