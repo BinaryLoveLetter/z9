@@ -536,6 +536,39 @@ func TestRemoteBrowserSnapshotDoesNotRetryAccessChallenge(t *testing.T) {
 	}
 }
 
+func TestRemoteBrowserSnapshotDoesNotRetryClosedContextOrExpiredSession(t *testing.T) {
+	tests := []struct {
+		name      string
+		errorText string
+	}{
+		{
+			name:      "closed browser context",
+			errorText: "Target page, context or browser has been closed; Ref e31 not found in the current page snapshot. Try capturing new snapshot.",
+		},
+		{
+			name:      "expired MCP session",
+			errorText: "HTTP 404: session not found; Ref e31 not found in the current page snapshot. Try capturing new snapshot.",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := &sequenceMCPClient{results: []*CallToolResult{
+				remoteToolTextResult(true, test.errorText),
+				remoteToolTextResult(false, "must not be called"),
+			}}
+			tool := newRemoteTool("playwright", client, ToolDef{Name: "browser_snapshot"})
+			result, err := tool.Execute(context.Background(), map[string]any{"target": "e31"}, types.ToolContext{})
+			if err != nil {
+				t.Fatalf("non-replayable browser failure returned execution error: %v", err)
+			}
+			if !result.IsError || len(client.calls) != 1 {
+				t.Fatalf("non-replayable browser failure was retried: result=%#v calls=%d", result, len(client.calls))
+			}
+		})
+	}
+}
+
 type sequenceMCPClient struct {
 	results []*CallToolResult
 	calls   []map[string]any

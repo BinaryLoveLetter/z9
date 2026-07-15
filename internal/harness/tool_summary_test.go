@@ -58,6 +58,16 @@ func TestClassifyToolErrorCauseBrowserRecoveryCases(t *testing.T) {
 			want:      "mcp_session_expired",
 		},
 		{
+			name:      "HTTP session not found",
+			errorText: "HTTP 404: session not found",
+			want:      "mcp_session_expired",
+		},
+		{
+			name:      "generic access denied remains generic",
+			errorText: "upstream API access denied",
+			want:      "tool_result_error",
+		},
+		{
 			name:      "permission denied remains stable",
 			errorText: "permission denied: no",
 			want:      "permission_denied",
