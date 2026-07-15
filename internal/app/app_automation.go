@@ -59,23 +59,33 @@ func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) (re
 	if a.AutomationStore != nil && info.ParentID != "" {
 		defer func() { a.AutomationStore.RecordRun(info.ParentID, resultErr) }()
 	}
-	sessionID := info.SessionID
-	var previousResolution goal.RunResolution
-	for iteration := 1; ; iteration++ {
+	_, _, resultErr = a.runGoalUntilResolved(ctx, info, 1, goal.RunResolution{})
+	return resultErr
+}
+
+func (a *App) runGoalUntilResolved(ctx context.Context, info commands.GoalInfo, startIteration int, previousResolution goal.RunResolution) (goal.RunResolution, []types.Message, error) {
+	if startIteration <= 0 {
+		startIteration = 1
+	}
+	sessionID := strings.TrimSpace(info.SessionID)
+	if sessionID == "" {
+		return goal.RunResolution{}, nil, fmt.Errorf("goal %s has no session", info.ID)
+	}
+	for iteration := startIteration; ; iteration++ {
 		if err := ctx.Err(); err != nil {
-			return err
+			return goal.RunResolution{}, nil, err
 		}
 		metadata := map[string]any{
 			"goal_id": info.ID,
 			"run_id":  "scheduled-" + uuid.NewString(),
 		}
 		if err := a.beginGoalRun(metadata); err != nil {
-			return err
+			return goal.RunResolution{}, nil, err
 		}
 		h, _, err := a.NewHarness(&sessionID, a.Config.MaxTurns)
 		if err != nil {
 			_, _ = a.finishGoalRun(metadata, harness.RunStats{}, err)
-			return err
+			return goal.RunResolution{}, nil, err
 		}
 		safego.Go("app.drain_harness_events", func() { drainHarnessEvents(h.Events()) })
 		prompt := scheduledGoalIterationPrompt(info, iteration, previousResolution)
@@ -83,29 +93,33 @@ func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) (re
 			Role:  types.RoleUser,
 			Parts: []types.ContentPart{types.TextContent{Text: prompt}},
 		}
-		_, runErr := h.Run(ctx, []types.Message{userMsg})
+		messages, runErr := h.Run(ctx, []types.Message{userMsg})
 		stats := h.RunStats()
 		h.CloseEvents()
 		resolution, finishErr := a.finishGoalRun(metadata, stats, runErr)
 		if runErr != nil {
-			return runErr
+			return resolution, messages, runErr
 		}
 		if finishErr != nil {
-			return finishErr
+			return resolution, messages, finishErr
 		}
 		if resolution.ShouldContinue {
 			previousResolution = resolution
 			continue
 		}
 		if resolution.Status == goal.StatusComplete {
-			return nil
+			return resolution, messages, nil
 		}
-		reason := strings.TrimSpace(resolution.Reason)
-		if reason == "" {
-			reason = "验收未完成"
-		}
-		return fmt.Errorf("scheduled goal %s ended with status %s: %s", info.ID, resolution.Status, reason)
+		return resolution, messages, goalRunResolutionError(info.ID, resolution)
 	}
+}
+
+func goalRunResolutionError(goalID string, resolution goal.RunResolution) error {
+	reason := strings.TrimSpace(resolution.Reason)
+	if reason == "" {
+		reason = "验收未完成"
+	}
+	return fmt.Errorf("goal %s ended with status %s: %s", goalID, resolution.Status, reason)
 }
 
 func scheduledGoalIterationPrompt(info commands.GoalInfo, iteration int, previous goal.RunResolution) string {

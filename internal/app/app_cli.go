@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -66,6 +67,10 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 		if err := a.bindGoalFromMetadata(plan.metadata, session.ID); err != nil {
 			return fmt.Errorf("关联 Goal 会话失败: %w", err)
 		}
+	}
+	if err := a.beginGoalRun(plan.metadata); err != nil {
+		h.CloseEvents()
+		return fmt.Errorf("启动 Goal Run 失败: %w", err)
 	}
 
 	userMsg := types.Message{
@@ -130,24 +135,63 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 			}
 
 		case result := <-resultCh:
-			a.finishGoalFromMetadata(plan.metadata, result.err)
+			stats := h.RunStats()
+			h.CloseEvents()
+			resolution, finishErr := a.finishGoalRun(plan.metadata, stats, result.err)
 			if result.err != nil {
 				return fmt.Errorf("执行失败: %w", result.err)
 			}
-			// 输出最终结果
-			for _, msg := range result.msgs {
-				for _, part := range msg.Parts {
-					if text, ok := part.(types.TextContent); ok {
-						fmt.Println(text.Text)
-					}
+			if finishErr != nil {
+				return fmt.Errorf("Goal Run 收口失败: %w", finishErr)
+			}
+			finalMessages := result.msgs
+			if resolution.ShouldContinue {
+				info := interactiveGoalInfo(plan.metadata, session)
+				var continuationErr error
+				resolution, finalMessages, continuationErr = a.runGoalUntilResolved(ctx, info, 2, resolution)
+				if continuationErr != nil {
+					return continuationErr
 				}
 			}
+			if resolution.Status != "" && resolution.Status != goal.StatusComplete {
+				return goalRunResolutionError(strings.TrimSpace(fmt.Sprint(plan.metadata["goal_id"])), resolution)
+			}
+			printLastAssistantMessage(finalMessages)
 			return nil
 
 		case <-ctx.Done():
 			h.Abort()
+			_, _ = a.finishGoalRun(plan.metadata, h.RunStats(), ctx.Err())
 			return ctx.Err()
 		}
+	}
+}
+
+func interactiveGoalInfo(metadata map[string]any, session *types.Session) commands.GoalInfo {
+	info := commands.GoalInfo{
+		ID:          strings.TrimSpace(fmt.Sprint(metadata["goal_id"])),
+		Description: strings.TrimSpace(fmt.Sprint(metadata["description"])),
+	}
+	if session != nil {
+		info.SessionID = session.ID
+	}
+	if info.SessionID == "" {
+		info.SessionID = strings.TrimSpace(fmt.Sprint(metadata["session_id"]))
+	}
+	return info
+}
+
+func printLastAssistantMessage(messages []types.Message) {
+	for index := len(messages) - 1; index >= 0; index-- {
+		if messages[index].Role != types.RoleAssistant {
+			continue
+		}
+		for _, part := range messages[index].Parts {
+			if text, ok := part.(types.TextContent); ok && strings.TrimSpace(text.Text) != "" {
+				fmt.Println(text.Text)
+			}
+		}
+		return
 	}
 }
 
