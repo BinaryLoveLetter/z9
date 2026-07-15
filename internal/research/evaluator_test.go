@@ -133,6 +133,19 @@ func TestResearchRejectsAboutBlankSnapshotAsEvidence(t *testing.T) {
 	}
 }
 
+func TestResearchRejectsBrowserRecoveryMarkerWithoutPageContent(t *testing.T) {
+	messages := toolExchange(
+		"recovered-empty-snapshot",
+		"mcp_playwright_browser_snapshot",
+		map[string]any{},
+		types.ToolResult{Content: "[alaric browser recovery: stale_snapshot_ref; attempts=2; target_removed=true]"},
+	)
+	assessment := research.Evaluate(research.InferContract("分析这个账号"), messages)
+	if assessment.EvidenceCount != 0 || assessment.SourceCount != 0 {
+		t.Fatalf("browser recovery marker was counted as research evidence: %#v", assessment)
+	}
+}
+
 func groundedGeneralSubmission() research.Submission {
 	return research.Submission{
 		Coverage: []research.CoverageItem{
