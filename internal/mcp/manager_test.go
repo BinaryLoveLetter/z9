@@ -459,6 +459,111 @@ func TestRemoteToolExecuteRedactsReturnedText(t *testing.T) {
 	}
 }
 
+func TestRemoteBrowserSnapshotRetriesStaleRefWithoutTargetOnce(t *testing.T) {
+	client := &sequenceMCPClient{results: []*CallToolResult{
+		remoteToolTextResult(true, "Ref e31 not found in the current page snapshot. Try capturing new snapshot."),
+		remoteToolTextResult(false, "- Page URL: https://example.test/account\n- creator works loaded"),
+	}}
+	tool := newRemoteTool("playwright", client, ToolDef{Name: "browser_snapshot"})
+	input := map[string]any{"target": "e31", "depth": 4, "boxes": true, "filename": "snapshot.md"}
+
+	result, err := tool.Execute(context.Background(), input, types.ToolContext{CallID: "snapshot-call"})
+	if err != nil || result.IsError {
+		t.Fatalf("stale snapshot ref was not recovered: result=%#v err=%v", result, err)
+	}
+	if len(client.calls) != 2 {
+		t.Fatalf("snapshot call count = %d, want 2", len(client.calls))
+	}
+	if _, ok := client.calls[1]["target"]; ok {
+		t.Fatalf("recovery retry kept stale target: %#v", client.calls[1])
+	}
+	for key, want := range map[string]any{"depth": 4, "boxes": true, "filename": "snapshot.md"} {
+		if got := client.calls[1][key]; got != want {
+			t.Fatalf("recovery changed %s: got %#v want %#v", key, got, want)
+		}
+	}
+	if input["target"] != "e31" {
+		t.Fatalf("recovery mutated original input: %#v", input)
+	}
+	if !strings.Contains(result.Content, "browser recovery: stale_snapshot_ref") {
+		t.Fatalf("recovered result lost audit marker: %q", result.Content)
+	}
+}
+
+func TestRemoteBrowserSnapshotRecoveryIsBounded(t *testing.T) {
+	client := &sequenceMCPClient{results: []*CallToolResult{
+		remoteToolTextResult(true, "Ref e31 not found in the current page snapshot. Try capturing new snapshot."),
+		remoteToolTextResult(true, "Ref e31 not found in the current page snapshot. Try capturing new snapshot."),
+		remoteToolTextResult(false, "must not be called"),
+	}}
+	tool := newRemoteTool("playwright", client, ToolDef{Name: "browser_snapshot"})
+	result, err := tool.Execute(context.Background(), map[string]any{"target": "e31"}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("bounded recovery returned execution error: %v", err)
+	}
+	if !result.IsError || len(client.calls) != 2 {
+		t.Fatalf("stale recovery was not bounded to one retry: result=%#v calls=%d", result, len(client.calls))
+	}
+}
+
+func TestRemoteBrowserMutationNeverRetriesStaleRef(t *testing.T) {
+	client := &sequenceMCPClient{results: []*CallToolResult{
+		remoteToolTextResult(true, "Ref e31 not found in the current page snapshot. Try capturing new snapshot."),
+		remoteToolTextResult(false, "must not be called"),
+	}}
+	tool := newRemoteTool("playwright", client, ToolDef{Name: "browser_click"})
+	result, err := tool.Execute(context.Background(), map[string]any{"target": "e31"}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("mutation returned execution error: %v", err)
+	}
+	if !result.IsError || len(client.calls) != 1 {
+		t.Fatalf("mutating browser tool was replayed: result=%#v calls=%d", result, len(client.calls))
+	}
+}
+
+func TestRemoteBrowserSnapshotDoesNotRetryAccessChallenge(t *testing.T) {
+	client := &sequenceMCPClient{results: []*CallToolResult{
+		remoteToolTextResult(true, "captcha verification required; Ref e31 not found in the current page snapshot. Try capturing new snapshot."),
+		remoteToolTextResult(false, "must not be called"),
+	}}
+	tool := newRemoteTool("playwright", client, ToolDef{Name: "browser_snapshot"})
+	result, err := tool.Execute(context.Background(), map[string]any{"target": "e31"}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("access challenge returned execution error: %v", err)
+	}
+	if !result.IsError || len(client.calls) != 1 {
+		t.Fatalf("access challenge was replayed: result=%#v calls=%d", result, len(client.calls))
+	}
+}
+
+type sequenceMCPClient struct {
+	results []*CallToolResult
+	calls   []map[string]any
+}
+
+func (client *sequenceMCPClient) CallTool(_ context.Context, _ string, arguments map[string]any) (*CallToolResult, error) {
+	copyArguments := make(map[string]any, len(arguments))
+	for key, value := range arguments {
+		copyArguments[key] = value
+	}
+	client.calls = append(client.calls, copyArguments)
+	index := len(client.calls) - 1
+	if index >= len(client.results) {
+		return &CallToolResult{}, nil
+	}
+	return client.results[index], nil
+}
+
+func (client *sequenceMCPClient) GetServerInfo() *ServerInfo { return nil }
+func (client *sequenceMCPClient) Tools() []ToolDef           { return nil }
+func (client *sequenceMCPClient) Resources() []Resource      { return nil }
+func (client *sequenceMCPClient) Prompts() []Prompt          { return nil }
+func (client *sequenceMCPClient) Close() error               { return nil }
+
+func remoteToolTextResult(isError bool, text string) *CallToolResult {
+	return &CallToolResult{IsError: isError, Content: []ContentBlock{{Type: "text", Text: text}}}
+}
+
 func TestSafeMCPStatusCommandRedactsURLCredentialsAndQuery(t *testing.T) {
 	got := safeMCPStatusCommand("https://user:secret-token@example.com/mcp?api_key=demo-value#token-fragment")
 	if got != "https://example.com/mcp" {
