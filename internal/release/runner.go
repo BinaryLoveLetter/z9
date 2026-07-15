@@ -267,7 +267,7 @@ func (r Runner) runLocalRunnerPreflight(ctx context.Context) (string, error) {
 	if found {
 		lines = append(lines, fmt.Sprintf("pass settings: local_runner_enabled=%t", enabled))
 	} else {
-		lines = append(lines, "warn settings: .alaric/settings.json missing; default local_runner_enabled=false")
+		lines = append(lines, "pass settings: .alaric/settings.json missing; default local_runner_enabled=true")
 	}
 	lines = append(lines, "pass runner_plan: local_runner execution mode is available")
 	lines = append(lines, "pass environment_package: version=1")
@@ -278,10 +278,10 @@ func (r Runner) runLocalRunnerPreflight(ctx context.Context) (string, error) {
 	}
 	lines = append(lines, "manual smoke: set ALARIC_LOCAL_RUNNER_SMOKE=1 and run TestWebStartLocalRunnerSmoke")
 	if !enabled {
-		lines = append(lines, "decision: not ready for default enable; settings flag is off")
+		lines = append(lines, "decision: local runner disabled by current settings; review whether this is intentional or legacy configuration; legacy harness fallback remains available")
 		return strings.Join(lines, "\n"), checkSkippedError{summary: strings.Join(lines, "\n")}
 	}
-	lines = append(lines, "decision: ready for explicit local runner smoke; default enable still requires manual review")
+	lines = append(lines, "decision: local runner enabled by default; ready for optional verification smoke")
 	return strings.Join(lines, "\n"), nil
 }
 
@@ -290,13 +290,13 @@ func localRunnerSetting(workingDir string) (enabled bool, found bool, err error)
 	data, err := os.ReadFile(settingsPath) // #nosec G304 -- settingsPath is fixed to .alaric/settings.json under the selected working directory.
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return false, false, nil
+			return true, false, nil
 		}
 		return false, false, err
 	}
-	var settings struct {
+	settings := struct {
 		LocalRunnerEnabled bool `json:"local_runner_enabled"`
-	}
+	}{LocalRunnerEnabled: true}
 	if err := json.Unmarshal(data, &settings); err != nil {
 		return false, true, err
 	}

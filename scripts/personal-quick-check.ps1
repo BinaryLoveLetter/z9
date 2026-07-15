@@ -2,7 +2,8 @@ param(
     [switch]$Full,
     [switch]$FastOnly,
     [switch]$SkipFrontend,
-    [switch]$SkipWebSmoke
+    [switch]$SkipWebSmoke,
+    [string]$WebCheckAddr = "127.0.0.1:9876"
 )
 
 $ErrorActionPreference = "Stop"
@@ -183,7 +184,7 @@ try {
     }
 
     Write-Step "Web startup precheck"
-    Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/dev-web.ps1", "-CheckOnly")
+    Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/dev-web.ps1", "-CheckOnly", "-Addr", $WebCheckAddr)
 
     Write-Host ""
     Write-Host "personal-quick-check:ok"

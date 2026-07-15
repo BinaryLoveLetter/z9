@@ -244,8 +244,8 @@ func webReleasePreflightRerunPlanFromChecklist(summary webReleasePreflightSummar
 			item.Action = "复核该可选项；它不阻断 required preflight。"
 			reviewItems = append(reviewItems, item)
 		case run.Definition.ID == "local-runner-preflight" && status == "skipped":
-			item.Reason = safeRerunReason(run.Summary, "local runner 当前跳过")
-			item.Action = "复核本地 runner 是否需要扩大灰度。"
+			item.Reason = safeRerunReason(run.Summary, "local runner 当前配置为关闭；可能是主动选择或旧配置遗留")
+			item.Action = "确认 local_runner_enabled=false 是有意配置还是旧配置遗留；若非有意，恢复默认开启并复跑 preflight。"
 			reviewItems = append(reviewItems, item)
 		}
 	}
@@ -464,7 +464,7 @@ func webReleaseHealthLocalRunner(summary webReleasePreflightSummary) webReleaseH
 		Source:         "release_preflight.local_runner",
 		Blocking:       false,
 		Evidence:       []string{"local_runner.status", "rerun_plan.review_items"},
-		NextAction:     "local runner 保持显式灰度，不默认启用。",
+		NextAction:     "local runner 默认开启；发布前按需运行可选 smoke 复核本地执行链路。",
 		ExecutionScope: "local_optional",
 	}
 	switch strings.TrimSpace(strings.ToLower(summary.LocalRunner.Status)) {
@@ -472,10 +472,18 @@ func webReleaseHealthLocalRunner(summary webReleasePreflightSummary) webReleaseH
 		item.Status = "review"
 		item.Reasons = append(item.Reasons, "local_runner_optional_failed")
 		item.NextAction = "复核 local runner 可选 smoke；它不阻断 required preflight。"
-	case "skipped", "missing", "pending":
+	case "skipped":
 		item.Status = "review"
-		item.Reasons = append(item.Reasons, "local_runner_not_enabled_by_default")
-		item.NextAction = "保持 local runner 默认关闭，按需显式运行灰度 smoke。"
+		item.Reasons = append(item.Reasons, "local_runner_config_disabled_or_legacy")
+		item.NextAction = "确认 local_runner_enabled=false 是有意配置还是旧配置遗留；若非有意，恢复默认开启并复跑 preflight。"
+	case "running":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "local_runner_preflight_running")
+		item.NextAction = "等待 local-runner-preflight 完成后再复核本地执行链路。"
+	case "missing", "pending":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "local_runner_preflight_not_run")
+		item.NextAction = "运行 local-runner-preflight，确认默认开启的本地执行链路。"
 	}
 	return item
 }

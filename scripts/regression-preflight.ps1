@@ -85,6 +85,33 @@ try {
         }
     }
 
+    Invoke-Step "Collaboration layout smoke" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "smoke:collaboration-layout")
+        } finally {
+            Pop-Location
+        }
+    }
+
+    Invoke-Step "Frontend acceptance smoke" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "smoke:acceptance")
+        } finally {
+            Pop-Location
+        }
+    }
+
+    Invoke-Step "Release optional smoke" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "smoke:release-optional")
+        } finally {
+            Pop-Location
+        }
+    }
+
     Invoke-Step "Interaction performance smoke" {
         Push-Location (Join-Path $repoRoot "frontend")
         try {

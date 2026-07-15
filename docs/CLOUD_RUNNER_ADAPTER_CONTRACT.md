@@ -116,7 +116,7 @@ handshake 响应必须能映射为脱敏结构：
 
 - handshake 默认只允许短超时，建议不超过 cloud runner 配置的 `timeout`，且可以单独设更小上限。
 - 本轮不设计自动重试；后续如需重试，必须先定义重试次数、退避策略、审计字段和取消语义。
-- 超时或失败不得触发远端 run，也不得改变 local runner 默认关闭策略。
+- 超时或失败不得触发远端 run，也不得改变 local runner 的默认开启设置、权限策略或显式降级选择。
 
 ## Dry-run Package Manifest 契约
 

@@ -51,6 +51,20 @@ model = "deepseek-v4-pro"
 ./alaric --run "帮我写一个 HTTP 服务"
 ```
 
+### Web 监听安全
+
+Web 默认只监听 `127.0.0.1:9876`，本机使用时不要改成通配地址。如果必须监听局域网或全部网卡，必须同时配置 `ALARIC_API_TOKEN`，否则 Alaric 会拒绝启动。
+
+```powershell
+$env:ALARIC_WEB_ADDR="0.0.0.0:9876"
+$env:ALARIC_API_TOKEN="<请使用随机长 token>"
+.\alaric.exe --web
+```
+
+纯端口写法（例如 `9876`）等价于监听所有网卡，也必须配置 token。空 token 只适用于没有通过反向代理、SSH 隧道或端口转发对外暴露的本机监听。
+
+如果通过反向代理对外提供 Web 界面，必须配置 token，并在代理层配置 TLS 与访问控制。Alaric 自身的 Web 监听不提供 TLS；TLS 在反向代理终止时，还应设置 `ALARIC_SECURE_COOKIE=true`。
+
 ## 常用命令
 
 ### 斜杠命令
@@ -107,7 +121,69 @@ network = "local"                   # 网络隔离
 command = "node"
 args = ["server.js"]
 enabled = true
+stdio_framing = "jsonl"
+startup_timeout = "10s"
+inherit_env = false
 ```
+
+`stdio_framing` 默认为 `jsonl`，即每行一个 JSON-RPC 消息。
+只有旧 MCP server 依赖 `Content-Length` 帧时，才改为
+`content_length`。
+
+`startup_timeout` 控制子进程启动和 MCP 握手超时，默认为 `10s`，最大为 `60s`。超出范围或格式无效时会回退到安全默认值。
+
+`inherit_env` 默认为 `false`；只有显式设为 `true` 才继承完整父进程环境。
+`inherit_env = false` 仅继承运行必需的系统环境变量，再叠加
+`[mcp_servers.<name>.env]` 中的显式配置，可避免把 Provider API Key
+等无关凭据传给 MCP 子进程。
+
+#### Windows：Playwright MCP
+
+建议将 Playwright MCP 固定安装在用户的 `.alaric/mcp/playwright`
+目录，再让 Alaric 通过 `node` 直接启动其 `cli.js`。这样不会在
+每次启动时重新解析远程版本。
+
+需要 Node.js 18 或更高版本。在 PowerShell 中执行：
+
+```powershell
+$mcpRoot = Join-Path $env:USERPROFILE ".alaric\mcp\playwright"
+New-Item -ItemType Directory -Force -Path $mcpRoot | Out-Null
+npm install --prefix $mcpRoot --save-exact --omit=dev --ignore-scripts "@playwright/mcp@0.0.78"
+```
+
+然后在本机 `.alaric.toml` 中添加以下配置。请把 `<你的用户名>` 替换为实际 Windows 用户名；配置中的路径不会自动展开环境变量。
+
+```toml
+[mcp_servers.playwright]
+command = "node"
+args = [
+  "C:/Users/<你的用户名>/.alaric/mcp/playwright/node_modules/@playwright/mcp/cli.js",
+  "--browser",
+  "chrome",
+  "--user-data-dir",
+  "C:/Users/<你的用户名>/.alaric/mcp/playwright/profiles/douyin",
+  "--output-dir",
+  "C:/Users/<你的用户名>/.alaric/mcp/playwright/artifacts",
+  "--output-max-size",
+  "52428800",
+  "--image-responses",
+  "omit",
+  "--codegen",
+  "none"
+]
+enabled = true
+stdio_framing = "jsonl"
+startup_timeout = "30s"
+inherit_env = false
+```
+
+不要添加 `--headless`。首次触发浏览器工具后，在打开的 Chrome 窗口中手工登录抖音。后续会话会复用专用 `douyin` profile 中的登录状态。
+
+Playwright MCP 默认包含导航、点击、输入、上传文件和执行页面代码等工具。
+Alaric 默认会逐次请求权限确认；进行浏览器分析时不要使用 `bypass`
+权限模式。
+
+不要把日常 Chrome profile 或正在使用的 Chrome 数据目录配置为 `--user-data-dir`。专用 profile 可减少 Cookie、邮箱、支付与其他个人会话被暴露给浏览器智能体的风险。
 
 ### LSP 集成
 

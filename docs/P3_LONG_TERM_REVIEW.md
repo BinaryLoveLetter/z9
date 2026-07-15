@@ -2,9 +2,9 @@
 
 ## 当前结论
 
-截至 2026-05-29，P3 第一轮到第四十九轮编号项已经全部收口。第四十六轮已完成 cloud runner review decision gate，第四十七轮已完成 provider adapter readiness contract，第四十八轮已完成 provider adapter approval preview，第四十九轮已完成 no-upload provider handshake with local key metadata；local runner 仍保持默认关闭，cloud runner 仍保持 no-upload / no remote write。
+截至 2026-07-15，P3 第一轮到第四十九轮编号项已经全部收口。第四十六轮已完成 cloud runner review decision gate，第四十七轮已完成 provider adapter readiness contract，第四十八轮已完成 provider adapter approval preview，第四十九轮已完成 no-upload provider handshake with local key metadata；local runner 已面向私人自用场景默认开启，cloud runner 仍保持 no-upload / no remote write。
 
-下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。第五十三轮已完成 Release health regression review matrix：release preflight、Run Details、audit export、optional smoke、local runner review 和 cloud runner no-upload review 已进入同一张发布健康矩阵，继续区分 required 阻断和 optional review，不改变执行策略。
+下一步仍不建议直接接入真实 cloud provider。第五十三轮已完成 Release health regression review matrix：release preflight、Run Details、audit export、optional smoke、local runner review 和 cloud runner no-upload review 已进入同一张发布健康矩阵，继续区分 required 阻断和 optional review。`local_runner_enabled=false` 可能是主动降级，也可能是旧配置遗留，发布复核不能擅自判断其来源。
 
 ## 已完成能力图
 
@@ -70,9 +70,9 @@
 
 第四十五轮已选择 manifest review surface。目标是让 Run Details、Release preflight 和 audit export fixture 更直接展示 manifest 摘要与 no-upload 结论，但仍不上传代码、不调用真实 provider。
 
-### 2. local runner 默认启用仍需更多真实样本
+### 2. local runner 默认启用后的样本与回退体验仍需持续验证
 
-local runner 已有显式 smoke、preflight、Run Details 和 audit export 证据，但默认切换会改变普通 Web 任务执行路径。
+local runner 已默认启用，并有显式 smoke、preflight、Run Details 和 audit export 证据；当前重点是持续确认普通 Web 任务的执行质量和可理解的降级体验。
 
 还缺：
 
@@ -81,7 +81,7 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 - artifact 复盘质量在更多任务类型下的确认。
 - 用户可理解的回退体验。
 
-结论：第四十三轮已经补齐灰度样本矩阵、事件顺序和 fallback 证据，但仍不足以默认启用。继续默认关闭，后续只在显式灰度和受控 smoke 下扩大样本。
+结论：第四十三轮已经补齐样本矩阵、事件顺序和 fallback 证据。默认开启后仍需持续收集真实样本；发现 `local_runner_enabled=false` 时，应复核它是有意配置还是旧配置遗留，再决定保留降级或恢复默认值。
 
 ### 3. 任务证据已有第一版，验证证据还可以继续收敛
 
@@ -111,9 +111,9 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 
 优点：补齐交付前验证可信度，不引入外部 provider。
 
-### 候选 B：local runner 扩大灰度验收
+### 候选 B：local runner 默认启用后的真实样本回归
 
-目标：在仍默认关闭的前提下，增加更多本地真实任务样本和失败复盘。
+目标：在保持默认开启和既有权限边界的前提下，增加更多本地真实任务样本和失败复盘。
 
 建议切片：
 
@@ -123,7 +123,7 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 | PV03-P3-27B | event order regression | 固化 local runner 事件顺序和 final report 行为 |
 | PV03-P3-27C | fallback UX notes | 记录失败回退和用户可理解提示 |
 
-优点：为未来默认启用 local runner 积累证据。
+优点：持续验证默认执行链路，并让配置降级、legacy fallback 和失败复盘更可信。
 
 ### 候选 C：cloud runner adapter dry-run package contract
 
@@ -155,7 +155,7 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 ## 暂不建议
 
 - 不建议直接实现真实 cloud provider Run。
-- 不建议默认启用 local runner。
+- 不建议把 local runner 默认开启理解为 cloud runner 接入、上传代码或远端写入授权。
 - 不建议新增团队后台或账号系统。
 - 不建议把 `frontend-ui-smoke` 设为 required release checklist。
 - 不建议一次性重排所有历史文档。

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,10 @@ func TestWebReleasePreflightSummaryPendingChecklist(t *testing.T) {
 	}
 	if summary.ReleaseHealthMatrix.Status != "review" || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "required_checks", "review") || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "secret_scan", "review") {
 		t.Fatalf("pending preflight should expose release health review matrix: %#v", summary.ReleaseHealthMatrix)
+	}
+	localRunner, ok := findReleaseHealthMatrixItem(summary.ReleaseHealthMatrix, "local_runner")
+	if !ok || !releaseHealthReasonContains(localRunner, "local_runner_preflight_not_run") {
+		t.Fatalf("pending local runner preflight should request verification of the enabled default: %#v", localRunner)
 	}
 }
 
@@ -196,25 +201,67 @@ func TestWebReleaseHealthMatrixBlocksSecretScanFailure(t *testing.T) {
 	}
 }
 
-func TestWebReleaseHealthMatrixReviewsLocalRunnerSkipped(t *testing.T) {
+func TestWebReleaseHealthMatrixReviewsDisabledOrLegacyLocalRunnerSetting(t *testing.T) {
 	checklist := release.DefaultChecklist()
 	for i := range checklist.Runs {
 		checklist.Runs[i].Status = release.StatusPassed
 	}
-	if !checklist.SetResult("local-runner-preflight", release.StatusSkipped, "local runner disabled by default", time.Millisecond, time.Now(), time.Now()) {
+	if !checklist.SetResult("local-runner-preflight", release.StatusSkipped, "local runner disabled by current settings; review whether this is intentional or legacy configuration", time.Millisecond, time.Now(), time.Now()) {
 		t.Fatal("local-runner-preflight missing from default checklist")
 	}
 
 	summary := webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(config.CloudRunnerConfig{}))
 
-	if !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "local_runner", "review") {
-		t.Fatalf("local runner skipped should be review-only in release health matrix: %#v", summary.ReleaseHealthMatrix)
+	localRunner, ok := findReleaseHealthMatrixItem(summary.ReleaseHealthMatrix, "local_runner")
+	if !ok || localRunner.Status != "review" || !releaseHealthReasonContains(localRunner, "local_runner_config_disabled_or_legacy") {
+		t.Fatalf("disabled or legacy local runner setting should be review-only in release health matrix: %#v", summary.ReleaseHealthMatrix)
+	}
+	if !strings.Contains(localRunner.NextAction, "旧配置") || !strings.Contains(localRunner.NextAction, "默认开启") {
+		t.Fatalf("local runner review should require checking legacy settings and explain how to restore the default: %#v", localRunner)
+	}
+}
+
+func TestWebReleaseHealthMatrixReviewsRunningLocalRunnerPreflight(t *testing.T) {
+	checklist := release.DefaultChecklist()
+	for i := range checklist.Runs {
+		checklist.Runs[i].Status = release.StatusPassed
+	}
+	if !checklist.SetResult("local-runner-preflight", release.StatusRunning, "local runner preflight is still running", time.Millisecond, time.Now(), time.Time{}) {
+		t.Fatal("local-runner-preflight missing from default checklist")
+	}
+
+	summary := webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(config.CloudRunnerConfig{}))
+
+	localRunner, ok := findReleaseHealthMatrixItem(summary.ReleaseHealthMatrix, "local_runner")
+	if !ok || localRunner.Status != "review" || !releaseHealthReasonContains(localRunner, "local_runner_preflight_running") {
+		t.Fatalf("running local runner preflight should remain under review: %#v", summary.ReleaseHealthMatrix)
+	}
+	if !strings.Contains(localRunner.NextAction, "等待") {
+		t.Fatalf("running local runner review should tell the operator to wait for completion: %#v", localRunner)
 	}
 }
 
 func releaseHealthMatrixHasItem(matrix webReleaseHealthMatrix, id, status string) bool {
 	for _, item := range matrix.Items {
 		if item.ID == id && item.Status == status {
+			return true
+		}
+	}
+	return false
+}
+
+func findReleaseHealthMatrixItem(matrix webReleaseHealthMatrix, id string) (webReleaseHealthMatrixItem, bool) {
+	for _, item := range matrix.Items {
+		if item.ID == id {
+			return item, true
+		}
+	}
+	return webReleaseHealthMatrixItem{}, false
+}
+
+func releaseHealthReasonContains(item webReleaseHealthMatrixItem, reason string) bool {
+	for _, candidate := range item.Reasons {
+		if candidate == reason {
 			return true
 		}
 	}

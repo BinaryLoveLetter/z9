@@ -46,6 +46,53 @@ const messages = [
   },
 ]
 
+const collaborationSessions = [
+  {
+    id: 'collaboration-layout-session',
+    title: '账号分析协作',
+    message_count: 5,
+    created_at: '2026-07-15T12:00:00Z',
+    updated_at: '2026-07-15T12:02:00Z',
+  },
+]
+
+const collaborationMessages = [
+  {
+    id: 'collaboration-user',
+    role: 'user',
+    content: '分析这个抖音账号，并给出下一周可以执行的内容计划。',
+    created_at: 1784116800,
+  },
+  {
+    id: 'collaboration-assistant',
+    role: 'assistant',
+    content: '# 账号分析报告\n\n> 数据截至 2026-07-15 20:01，公开主页与 12 个作品样本。\n\n## 核心判断\n\n账号定位清楚，但内容系列化不足。建议先验证一个固定栏目，再扩大选题范围。\n\n## 7 天行动清单\n\n1. 连续发布 3 条同主题作品。\n2. 记录前三秒留存代理信号。\n3. 复盘评论中的高频问题。',
+    created_at: 1784116920,
+  },
+  {
+    id: 'collaboration-tool-call',
+    role: 'tool',
+    content: '',
+    tool_name: 'browser_navigate',
+    tool_input: '{"url":"https://www.douyin.com/user/demo?token=redacted"}',
+    created_at: 1784116810,
+  },
+  {
+    id: 'collaboration-tool-result',
+    role: 'tool_result',
+    content: '已读取公开主页，抽取账号名称、粉丝、累计获赞和作品数量。',
+    tool_name: 'browser_navigate',
+    created_at: 1784116820,
+  },
+  {
+    id: 'collaboration-screenshot-result',
+    role: 'tool_result',
+    content: '主页快照已保存为本地 artifact。',
+    tool_name: 'browser_take_screenshot',
+    created_at: 1784116830,
+  },
+]
+
 const events = [
   {
     id: 'evt-task-started',
@@ -537,7 +584,7 @@ const reportUnderstandEvents = [
 ]
 
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'interaction-polish', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability', 'daily-workflow'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'interaction-polish', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability', 'daily-workflow', 'collaboration-layout'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -876,7 +923,7 @@ async function waitForVite() {
 async function runSkeletonSmoke() {
   step('launch browser')
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: SCENARIO === 'collaboration-layout' ? 1440 : 1366, height: 900 } })
   const consoleErrors = []
   const pageErrors = []
 
@@ -896,12 +943,21 @@ async function runSkeletonSmoke() {
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 })
     if (SCENARIO !== 'session-restore' && SCENARIO !== 'interaction-polish') {
       step('click smoke session')
-      const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : SCENARIO === 'report-understandability' ? 'Report Understand Smoke' : 'P3-22A Smoke Fixture'
+      const sessionTitle = SCENARIO === 'task-lifecycle'
+        ? 'Task Lifecycle Smoke'
+        : SCENARIO === 'report-understandability'
+          ? 'Report Understand Smoke'
+          : SCENARIO === 'collaboration-layout'
+            ? '账号分析协作'
+            : 'P3-22A Smoke Fixture'
       await clickVisibleButton(page, sessionTitle)
     }
 
     step('assert fixture text')
-    if (SCENARIO === 'task-lifecycle') {
+    if (SCENARIO === 'collaboration-layout') {
+      await expectVisibleText(page, '账号分析协作')
+      await expectVisibleText(page, '账号分析报告')
+    } else if (SCENARIO === 'task-lifecycle') {
       await expectVisibleText(page, 'Task Lifecycle Smoke')
       await expectVisibleText(page, '任务已完成，所有验证通过')
     } else if (SCENARIO === 'report-understandability') {
@@ -945,6 +1001,9 @@ async function runSkeletonSmoke() {
     }
     if (SCENARIO === 'daily-workflow') {
       await assertDailyWorkflow(page)
+    }
+    if (SCENARIO === 'collaboration-layout') {
+      await assertCollaborationLayout(page)
     }
     if (SCENARIO === 'interaction-polish') {
       await assertInteractionPolish(page)
@@ -1105,6 +1164,45 @@ async function assertDailyWorkflow(page) {
   await expectVisibleText(page, 'Dry-run')
 }
 
+async function assertCollaborationLayout(page) {
+  step('switch to collaboration mode')
+  await page.getByRole('button', { name: '协作', exact: true }).click({ timeout: 10000 })
+  const screenshotPath = process.env.ALARIC_SMOKE_SCREENSHOT
+  if (screenshotPath) {
+    await page.screenshot({ path: screenshotPath.replace(/\.png$/i, '-mode.png'), fullPage: true })
+  }
+  await expectVisibleText(page, '协作结果')
+  await expectVisibleText(page, '任务过程')
+
+  const runCards = page.locator('.taskrun-card')
+  const runCardCount = await runCards.count()
+  if (runCardCount !== 1) {
+    throw new Error(`collaboration layout expected one RunCard, got ${runCardCount}`)
+  }
+
+  step('open evidence panel')
+  await page.getByRole('button', { name: /证据与素材，共 2 项/ }).click({ timeout: 10000 })
+  await expectVisibleText(page, '本次协作使用的网页、截图和工具结果')
+  await expectVisibleText(page, '已读取公开主页')
+
+  if (screenshotPath) {
+    await page.screenshot({ path: screenshotPath, fullPage: true })
+  }
+
+  step('assert collaboration mobile layout')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectVisibleText(page, '账号分析报告')
+  const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+  if (hasHorizontalOverflow) {
+    throw new Error('collaboration mobile layout has horizontal overflow')
+  }
+  await page.getByRole('button', { name: /证据与素材，共 2 项/ }).click({ timeout: 10000 })
+  await page.locator('aside.mobile-panel.right.open').waitFor({ state: 'visible', timeout: 10000 })
+  if (screenshotPath) {
+    await page.screenshot({ path: screenshotPath.replace(/\.png$/i, '-mobile.png'), fullPage: true })
+  }
+}
+
 async function assertInteractionPolish(page) {
   step('assert task launcher fills composer and opens context')
   await clickVisibleButton(page, '看变更')
@@ -1157,7 +1255,8 @@ async function assertTaskLifecycle(page) {
 
   step('assert timeline and evidence tabs')
   await expectVisibleText(page, '证据详情')
-  await page.getByRole('button', { name: '文件' }).last().click({ timeout: 10000 })
+  const evidenceTabs = page.getByRole('tablist', { name: '证据详情' }).first()
+  await evidenceTabs.getByRole('tab', { name: '文件', exact: true }).click({ timeout: 10000 })
   await expectVisibleText(page, '修复登录表单验证')
 }
 
@@ -1178,7 +1277,7 @@ async function assertReportUnderstandability(page) {
 
 async function assertReleaseLocalRunnerSmoke(page) {
   step('open release checklist')
-  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '工具', exact: true }).click({ timeout: 10000 })
   await page.getByRole('button', { name: '诊断' }).click({ timeout: 10000 })
 
   await runReleaseChecklistRow(page, {
@@ -1194,7 +1293,7 @@ async function assertReleaseLocalRunnerSmoke(page) {
 
   async function assertReleaseOptionalSmokes(page) {
   step('open release checklist')
-  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '工具', exact: true }).click({ timeout: 10000 })
   await page.getByRole('button', { name: '诊断' }).click({ timeout: 10000 })
 
   await runReleaseChecklistRow(page, {
@@ -1213,7 +1312,8 @@ async function assertReleaseLocalRunnerSmoke(page) {
     await expectVisibleText(page, '复跑计划')
     await expectVisibleText(page, '复核项')
     await expectVisibleText(page, '发布健康矩阵')
-    await expectVisibleText(page, 'local_runner_not_enabled_by_default')
+    await expectVisibleText(page, 'Local runner 默认开启')
+    await expectVisibleText(page, 'local_runner_config_disabled_or_legacy')
     await expectVisibleText(page, 'cloud_no_upload_review')
     await expectVisibleText(page, 'Cloud manifest')
     await expectVisibleText(page, 'Handshake 健康度')
@@ -1363,7 +1463,7 @@ function releaseRuns() {
   return [
     releaseRun('go-build', 'Go build', 'Compile all Go packages.', true, 'passed', 'ok'),
     releaseRun('secret-scan', 'Secret scan', 'Scan the current diff for key-like secrets and direct credential values.', true, 'passed', 'no secrets detected'),
-    releaseRun('local-runner-preflight', 'Local runner preflight', 'Check local runner readiness metadata without starting a task.', false, 'skipped', 'decision: not ready for default enable'),
+    releaseRun('local-runner-preflight', 'Local runner preflight', 'Check local runner readiness metadata without starting a task.', false, 'skipped', 'decision: local runner disabled by current settings; review whether this is intentional or legacy configuration'),
     releaseRun('local-runner-smoke', 'Local runner smoke', 'Run the explicit gated local runner Web smoke with redacted local test data.', false, 'pending', ''),
     releaseRun('frontend-ui-smoke', 'Frontend UI smoke', 'Run optional local browser smoke checks for the React UI using redacted fixtures.', false, 'skipped', 'not selected'),
   ]
@@ -1519,8 +1619,8 @@ function releaseRun(id, title, description, required, status, summary) {
         title: 'Local runner preflight',
         required: false,
         status: 'skipped',
-        reason: 'decision: not ready for default enable',
-        action: '复核本地 runner 是否需要扩大灰度。',
+        reason: 'decision: local runner disabled by current settings; review whether this is intentional or legacy configuration',
+        action: '确认 local_runner_enabled=false 是有意配置还是旧配置遗留；若非有意，恢复默认开启并复跑 preflight。',
       },
       ...failed
         .filter((run) => !run.required)
@@ -1550,7 +1650,7 @@ function releaseRun(id, title, description, required, status, summary) {
       title: 'Local runner preflight',
       required: false,
       status: 'skipped',
-      summary: 'decision: not ready for default enable',
+      summary: 'decision: local runner disabled by current settings; review whether this is intentional or legacy configuration',
     },
     cloud_runner: {
       status: 'not_configured',
@@ -1670,9 +1770,9 @@ function releaseRun(id, title, description, required, status, summary) {
             status: 'review',
             source: 'release_preflight.local_runner',
             blocking: false,
-            reasons: ['local_runner_not_enabled_by_default'],
+            reasons: ['local_runner_config_disabled_or_legacy'],
             evidence: ['local_runner.status', 'rerun_plan.review_items'],
-            next_action: '保持 local runner 默认关闭，按需显式运行灰度 smoke。',
+            next_action: '确认 local_runner_enabled=false 是有意配置还是旧配置遗留；若非有意，恢复默认开启并复跑 preflight。',
             execution_scope: 'local_optional',
           },
           {
@@ -1701,6 +1801,15 @@ function sessionResponse(url) {
   }
 }
 
+function collaborationSessionResponse(url) {
+  const id = url.searchParams.get('id') || collaborationSessions[0].id
+  return {
+    id,
+    title: collaborationSessions[0].title,
+    messages: collaborationMessages,
+  }
+}
+
 function taskLifecycleSessionResponse(url) {
   const id = url.searchParams.get('id') || TASK_LIFECYCLE_SESSION_ID
   return {
@@ -1720,12 +1829,14 @@ function reportUnderstandSessionResponse(url) {
 }
 
 function scenarioSessions() {
+  if (SCENARIO === 'collaboration-layout') return collaborationSessions
   if (SCENARIO === 'task-lifecycle') return taskLifecycleSessions
   if (SCENARIO === 'report-understandability') return reportUnderstandSessions
   return sessions
 }
 
 function scenarioSessionResponse(url) {
+  if (SCENARIO === 'collaboration-layout') return collaborationSessionResponse(url)
   if (SCENARIO === 'task-lifecycle') return taskLifecycleSessionResponse(url)
   if (SCENARIO === 'report-understandability') return reportUnderstandSessionResponse(url)
   return sessionResponse(url)

@@ -11,7 +11,7 @@
 - 真实 API key、token、cookie、Bearer value、密码或私密值不能写入仓库、文档、日志、测试 fixture 或提交记录。
 - Provider 凭据只通过本机环境变量或本机忽略配置注入。
 - 开始前先确认工作树状态，避免把临时文件、构建产物或本机配置误提交。
-- local runner 当前仍默认关闭；本入口只验证灰度前置条件和显式 smoke，不把 `local_runner_enabled` 改成默认开启。
+- local runner 面向当前私人自用场景默认开启；它复用既有 local harness、权限确认和策略边界。配置为 `local_runner_enabled=false` 时仍可回退到 legacy Web harness，但该值可能是主动降级或旧配置遗留，需要人工复核。
 
 ## 最小命令门禁
 
@@ -56,9 +56,9 @@ git diff --check
 | `git-diff-check` | patch 和空白字符检查 | passed |
 | `secret-scan` | staged/unstaged diff 敏感信息检查 | passed |
 | `web-http-smoke` | `/ping`、`/api/status`、首页和静态资源 smoke | passed |
-| `local-runner-preflight` | local runner 扩大灰度前置条件只读检查 | passed 或 skipped 且说明默认关闭 |
+| `local-runner-preflight` | local runner 默认执行链路的只读前置检查 | 默认配置下 passed；配置为 `false` 时允许 skipped，但必须复核主动降级或旧配置遗留 |
 
-`local-runner-smoke` 和 `web-vision-smoke` 仍是可选项。`local-runner-smoke` 只在需要扩大 local runner 灰度时显式选择；`web-vision-smoke` 只有在当前机器配置了可用视觉能力时才需要作为发布前附加检查。
+`local-runner-smoke` 和 `web-vision-smoke` 仍是可选项。默认开启不等于每次 preflight 都运行真实任务，因此发布前需要验证 local runner 实际执行链路时应显式选择 `local-runner-smoke`；`web-vision-smoke` 只有在当前机器配置了可用视觉能力时才需要作为附加检查。
 
 ## Preflight Summary
 
@@ -72,7 +72,7 @@ git diff --check
 | `checklist_status` | 全部 checklist 项的聚合状态 | 包含 optional 项；用于判断整体覆盖情况 |
 | `required_status` | 必需 checklist 项的聚合状态 | 发布前主要看这个字段；必需项失败或缺失时不能交付 |
 | `failed` | 失败检查项摘要 | 只包含检查 ID、标题、required、状态和脱敏摘要 |
-| `local_runner` | `local-runner-preflight` 摘要 | `skipped` 且说明默认关闭是可接受结果，不代表基础验收失败 |
+| `local_runner` | `local-runner-preflight` 摘要 | 默认应为 `passed`；`pending` / `missing` 表示尚未验证，`skipped` 表示配置为 `false` 且来源需要 review |
 | `cloud_runner` | cloud runner dry-run 摘要 | 当前只用于说明配置和阻塞原因；`remote_write` 必须保持 `false` |
 | `secret_scan` | `secret-scan` 摘要 | 失败时必须停止提交并先清理真实敏感值 |
 | `recommended_next_action` | 推荐下一步 | 只作为复盘提示，不自动发布、不自动 push |
@@ -82,7 +82,8 @@ git diff --check
 - `required_status=failed` 或 `required_status=missing`：先修复必需项，再重新运行 preflight。
 - `required_status=pending`：说明只读取了默认 checklist 或尚未运行检查，不能当作通过。
 - `overall_status=review` 且 `cloud_runner.status=blocked`：当前仍可继续本地验收；这只表示 cloud runner 真实远端执行还不能启用。
-- `local_runner.status=skipped` 且摘要说明默认关闭：不阻塞基础验收，但不能扩大默认启用范围。
+- `local_runner.status=pending` 或 `missing`：运行 `local-runner-preflight`，确认默认开启的本地执行链路。
+- `local_runner.status=skipped`：说明配置当前为 `local_runner_enabled=false`；它不阻塞 required preflight，但必须确认这是有意降级还是旧配置遗留，并在健康矩阵中保持 review。
 - `secret_scan.status=failed`：阻塞提交和发布前验收，必须先清理敏感信息。
 
 ## Web Smoke
@@ -107,7 +108,7 @@ $env:ALARIC_WEB_ADDR="127.0.0.1:9876"
 
 ## Local Runner Smoke
 
-先读 [`LOCAL_RUNNER_RELEASE_NOTE.md`](LOCAL_RUNNER_RELEASE_NOTE.md)。当前 local runner 仍不默认启用。
+先读 [`LOCAL_RUNNER_RELEASE_NOTE.md`](LOCAL_RUNNER_RELEASE_NOTE.md)。当前 local runner 默认启用，显式 smoke 用于验证实际执行链路，不负责打开功能开关。
 
 基础检查：
 
@@ -127,9 +128,10 @@ Remove-Item Env:\ALARIC_LOCAL_RUNNER_SMOKE
 
 判定：
 
-- `local-runner-preflight` 在开关关闭时 skipped 是可接受结果，但必须说明 `not ready for default enable`。
+- 默认配置或旧版设置未包含该字段时，`local-runner-preflight` 应按 `local_runner_enabled=true` 通过。
+- 配置为 `false` 时，`local-runner-preflight` 可以 skipped，但必须说明 `local runner disabled by current settings`、提示复核主动配置或旧配置遗留，并进入 review。
 - 显式 smoke 通过后，Run Details 和 audit export 应能复盘 `execution_mode=local_runner`。
-- 默认路径仍应能记录 `execution_mode=legacy_harness`、`fallback_to=web_harness` 和 `fallback_reason=runner_execution_not_enabled`。
+- 只有配置为 `false` 时才应记录 `execution_mode=legacy_harness`、`fallback_to=web_harness` 和 `fallback_reason=runner_execution_not_enabled`。
 
 ## 敏感信息扫描
 
@@ -151,5 +153,5 @@ git diff --cached --unified=0 | Select-String -Pattern '^\+.*(sk-[A-Za-z0-9_-]+|
 
 - 最小命令门禁失败：先修复失败项，再只重跑相关命令和必要回归。
 - Web smoke 失败：先检查认证、静态资源、服务日志和 release checklist 输出。
-- local runner smoke 失败：保持 `local_runner_enabled=false`，不要扩大灰度；记录失败原因。
+- local runner smoke 失败：停止本次发布判断并记录失败原因；如需临时恢复任务执行，可显式设置 `local_runner_enabled=false` 使用 legacy fallback，但不要把排障降级误写成默认策略。
 - 敏感信息扫描失败：停止提交，清理真实凭据并确认历史未污染。

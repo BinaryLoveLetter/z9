@@ -325,10 +325,52 @@ func TestRunnerLocalRunnerPreflightSkipsWhenSettingDisabled(t *testing.T) {
 	if run.Status != StatusSkipped {
 		t.Fatalf("expected preflight to skip when disabled, got %s summary=%q", run.Status, run.Summary)
 	}
-	for _, want := range []string{"local_runner_enabled=false", "environment_package: version=1", "decision: not ready for default enable"} {
+	for _, want := range []string{"local_runner_enabled=false", "environment_package: version=1", "decision: local runner disabled by current settings", "intentional or legacy configuration"} {
 		if !strings.Contains(run.Summary, want) {
 			t.Fatalf("summary missing %q: %q", want, run.Summary)
 		}
+	}
+}
+
+func TestRunnerLocalRunnerPreflightUsesEnabledDefaultWhenSettingsMissing(t *testing.T) {
+	dir := t.TempDir()
+	defs := []Definition{{ID: "local-runner-preflight", Title: "Local runner preflight", Kind: KindAction, Description: "local runner"}}
+
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+
+	run := checklist.Find("local-runner-preflight")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected missing settings to use the enabled default, got %s summary=%q", run.Status, run.Summary)
+	}
+	for _, want := range []string{"default local_runner_enabled=true", "decision: local runner enabled by default"} {
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("summary missing %q: %q", want, run.Summary)
+		}
+	}
+}
+
+func TestRunnerLocalRunnerPreflightUsesEnabledDefaultWhenFieldMissing(t *testing.T) {
+	dir := t.TempDir()
+	settingsDir := filepath.Join(dir, ".alaric")
+	if err := os.MkdirAll(settingsDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(settingsDir, "settings.json"), []byte(`{"approval_mode":"manual"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defs := []Definition{{ID: "local-runner-preflight", Title: "Local runner preflight", Kind: KindAction, Description: "local runner"}}
+
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+
+	run := checklist.Find("local-runner-preflight")
+	if run == nil || run.Status != StatusPassed {
+		t.Fatalf("expected legacy settings without local_runner_enabled to use the enabled default: %#v", run)
+	}
+	if !strings.Contains(run.Summary, "local_runner_enabled=true") {
+		t.Fatalf("summary should expose the effective enabled default: %q", run.Summary)
 	}
 }
 
@@ -352,7 +394,7 @@ func TestRunnerLocalRunnerPreflightPassesWhenSettingEnabled(t *testing.T) {
 	if run.Status != StatusPassed {
 		t.Fatalf("expected preflight to pass when enabled, got %s summary=%q", run.Status, run.Summary)
 	}
-	for _, want := range []string{"local_runner_enabled=true", "validation_strategy: git-diff-check and secret-scan available", "ALARIC_LOCAL_RUNNER_SMOKE=1"} {
+	for _, want := range []string{"local_runner_enabled=true", "validation_strategy: git-diff-check and secret-scan available", "ALARIC_LOCAL_RUNNER_SMOKE=1", "decision: local runner enabled by default"} {
 		if !strings.Contains(run.Summary, want) {
 			t.Fatalf("summary missing %q: %q", want, run.Summary)
 		}

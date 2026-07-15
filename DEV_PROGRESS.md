@@ -2,6 +2,40 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-15 - 协作 / 代码双模式与稳定性收口
+
+#### Completed
+
+- 将日常模式收敛为更直观的“协作模式”，与代码模式形成清晰的双模式工作台；新增任务运行卡、证据展示、账号分析 / 调研快捷入口和协作布局 smoke。
+- 历史会话恢复现在可重建 run、request、状态、工具调用和图像证据，并修正多轮无工具运行的归属顺序；历史工具截图会在展开后的 RunCard 中实际渲染，不再只恢复数据却丢失可见证据。
+- 历史真实性继续收口：单条消息内的多个 ToolCall / ToolResult 会分别恢复；普通 Web、重试与 Local Runner 创建 Harness 时都绑定当前 RunID，新运行不再以 `ThreadID="main"` 造成并发归属歧义。
+- 安全边界收紧：敏感路径读取必须经过权限判定，`read`、`diff_compare`、`git_diff` 及 `grep` / `glob` 的显式文件选择器已覆盖；工具权限与 PreToolUse Hook 决策会先合并再授权，Web 不再信任可伪造的 Host，非 loopback 监听未配置 API Token 时拒绝启动。
+- MCP 子进程默认不再继承完整父进程环境，只有显式 `inherit_env = true` 才全量继承；能力发现阶段超时或取消会返回连接失败，不再把未完成 discovery 的服务误标为已连接。
+- Local Runner 的默认开启语义、release preflight、文档和 UI 已对齐；修复 acceptance、permission、failure recovery、release optional 等 smoke，并让 Windows 构建脚本正确传递 Go 构建失败。
+- ACP 同形 gate 与机械分面保持冻结；项目上下文摘要已从约 11.6 KB 压缩到约 2.1 KB，移除会被每轮 Agent 全文注入的长文件名清单，并生成运行账本、Run 生命周期、前端 Run 投影和 ACP readiness 归并的架构候选报告。
+
+#### Current Position
+
+- 当前阶段：已达到私人自用的稳定基线，协作 / 代码两条主链路可用，还不是“全部完成”。
+- 本地 CI、嵌入产物核验和提交边界审查已经完成；当前改动按“安全 / MCP”“Run 历史 / 双模式”“release / 文档”三个可回滚边界整理本地提交，不推送远端。
+- 真实账号验收已使用“央视新闻”公开抖音账号发起，但当前 DeepSeek 凭据被服务商判定为认证失败，任务在模型调用阶段停止，尚未进入浏览器工具链，因此不能记为端到端通过。更新本机凭据并重启 Web 服务后需要复跑同一用例；抖音账号分析仍只是场景入口，不拆成独立项目模块。
+- 架构深化候选由用户选择后再设计 Interface；当前优先推荐运行账本 Module，不继续扩展 ACP 同形 gate。
+
+#### Verification
+
+- 前端 `npm ci`、`tsc -b`、Vite build、`npm run lint`、Vitest `40 files / 479 tests`、`smoke:run-details-data` 和 `npm run build:embed` 全部通过；`frontend/dist` 的 61 个构建载荷与嵌入目录逐文件 SHA-256 一致，嵌入目录仅额外保留 0 字节 `.gitkeep`。
+- `scripts/regression-preflight.ps1` 九阶段全部通过，包括 `smoke:acceptance` 的 6 项检查、`smoke:collaboration-layout`、`smoke:release-optional` 和交互性能 smoke。
+- `go vet ./...`、golangci-lint v2.12.2、`go test -short -count=1 ./... -timeout 900s`、68.3% coverage、`go build ./...`、`TestBrowserTool`、无 `-short` 全量测试和 release binary 构建全部通过；精确 workflow 命令 `go test -count=1 ./... -timeout 300s` 也通过，但 `internal/git` 用时 299.553 秒，只剩 0.447 秒余量，远端 CI 仍有抖动风险。
+- 新增历史真实性与敏感读取回归后，`go test ./internal/app -count=1`、`go test ./internal/harness ./internal/runner -count=1` 和相关 `internal/tools` 回归通过；MCP 配置 / 连接定向测试 `go test ./internal/config ./internal/mcp -count=1` 通过。
+- 最终安全补丁合并后再次运行 `go vet ./...`，通过；`grep.pattern` 的普通文本正则正向用例确认不会被路径规则误伤。
+- Agent 安全与可维护回归通过：`1111 pass / 0 review / 0 block`。
+- `scripts/pre-commit-local.ps1 -PlanOnly`、`scripts/personal-quick-check.ps1 -FastOnly -WebCheckAddr 127.0.0.1:19877`、`go test ./internal/architecture` 和 `git diff --check` 通过；Gitleaks 未发现泄漏。
+- 当前构建在隔离数据目录中的真实失败链路已验证：认证失败后 `/api/session` 仍能恢复对应 `run_id`、`request_id`、失败状态和 Run 事件；隔离进程与临时数据已清理。
+
+#### Safety
+
+- 本轮未读取本地私有配置内容，未记录真实 API Key、token、cookie、Bearer value、密码或其他 private value；真实账号验收只请求读取公开资料，不登录、不点赞、不关注、不评论、不上传、不下载、不修改本机或远端数据；未创建分支、未推送。
+
 ### 2026-07-07 - 编码空态动作面板降重
 
 #### Completed

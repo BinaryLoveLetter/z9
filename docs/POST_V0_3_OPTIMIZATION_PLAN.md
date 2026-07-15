@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五十三轮编号项已完成。第五十三轮执行设计见 [`P3_FIFTY_THIRD_ROUND_DESIGN.md`](P3_FIFTY_THIRD_ROUND_DESIGN.md)，已完成 `PV03-P3-64A-D Release health regression review matrix`：release preflight summary 和前端 Release preflight 已能展示发布健康矩阵，区分 required 阻断、optional review、secret scan 阻断、local runner review 和 cloud runner no-upload review。下一步建议先策划 P3 第五十四轮，继续保持 no-upload、no remote write、不接真实 provider adapter，并且默认不扩大 local runner 范围。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五十三轮编号项已完成。第五十三轮执行设计见 [`P3_FIFTY_THIRD_ROUND_DESIGN.md`](P3_FIFTY_THIRD_ROUND_DESIGN.md)，已完成 `PV03-P3-64A-D Release health regression review matrix`：release preflight summary 和前端 Release preflight 已能展示发布健康矩阵，区分 required 阻断、optional review、secret scan 阻断、local runner review 和 cloud runner no-upload review。local runner 现已面向私人自用场景默认开启；下一步建议先策划 P3 第五十四轮，持续验证真实任务样本和 legacy fallback 复盘，同时保持 cloud runner no-upload、no remote write、不接真实 provider adapter。

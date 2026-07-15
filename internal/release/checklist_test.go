@@ -62,6 +62,18 @@ func TestDefaultDefinitionsIncludeDevWebCheck(t *testing.T) {
 	}
 }
 
+func TestRegressionPreflightDescriptionMatchesPushOnlyCoverage(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "regression-preflight")
+	if def == nil {
+		t.Fatal("regression-preflight definition missing")
+	}
+	for _, want := range []string{"collaboration layout", "acceptance", "release optional"} {
+		if !strings.Contains(strings.ToLower(def.Description), want) {
+			t.Fatalf("regression-preflight description should mention %q coverage: %+v", want, def)
+		}
+	}
+}
+
 func TestBuildScriptsUseReproducibleFrontendInstall(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
 	for _, name := range []string{"build.bat", "build.sh"} {

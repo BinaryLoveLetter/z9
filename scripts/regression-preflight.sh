@@ -25,6 +25,15 @@ step "Run Details data smoke"
 step "Workspace lazy tree smoke"
 (cd frontend && npm run smoke:workspace-lazy-tree)
 
+step "Collaboration layout smoke"
+(cd frontend && npm run smoke:collaboration-layout)
+
+step "Frontend acceptance smoke"
+(cd frontend && npm run smoke:acceptance)
+
+step "Release optional smoke"
+(cd frontend && npm run smoke:release-optional)
+
 step "Interaction performance smoke"
 (
   cd frontend

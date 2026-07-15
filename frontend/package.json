@@ -25,6 +25,7 @@
     "smoke:run-details-data": "node scripts/run-details-data-smoke.mjs",
     "smoke:run-details": "node scripts/smoke-runner.mjs run-details",
     "smoke:daily-workflow": "node scripts/smoke-runner.mjs daily-workflow",
+    "smoke:collaboration-layout": "node scripts/smoke-runner.mjs collaboration-layout",
     "smoke:left-tree": "node scripts/smoke-runner.mjs left-tree",
     "smoke:workspace-lazy-tree": "node scripts/smoke-runner.mjs workspace-lazy-tree",
     "smoke:interaction-performance": "node scripts/smoke-runner.mjs interaction-performance",

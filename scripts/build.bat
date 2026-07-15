@@ -21,6 +21,10 @@ cd /d "%~dp0.."
 
 echo [3/3] Building Go binary...
 go build -o alaric.exe ./cmd/alaric
+if errorlevel 1 (
+    echo ERROR: Go build failed
+    exit /b 1
+)
 
 echo.
 echo Build complete: alaric.exe
