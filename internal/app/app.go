@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/agent"
@@ -61,6 +62,9 @@ type App struct {
 	Diagnostics       DiagnosticProvider
 	Vault             *vault.Vault
 	PluginRegistry    *alaricplugin.Registry
+
+	goalRunsMu     sync.Mutex
+	activeGoalRuns map[string]string
 }
 
 type DiagnosticProvider interface {

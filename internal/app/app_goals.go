@@ -10,6 +10,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/harness"
 )
 
 func (a *App) loadPersistedGoals() error {
@@ -129,29 +130,9 @@ func goalStepInfoFromStep(step goal.GoalStep) commands.GoalStepInfo {
 }
 
 func (a *App) finishGoalFromMetadata(metadata map[string]any, runErr error) {
-	if a == nil || a.CommandServices == nil || metadata == nil {
-		return
-	}
-	goalID, _ := metadata["goal_id"].(string)
-	if goalID == "" {
-		return
-	}
-	if isGoalAbortError(runErr) {
-		_ = a.pauseGoalFromMetadata(metadata)
-		return
-	}
-	if runErr != nil {
-		if a.CommandServices.GoalFail != nil {
-			if err := a.CommandServices.GoalFail(goalID, runErr.Error()); err != nil {
-				slog.Warn("goal: fail notification failed", "goalID", goalID, "error", err)
-			}
-		}
-		return
-	}
-	if a.CommandServices.GoalComplete != nil {
-		if err := a.CommandServices.GoalComplete(goalID); err != nil {
-			slog.Warn("goal: complete notification failed", "goalID", goalID, "error", err)
-		}
+	if _, err := a.finishGoalRun(metadata, harness.RunStats{}, runErr); err != nil {
+		goalID, _ := metadata["goal_id"].(string)
+		slog.Warn("goal: run resolution failed", "goalID", goalID, "error", err)
 	}
 }
 

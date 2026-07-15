@@ -9,10 +9,11 @@ import (
 type RunStopReason string
 
 const (
-	RunStopComplete RunStopReason = "complete"
-	RunStopMaxTurns RunStopReason = "max_turns"
-	RunStopAborted  RunStopReason = "aborted"
-	RunStopError    RunStopReason = "error"
+	RunStopComplete         RunStopReason = "complete"
+	RunStopMaxTurns         RunStopReason = "max_turns"
+	RunStopValidationFailed RunStopReason = "validation_failed"
+	RunStopAborted          RunStopReason = "aborted"
+	RunStopError            RunStopReason = "error"
 )
 
 // RunDecision 是完成契约评估后的下一步决定。
@@ -102,6 +103,16 @@ func (g *Goal) ResolveRun(observation RunObservation, evaluator *Evaluator) RunR
 	}
 
 	result := evaluator.evaluateSnapshot(g.snapshotLocked())
+	if observation.StopReason == RunStopValidationFailed {
+		result.Passed = false
+		result.Gaps = append(result.Gaps, Gap{
+			Criterion: "validation",
+			Score:     0,
+			Required:  1,
+			Message:   "运行后的验证未通过",
+		})
+		result.SuggestedActions = append(result.SuggestedActions, "修复验证失败后重试")
+	}
 	g.EvaluationResult = cloneEvaluationResult(result)
 	g.IterationCount++
 	resolution := RunResolution{ContractEnforced: true, Evaluation: cloneEvaluationResult(result)}

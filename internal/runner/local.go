@@ -101,6 +101,7 @@ func (r *LocalRunner) Run(ctx context.Context, prepared Prepared, spec Spec) (Re
 		}}
 	}
 	finalMessages, runErr := h.Run(ctx, messages)
+	runStats := localHarnessRunStats(h)
 	h.CloseEvents()
 	<-forwardDone
 
@@ -120,10 +121,22 @@ func (r *LocalRunner) Run(ctx context.Context, prepared Prepared, spec Spec) (Re
 	r.storeArtifact(artifact)
 	if runErr != nil {
 		r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: vault.ScrubSecrets(runErr.Error())})
-		return Result{RunID: prepared.RunID, Status: status, Messages: finalMessages, Artifact: artifact}, runErr
+		return Result{RunID: prepared.RunID, Status: status, Messages: finalMessages, Artifact: artifact, RunStats: runStats}, runErr
 	}
 	r.emit(ctx, Event{Type: EventCompleted, RunID: prepared.RunID, Message: "local runner completed"})
-	return Result{RunID: prepared.RunID, Status: status, Messages: finalMessages, Artifact: artifact}, nil
+	return Result{RunID: prepared.RunID, Status: status, Messages: finalMessages, Artifact: artifact, RunStats: runStats}, nil
+}
+
+type localHarnessRunStatsProvider interface {
+	RunStats() harness.RunStats
+}
+
+func localHarnessRunStats(h LocalHarness) harness.RunStats {
+	provider, ok := h.(localHarnessRunStatsProvider)
+	if !ok || provider == nil {
+		return harness.RunStats{}
+	}
+	return provider.RunStats()
 }
 
 func (r *LocalRunner) Events() <-chan Event {

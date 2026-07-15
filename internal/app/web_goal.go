@@ -8,6 +8,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -244,6 +245,14 @@ func (s *webServer) finishGoalStepRun(metadata map[string]any, runErr error) map
 }
 
 func (s *webServer) finishWebGoalRunState(pr *pollRequest, metadata map[string]any, runErr error) {
+	stats := harness.RunStats{}
+	if runErr == nil {
+		stats.Transition = harness.TransitionComplete
+	}
+	s.finishWebGoalRunStateWithStats(pr, metadata, stats, runErr)
+}
+
+func (s *webServer) finishWebGoalRunStateWithStats(pr *pollRequest, metadata map[string]any, stats harness.RunStats, runErr error) goal.RunResolution {
 	stepEvt := s.finishGoalStepRun(metadata, runErr)
 	if stepEvt != nil && pr != nil {
 		pr.appendEvent(stepEvt)
@@ -254,22 +263,31 @@ func (s *webServer) finishWebGoalRunState(pr *pollRequest, metadata map[string]a
 				pr.appendEvent(goalEvt)
 			}
 		}
-		return
+		return goal.RunResolution{Decision: goal.RunDecisionContinue, Status: goal.StatusActive, ShouldContinue: true}
 	}
+	resolution := goal.RunResolution{}
 	if s != nil && s.app != nil {
-		s.app.finishGoalFromMetadata(metadata, runErr)
+		var err error
+		resolution, err = s.app.finishGoalRun(metadata, stats, runErr)
+		if err != nil {
+			s.recordRuntimeLog("error", err.Error())
+		}
 	}
-	status := "complete"
-	if isGoalAbortError(runErr) {
-		status = "paused"
-	} else if runErr != nil {
-		status = "failed"
+	status := string(resolution.Status)
+	if status == "" {
+		status = "complete"
+		if isGoalAbortError(runErr) {
+			status = "paused"
+		} else if runErr != nil {
+			status = "failed"
+		}
 	}
 	if pr != nil {
 		if goalEvt := webGoalEventFromMetadata(metadata, status); goalEvt != nil {
 			pr.appendEvent(goalEvt)
 		}
 	}
+	return resolution
 }
 
 func (s *webServer) updateGoalStepRun(metadata map[string]any, action string, detail string) map[string]any {

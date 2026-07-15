@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
 )
@@ -153,10 +154,11 @@ type Artifact struct {
 
 // Result is the terminal response from Run.
 type Result struct {
-	RunID    string          `json:"run_id"`
-	Status   Status          `json:"status"`
-	Messages []types.Message `json:"messages,omitempty"`
-	Artifact Artifact        `json:"artifact"`
+	RunID    string           `json:"run_id"`
+	Status   Status           `json:"status"`
+	Messages []types.Message  `json:"messages,omitempty"`
+	Artifact Artifact         `json:"artifact"`
+	RunStats harness.RunStats `json:"run_stats,omitempty"`
 }
 
 // Runner is the minimal execution interface shared by local, worktree, and cloud adapters.
