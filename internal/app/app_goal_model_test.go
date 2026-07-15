@@ -80,13 +80,14 @@ func TestGoalToModel_FullFields(t *testing.T) {
 		ID:     "g-full",
 		Status: goal.StatusActive,
 		Accounting: goal.Accounting{
-			StartedAt:    now,
-			LastActiveAt: now,
-			TurnCount:    5,
-			TokenCount:   100,
-			TokenBudget:  1000,
-			WallClock:    30 * time.Second,
-			TimeBudget:   time.Hour,
+			StartedAt:     now,
+			LastActiveAt:  now,
+			TurnCount:     5,
+			ToolCallCount: 7,
+			TokenCount:    100,
+			TokenBudget:   1000,
+			WallClock:     30 * time.Second,
+			TimeBudget:    time.Hour,
 		},
 		ParentID:           "parent-1",
 		CheckpointData:     "ckpt-data",
@@ -98,6 +99,7 @@ func TestGoalToModel_FullFields(t *testing.T) {
 		MaxIterations:    3,
 		IterationCount:   1,
 		EvaluationResult: evalResult,
+		LastRunID:        "run-full",
 		Steps: []goal.GoalStep{
 			{ID: "s1", Title: "step1", Status: goal.GoalStepComplete, CreatedAt: now, UpdatedAt: now},
 		},
@@ -112,8 +114,11 @@ func TestGoalToModel_FullFields(t *testing.T) {
 	if m.SessionID != "sess-full" {
 		t.Fatalf("SessionID = %q, want %q", m.SessionID, "sess-full")
 	}
-	if m.TurnCount != 5 || m.TokenCount != 100 || m.TokenBudget != 1000 {
-		t.Fatalf("accounting mismatch: TurnCount=%d TokenCount=%d TokenBudget=%d", m.TurnCount, m.TokenCount, m.TokenBudget)
+	if m.TurnCount != 5 || m.ToolCallCount != 7 || m.TokenCount != 100 || m.TokenBudget != 1000 {
+		t.Fatalf("accounting mismatch: TurnCount=%d ToolCallCount=%d TokenCount=%d TokenBudget=%d", m.TurnCount, m.ToolCallCount, m.TokenCount, m.TokenBudget)
+	}
+	if m.LastRunID != "run-full" {
+		t.Fatalf("LastRunID = %q", m.LastRunID)
 	}
 	if m.WallClockMS != int64(30*time.Second/time.Millisecond) {
 		t.Fatalf("WallClockMS = %d, want %d", m.WallClockMS, 30000)

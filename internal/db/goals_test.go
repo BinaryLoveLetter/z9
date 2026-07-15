@@ -54,6 +54,7 @@ func TestSaveAndGetGoal(t *testing.T) {
 		Description:      "persist goal",
 		Status:           "paused",
 		TurnCount:        1,
+		ToolCallCount:    7,
 		TokenCount:       42,
 		TokenBudget:      1234,
 		WallClockMS:      3000,
@@ -62,6 +63,7 @@ func TestSaveAndGetGoal(t *testing.T) {
 		LastActiveAtUnix: now,
 		CheckpointData:   "checkpoint",
 		CheckpointToken:  21,
+		LastRunID:        "run-persisted",
 		StepsJSON:        `[{"id":"s1","title":"persist step","status":"running","attempt":1,"created_at":"2025-01-01T00:00:00Z","updated_at":"2025-01-01T00:00:00Z"}]`,
 	}
 
@@ -79,8 +81,11 @@ func TestSaveAndGetGoal(t *testing.T) {
 	if got.Description != "persist goal" || got.Status != "paused" {
 		t.Fatalf("unexpected goal model: %#v", got)
 	}
-	if got.TokenCount != 42 || got.TokenBudget != 1234 {
-		t.Fatalf("unexpected accounting: token_count=%d token_budget=%d", got.TokenCount, got.TokenBudget)
+	if got.TokenCount != 42 || got.TokenBudget != 1234 || got.ToolCallCount != 7 {
+		t.Fatalf("unexpected accounting: token_count=%d token_budget=%d tool_call_count=%d", got.TokenCount, got.TokenBudget, got.ToolCallCount)
+	}
+	if got.LastRunID != "run-persisted" {
+		t.Fatalf("last_run_id = %q", got.LastRunID)
 	}
 	if got.StepsJSON == "" {
 		t.Fatal("steps_json should not be empty")
