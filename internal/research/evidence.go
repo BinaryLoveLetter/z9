@@ -38,8 +38,8 @@ func observeResearch(messages []types.Message) observedResearch {
 				}
 				input := decodeToolInput(call.Input)
 				name := strings.ToLower(strings.TrimSpace(call.Name))
-				if name == "browser" && strings.EqualFold(stringValue(input["action"]), "navigate") && !toolResultFailed(value) {
-					if source, _ := safeResearchURL(stringValue(input["url"])); source != "" {
+				if !toolResultFailed(value) && isBrowserNavigate(name, input) {
+					if source := evidenceSource(name, input, ""); source != "" && !strings.HasSuffix(source, "://observed") {
 						currentBrowserSource = source
 					}
 				}
@@ -89,6 +89,21 @@ func isEvidenceTool(name string, input map[string]any) bool {
 		return containsBrowserReadName(toolName)
 	default:
 		return strings.HasPrefix(name, "mcp_") && containsBrowserReadName(name)
+	}
+}
+
+func isBrowserNavigate(name string, input map[string]any) bool {
+	switch name {
+	case "browser":
+		return strings.EqualFold(stringValue(input["action"]), "navigate")
+	case "mcp_call_tool":
+		toolName := strings.ToLower(stringValue(input["tool"]))
+		if toolName == "" {
+			toolName = strings.ToLower(stringValue(input["tool_name"]))
+		}
+		return containsBrowserReadName(toolName) && strings.Contains(toolName, "navigate")
+	default:
+		return strings.HasPrefix(name, "mcp_") && containsBrowserReadName(name) && strings.Contains(name, "navigate")
 	}
 }
 
