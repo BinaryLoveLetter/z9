@@ -1,6 +1,7 @@
 package research
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -46,7 +47,9 @@ func ParseSubmissionInput(input map[string]any) (Submission, error) {
 		return Submission{}, fmt.Errorf("encode research submission: %w", err)
 	}
 	var submission Submission
-	if err := json.Unmarshal(raw, &submission); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&submission); err != nil {
 		return Submission{}, fmt.Errorf("decode research submission: %w", err)
 	}
 	if err := ValidateSubmissionShape(submission); err != nil {
@@ -56,27 +59,81 @@ func ParseSubmissionInput(input map[string]any) (Submission, error) {
 }
 
 func ValidateSubmissionShape(submission Submission) error {
-	var missing []string
+	var invalid []string
 	if len(submission.Coverage) == 0 {
-		missing = append(missing, "coverage")
+		invalid = append(invalid, "coverage")
 	}
 	if len(submission.Facts) == 0 {
-		missing = append(missing, "facts")
+		invalid = append(invalid, "facts")
 	}
 	if len(submission.Inferences) == 0 {
-		missing = append(missing, "inferences")
+		invalid = append(invalid, "inferences")
 	}
 	if len(submission.MissingData) == 0 {
-		missing = append(missing, "missing_data")
+		invalid = append(invalid, "missing_data")
 	}
 	if strings.TrimSpace(submission.Synthesis) == "" {
-		missing = append(missing, "synthesis")
+		invalid = append(invalid, "synthesis")
 	}
 	if len(submission.Recommendations) == 0 {
-		missing = append(missing, "recommendations")
+		invalid = append(invalid, "recommendations")
 	}
-	if len(missing) > 0 {
-		return fmt.Errorf("research submission missing required content: %s", strings.Join(missing, ", "))
+	if len(submission.Coverage) > 50 || len(submission.Facts) > 100 || len(submission.Inferences) > 100 || len(submission.MissingData) > 50 || len(submission.Samples) > 100 || len(submission.Recommendations) > 50 {
+		invalid = append(invalid, "content exceeds safe item limits")
+	}
+	if len(submission.Synthesis) > 16*1024 {
+		invalid = append(invalid, "synthesis exceeds safe size limit")
+	}
+	for index, item := range submission.Coverage {
+		if !validResearchText(item.Area, 120) || !validResearchText(item.Summary, 2000) || !validResearchEvidenceRefs(item.EvidenceRefs) {
+			invalid = append(invalid, fmt.Sprintf("coverage[%d]", index))
+		}
+	}
+	for index, claim := range submission.Facts {
+		if !validResearchText(claim.Statement, 2000) || !validResearchEvidenceRefs(claim.EvidenceRefs) {
+			invalid = append(invalid, fmt.Sprintf("facts[%d]", index))
+		}
+	}
+	for index, claim := range submission.Inferences {
+		if !validResearchText(claim.Statement, 2000) || !validResearchEvidenceRefs(claim.EvidenceRefs) {
+			invalid = append(invalid, fmt.Sprintf("inferences[%d]", index))
+		}
+	}
+	for index, item := range submission.MissingData {
+		if !validResearchText(item, 1000) {
+			invalid = append(invalid, fmt.Sprintf("missing_data[%d]", index))
+		}
+	}
+	for index, sample := range submission.Samples {
+		if !validResearchText(sample.Title, 240) || !validResearchText(sample.Observation, 2000) || !validResearchEvidenceRefs(sample.EvidenceRefs) {
+			invalid = append(invalid, fmt.Sprintf("samples[%d]", index))
+		}
+	}
+	for index, recommendation := range submission.Recommendations {
+		if !validResearchText(recommendation.Type, 120) || !validResearchText(recommendation.Action, 2000) || !validResearchText(recommendation.Rationale, 2000) || !validResearchEvidenceRefs(recommendation.EvidenceRefs) {
+			invalid = append(invalid, fmt.Sprintf("recommendations[%d]", index))
+		}
+	}
+	if len(invalid) > 0 {
+		return fmt.Errorf("research submission has invalid or missing content: %s", strings.Join(uniqueStrings(invalid), ", "))
 	}
 	return nil
+}
+
+func validResearchText(value string, maximum int) bool {
+	value = strings.TrimSpace(value)
+	return value != "" && len(value) <= maximum
+}
+
+func validResearchEvidenceRefs(refs []string) bool {
+	if len(refs) == 0 || len(refs) > 20 {
+		return false
+	}
+	for _, ref := range refs {
+		ref = strings.TrimSpace(ref)
+		if ref == "" || len(ref) > 160 || strings.ContainsAny(ref, "\r\n\t ") || strings.Contains(ref, "://") {
+			return false
+		}
+	}
+	return true
 }

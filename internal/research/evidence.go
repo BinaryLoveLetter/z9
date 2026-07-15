@@ -124,7 +124,18 @@ func substantialEvidence(content string) bool {
 	if utf8.RuneCountInString(lower) < 20 {
 		return false
 	}
-	for _, marker := range []string{"not yet implemented", "please use web_fetch", "placeholder"} {
+	for _, marker := range []string{
+		"not yet implemented",
+		"please use web_fetch",
+		"placeholder",
+		"page url: about:blank",
+		"chrome://newtab",
+		"target page, context or browser has been closed",
+		"page crashed",
+		"403 forbidden",
+		"404 not found",
+		"500 internal server error",
+	} {
 		if strings.Contains(lower, marker) {
 			return false
 		}
