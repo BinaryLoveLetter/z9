@@ -136,11 +136,22 @@ type fakeWebHarness struct {
 	threadID  string
 	runErr    error
 	runCount  int
+	stats     harness.RunStats
 	done      chan struct{}
 }
 
 func newFakeWebHarness() *fakeWebHarness {
-	return &fakeWebHarness{events: make(chan harness.Event, 8)}
+	return &fakeWebHarness{
+		events: make(chan harness.Event, 8),
+		stats: harness.RunStats{
+			Transition:    harness.TransitionComplete,
+			TurnCount:     1,
+			ToolCallCount: 1,
+			InputTokens:   12,
+			OutputTokens:  4,
+			Elapsed:       time.Millisecond,
+		},
+	}
 }
 
 func (f *fakeWebHarness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
@@ -193,6 +204,10 @@ func (f *fakeWebHarness) Events() <-chan harness.Event {
 
 func (f *fakeWebHarness) CloseEvents() {
 	close(f.events)
+}
+
+func (f *fakeWebHarness) RunStats() harness.RunStats {
+	return f.stats
 }
 
 func (f *fakeWebHarness) SetPermissionRequester(types.PermissionRequester) {}

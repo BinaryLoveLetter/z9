@@ -334,6 +334,69 @@ func TestRunScheduledGoalResumesSessionAndCompletes(t *testing.T) {
 	}
 }
 
+func TestRunScheduledGoalIteratesUntilOutcomeLimitAndReturnsIncomplete(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "scheduled outcome", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	cfg := &config.Config{
+		WorkingDir:          t.TempDir(),
+		MaxTurns:            3,
+		MaxToolCallsPerTurn: 4,
+		PermissionMode:      types.ModeAcceptEdits,
+	}
+	application := &App{
+		Config:         cfg,
+		DB:             database,
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		ToolRuntime:    &ToolRuntime{},
+		GoalManager:    goal.NewManager(),
+	}
+	application.MultiProvider.Register(appTestProvider{})
+	application.MultiProvider.SetDefault(types.ProviderLocal)
+	g := application.GoalManager.Create("scheduled outcome goal", 1000, 0)
+	if _, err := g.AddStep("collect evidence"); err != nil {
+		t.Fatalf("add step: %v", err)
+	}
+	if err := g.SetOutcome("evidence collected", []goal.RubricItem{{
+		Criterion: "steps_complete", Weight: 1, PassThreshold: 1,
+	}}, 2); err != nil {
+		t.Fatalf("set outcome: %v", err)
+	}
+	g.Pause()
+	if err := application.saveGoal(g, session.ID); err != nil {
+		t.Fatalf("save goal: %v", err)
+	}
+	application.CommandServices = application.buildServiceContext()
+
+	err = application.runScheduledGoal(context.Background(), goal.ScheduledGoal{
+		GoalID:      g.ID,
+		Description: g.Description,
+		Status:      goal.StatusPaused,
+		QueuedAt:    time.Now(),
+	})
+	if err == nil {
+		t.Fatal("scheduler must not report success when the outcome limit is exhausted")
+	}
+	record, err := database.GetGoal(g.ID)
+	if err != nil {
+		t.Fatalf("get goal: %v", err)
+	}
+	if record.Status != string(goal.StatusIncomplete) || record.IterationCount != 2 {
+		t.Fatalf("scheduler did not iterate to the explicit limit: %#v", record)
+	}
+	if record.TurnCount != 2 || record.LastRunID == "" {
+		t.Fatalf("scheduler did not persist authoritative per-run facts: %#v", record)
+	}
+}
+
 func TestGoalSchedulerEnqueueAndConsume(t *testing.T) {
 	manager := goal.NewManager()
 	g := manager.Create("入列测试目标", 1000, time.Hour)
