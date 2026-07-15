@@ -23,6 +23,7 @@ export interface FinalReportData {
     missing?: string[]
   }
   plan_review?: PlanReviewData
+  research_assessment?: ResearchAssessmentData
   validation?: {
     status?: string
     message?: string
@@ -76,6 +77,35 @@ export interface DeliverySummaryData {
   missing_evidence?: string[]
   blocked_reason_groups?: BlockedReasonGroup[]
   recommended_next_action?: string
+}
+
+export interface ResearchCriterionData {
+  passed?: boolean
+  summary?: string
+  gaps?: string[]
+}
+
+export interface ResearchAssessmentData {
+  status?: string
+  profile?: string
+  passed?: boolean
+  submission_found?: boolean
+  target_sample_count?: number
+  observed_sample_count?: number
+  unique_sample_count?: number
+  sample_count?: number
+  source_count?: number
+  evidence_count?: number
+  required_dimension_count?: number
+  completed_dimension_count?: number
+  criteria?: Partial<Record<'coverage' | 'evidence' | 'synthesis' | 'recommendations', ResearchCriterionData>>
+  required_deliverables?: string[]
+  completed_deliverables?: string[]
+  missing_deliverables?: string[]
+  missing_evidence?: string[]
+  gaps?: string[]
+  blockers?: string[]
+  next_action?: string
 }
 
 export interface EditLoopSummaryData {

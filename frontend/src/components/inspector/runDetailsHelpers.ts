@@ -305,6 +305,12 @@ export function validationLabel(status: string | undefined, t: Translate) {
       return t('status.notRun')
     case 'review':
       return t('events.deliveryReview')
+    case 'incomplete':
+      return t('status.incomplete')
+    case 'continuing':
+      return t('status.continuing')
+    case 'blocked':
+      return t('status.blocked')
     default:
       return status || t('status.unknown')
   }
@@ -321,10 +327,12 @@ export function statusColor(status: string | undefined) {
     case 'blocked':
       return 'var(--red)'
     case 'running':
+    case 'continuing':
       return 'var(--accent)'
     case 'skipped':
     case 'pending':
     case 'review':
+    case 'incomplete':
       return 'var(--orange)'
     default:
       return 'var(--text2)'
@@ -383,6 +391,9 @@ export function eventStatusLabel(status: string, t: Translate) {
     case 'skipped': return t('status.skipped')
     case 'not_run': return t('status.notRun')
     case 'pending': return t('status.pending')
+    case 'incomplete': return t('status.incomplete')
+    case 'continuing': return t('status.continuing')
+    case 'blocked': return t('status.blocked')
     default: return status || t('status.unknown')
   }
 }

@@ -6,6 +6,7 @@ import { RunDeliverySummary } from './RunDeliverySummary'
 import { RunEditLoopSummary } from './RunEditLoopSummary'
 import { RunEvidenceTabs } from './RunEvidenceTabs'
 import { RunOutcomeOverview } from './RunOutcomeOverview'
+import { RunResearchAssessment } from './RunResearchAssessment'
 import { RunRetryPolicySummary } from './RunRetryPolicySummary'
 import { RunValidationEvidence } from './RunValidationEvidence'
 import { RunValidationSummary } from './RunValidationSummary'
@@ -134,6 +135,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
           </div>
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
+          <RunResearchAssessment assessment={report?.research_assessment} t={t} />
           <RunEditLoopSummary summary={editLoopSummary} sessionId={sessionId} runId={run.runId} t={t} />
           <RunRecoveryPlan summary={recoveryPlan} t={t} />
           <RunOutcomeOverview
@@ -283,8 +285,10 @@ function statusIcon(status: string) {
     case 'passed':
       return <CheckCircle2 size={13} style={{ color: 'var(--green)' }} />
     case 'failed':
+    case 'blocked':
       return <XCircle size={13} style={{ color: 'var(--red)' }} />
     case 'retrying':
+    case 'incomplete':
       return <RotateCcw size={13} style={{ color: 'var(--orange)' }} />
     default:
       return <Activity size={13} style={{ color: 'var(--accent)' }} />
@@ -304,6 +308,9 @@ function statusLabel(status: string, t: Translate) {
     case 'skipped': return t('status.skipped')
     case 'not_run': return t('status.notRun')
     case 'pending': return t('status.pending')
+    case 'incomplete': return t('status.incomplete')
+    case 'continuing': return t('status.continuing')
+    case 'blocked': return t('status.blocked')
     default: return status || t('status.unknown')
   }
 }
@@ -327,10 +334,14 @@ function statusColor(status: string) {
       return 'var(--green)'
     case 'failed':
     case 'aborted':
+    case 'blocked':
       return 'var(--red)'
     case 'retrying':
     case 'skipped':
+    case 'incomplete':
       return 'var(--orange)'
+    case 'continuing':
+      return 'var(--accent)'
     default:
       return 'var(--text2)'
   }

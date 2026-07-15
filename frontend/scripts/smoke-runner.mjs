@@ -1102,8 +1102,8 @@ async function assertRunDetails(page) {
   await clickVisibleButton(page, '打开 Run Details 查看完整任务证据')
 
   step('assert run details text')
-  await assertRestoredResearchRunCard(page)
   await expectVisibleText(page, '交付摘要')
+  await assertRestoredResearchRunCard(page)
   await expectVisibleText(page, '编辑闭环')
   await expectVisibleText(page, 'git restore --worktree')
   await expectVisibleText(page, '本轮结论')
@@ -1143,6 +1143,9 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'review denied files before provider setup')
   await expectVisibleText(page, 'sensitive path is excluded')
   await expectVisibleText(page, '证据详情')
+  if (process.env.ALARIC_SMOKE_SCREENSHOT) {
+    await page.screenshot({ path: process.env.ALARIC_SMOKE_SCREENSHOT, fullPage: true })
+  }
   const elapsed = performance.now() - started
   if (elapsed > 2500) {
     throw new Error(`run details first paint too slow: ${elapsed.toFixed(1)}ms > 2500ms`)
@@ -1177,8 +1180,8 @@ async function assertRestoredResearchRunCard(page) {
   const continuingBadge = page.getByText('继续执行中', { exact: true }).first()
   const incompleteColor = await incompleteBadge.evaluate((node) => getComputedStyle(node).color).catch(() => '')
   const continuingColor = await continuingBadge.evaluate((node) => getComputedStyle(node).color).catch(() => '')
-  const expectedIncompleteColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--orange').trim())
-  const expectedContinuingColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())
+  const expectedIncompleteColor = await resolvedThemeColor(page, '--orange')
+  const expectedContinuingColor = await resolvedThemeColor(page, '--accent')
   const colorMismatches = []
   if (incompleteColor && expectedIncompleteColor && incompleteColor !== expectedIncompleteColor) {
     colorMismatches.push(`incomplete=${incompleteColor}, expected=${expectedIncompleteColor}`)
@@ -1190,6 +1193,19 @@ async function assertRestoredResearchRunCard(page) {
   if (colorMismatches.length > 0) {
     throw new Error(`restored research RunCard contract colors=${JSON.stringify(colorMismatches)}`)
   }
+}
+
+async function resolvedThemeColor(page, variable) {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${name})`
+    probe.style.position = 'fixed'
+    probe.style.pointerEvents = 'none'
+    document.body.appendChild(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  }, variable)
 }
 
 async function assertRetryPolicyDetails(page) {

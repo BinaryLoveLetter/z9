@@ -45,14 +45,16 @@ describe('statusColor', () => {
     expect(statusColor('blocked')).toBe('var(--red)')
   })
 
-  it('returns accent for running', () => {
+  it('returns accent for running and continuing', () => {
     expect(statusColor('running')).toBe('var(--accent)')
+    expect(statusColor('continuing')).toBe('var(--accent)')
   })
 
   it('returns orange for skipped/pending/review', () => {
     expect(statusColor('skipped')).toBe('var(--orange)')
     expect(statusColor('pending')).toBe('var(--orange)')
     expect(statusColor('review')).toBe('var(--orange)')
+    expect(statusColor('incomplete')).toBe('var(--orange)')
   })
 
   it('returns text2 for unknown/empty', () => {
@@ -70,6 +72,9 @@ describe('validationLabel', () => {
     expect(validationLabel('skipped', t)).toBe('status.skipped')
     expect(validationLabel('pending', t)).toBe('status.pending')
     expect(validationLabel('running', t)).toBe('status.running')
+    expect(validationLabel('continuing', t)).toBe('status.continuing')
+    expect(validationLabel('incomplete', t)).toBe('status.incomplete')
+    expect(validationLabel('blocked', t)).toBe('status.blocked')
   })
 
   it('returns raw status for unknown values', () => {
