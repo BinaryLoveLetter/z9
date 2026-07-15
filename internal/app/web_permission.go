@@ -251,8 +251,10 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 
 func webPermissionKey(data types.PermissionRequestData) string {
 	payload := map[string]any{
-		"tool":  data.ToolName,
-		"input": data.Input,
+		"tool":   data.ToolName,
+		"input":  data.Input,
+		"reason": data.Reason,
+		"rule":   data.Rule,
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {

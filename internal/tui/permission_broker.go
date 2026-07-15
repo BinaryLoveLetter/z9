@@ -188,8 +188,10 @@ func deniedPermissionDecision(reason string) types.PermissionDecision {
 
 func permissionRequestKey(data types.PermissionRequestData) string {
 	payload := map[string]any{
-		"tool":  data.ToolName,
-		"input": data.Input,
+		"tool":   data.ToolName,
+		"input":  data.Input,
+		"reason": data.Reason,
+		"rule":   data.Rule,
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 func TestSaveMCPConfigsUsesConfiguredWorkingDir(t *testing.T) {
 	configDir := t.TempDir()
 	servicesDir := t.TempDir()
+	inheritEnv := false
 	cfg := &config.Config{WorkingDir: configDir}
 	srv := &webServer{app: &App{
 		Config:          cfg,
@@ -23,7 +24,13 @@ func TestSaveMCPConfigsUsesConfiguredWorkingDir(t *testing.T) {
 	}}
 
 	err := srv.saveMCPConfigs(map[string]mcpServerRequest{
-		"demo": {Name: "demo", Command: "demo-mcp"},
+		"demo": {
+			Name:           "demo",
+			Command:        "demo-mcp",
+			StdioFraming:   config.MCPStdioFramingJSONL,
+			StartupTimeout: "30s",
+			InheritEnv:     &inheritEnv,
+		},
 	})
 
 	if err != nil {
@@ -37,16 +44,25 @@ func TestSaveMCPConfigsUsesConfiguredWorkingDir(t *testing.T) {
 	if _, err := os.Stat(configPath); !os.IsNotExist(err) {
 		t.Fatalf("MCP config should not be written under app config dir, stat err=%v", err)
 	}
-	if cfg.MCPServers["demo"].Command != "demo-mcp" {
+	server := cfg.MCPServers["demo"]
+	if server.Command != "demo-mcp" || server.StdioFraming != config.MCPStdioFramingJSONL || server.StartupTimeout != "30s" || server.InheritEnv == nil || *server.InheritEnv {
 		t.Fatalf("config MCP server was not updated: %#v", cfg.MCPServers)
 	}
 }
 
 func TestHandleMCPListUsesEffectiveConfigWhenAppConfigMissing(t *testing.T) {
 	enabled := true
+	inheritEnv := false
 	srv := &webServer{
 		cfg: &config.Config{MCPServers: map[string]config.MCPServerConfig{
-			"demo": {Command: "demo-mcp", Args: []string{"--stdio"}, Enabled: &enabled},
+			"demo": {
+				Command:        "demo-mcp",
+				Args:           []string{"--stdio"},
+				Enabled:        &enabled,
+				StdioFraming:   config.MCPStdioFramingJSONL,
+				StartupTimeout: "30s",
+				InheritEnv:     &inheritEnv,
+			},
 		}},
 		app: &App{},
 	}
@@ -65,8 +81,42 @@ func TestHandleMCPListUsesEffectiveConfigWhenAppConfigMissing(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	server, ok := got.Servers["demo"]
-	if !ok || server.Command != "demo-mcp" || len(server.Args) != 1 || server.Args[0] != "--stdio" || server.Enabled == nil || !*server.Enabled {
+	if !ok || server.Command != "demo-mcp" || len(server.Args) != 1 || server.Args[0] != "--stdio" || server.Enabled == nil || !*server.Enabled || server.StdioFraming != config.MCPStdioFramingJSONL || server.StartupTimeout != "30s" || server.InheritEnv == nil || *server.InheritEnv {
 		t.Fatalf("unexpected MCP list response: %#v", got.Servers)
+	}
+}
+
+func TestHandleMCPUpdatePreservesRuntimeOptionsWhenOmitted(t *testing.T) {
+	workingDir := t.TempDir()
+	enabled := false
+	inheritEnv := false
+	cfg := &config.Config{
+		WorkingDir: workingDir,
+		MCPServers: map[string]config.MCPServerConfig{
+			"demo": {
+				Command:        "demo-mcp",
+				Enabled:        &enabled,
+				StdioFraming:   config.MCPStdioFramingJSONL,
+				StartupTimeout: "30s",
+				InheritEnv:     &inheritEnv,
+			},
+		},
+	}
+	srv := &webServer{app: &App{
+		Config:          cfg,
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/api/mcp/update", strings.NewReader(`{"name":"demo","command":"updated-mcp","enabled":false}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleMCPManage(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	server := cfg.MCPServers["demo"]
+	if server.Command != "updated-mcp" || server.StdioFraming != config.MCPStdioFramingJSONL || server.StartupTimeout != "30s" || server.InheritEnv == nil || *server.InheritEnv {
+		t.Fatalf("MCP runtime options were not preserved: %#v", server)
 	}
 }
 

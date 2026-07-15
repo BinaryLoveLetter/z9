@@ -179,6 +179,39 @@ func TestExecuteTool_RedactsPermissionAndHookMessages(t *testing.T) {
 	if !strings.Contains(hookResult.Error, "redacted") {
 		t.Fatalf("hook denial should include redacted marker, got %q", hookResult.Error)
 	}
+
+	combinedRuntime := &recordingRuntime{
+		preDecision:     types.HookDecision{Outcome: "ask", Message: "hook approval password=demo"},
+		requestDecision: types.PermissionDecision{Behavior: "deny", Reason: "user denied"},
+	}
+	combinedResult, err := ExecuteTool(context.Background(), NewWriteTool(root), map[string]any{
+		"file_path": "combined-ask.txt",
+		"content":   "safe",
+	}, types.ToolContext{
+		Runtime: combinedRuntime,
+		PermChecker: fixedPermissionChecker{decision: types.PermissionDecision{
+			Behavior: "ask",
+			Reason:   "tool approval token=demo-value",
+			Rule:     "write token=demo-value",
+		}},
+	})
+	if err != nil {
+		t.Fatalf("combined ask ExecuteTool returned unexpected error: %v", err)
+	}
+	if !combinedResult.IsError || combinedRuntime.requestCalls != 1 {
+		t.Fatalf("combined ask should produce one denied approval, result=%#v calls=%d", combinedResult, combinedRuntime.requestCalls)
+	}
+	for label, text := range map[string]string{
+		"combined reason": combinedRuntime.lastRequest.Reason,
+		"combined rule":   combinedRuntime.lastRequest.Rule,
+	} {
+		if strings.Contains(text, "demo-value") || strings.Contains(text, "password=demo") {
+			t.Fatalf("%s leaked sensitive approval text: %q", label, text)
+		}
+		if !strings.Contains(text, "redacted") {
+			t.Fatalf("%s should include redacted marker, got %q", label, text)
+		}
+	}
 }
 
 func TestExecuteTool_GenericRuntimeInputRedactsSensitiveShapes(t *testing.T) {
@@ -267,6 +300,70 @@ func TestExecuteTool_AskRuntimeAllowExecutes(t *testing.T) {
 	}
 	if string(content) != "approved" {
 		t.Fatalf("unexpected file content: %q", content)
+	}
+}
+
+func TestExecuteTool_DoubleAskMergesIntoSingleApproval(t *testing.T) {
+	root := t.TempDir()
+	runtime := &recordingRuntime{
+		preDecision:     types.HookDecision{Outcome: "ask", Message: "sensitive path requires approval"},
+		requestDecision: types.PermissionDecision{Behavior: "allow", Reason: "approved"},
+	}
+
+	result, err := ExecuteTool(context.Background(), NewWriteTool(root), map[string]any{
+		"file_path": "approved-once.txt",
+		"content":   "approved",
+	}, types.ToolContext{
+		Runtime:     runtime,
+		Permissions: &types.PermissionContext{Mode: types.ModeDefault},
+	})
+	if err != nil {
+		t.Fatalf("ExecuteTool returned unexpected error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("approved tool call should succeed, got %#v", result)
+	}
+	if runtime.requestCalls != 1 {
+		t.Fatalf("tool and pre-tool asks should produce one combined prompt, got %d requests", runtime.requestCalls)
+	}
+	for _, expected := range []string{"no matching permission rule", "sensitive path requires approval"} {
+		if !strings.Contains(runtime.lastRequest.Reason, expected) {
+			t.Fatalf("combined approval reason %q does not contain %q", runtime.lastRequest.Reason, expected)
+		}
+	}
+	if got := fmt.Sprintf("%v", runtime.lastRequest.Input["content"]); !strings.HasPrefix(got, "<redacted") {
+		t.Fatalf("combined approval must keep tool input redacted, got %q", got)
+	}
+	if runtime.preCalls != 1 || runtime.postCalls != 1 {
+		t.Fatalf("expected normal hook lifecycle, got pre=%d post=%d", runtime.preCalls, runtime.postCalls)
+	}
+}
+
+func TestExecuteTool_HookDenyBlocksBeforeInteractiveApproval(t *testing.T) {
+	root := t.TempDir()
+	runtime := &recordingRuntime{
+		preDecision:     types.HookDecision{Outcome: "deny", Message: "hook policy denied this write"},
+		requestDecision: types.PermissionDecision{Behavior: "allow", Reason: "unexpected approval"},
+	}
+
+	result, err := ExecuteTool(context.Background(), NewWriteTool(root), map[string]any{
+		"file_path": "blocked-by-hook.txt",
+		"content":   "must not be written",
+	}, types.ToolContext{
+		Runtime:     runtime,
+		Permissions: &types.PermissionContext{Mode: types.ModeDefault},
+	})
+	if err != nil {
+		t.Fatalf("ExecuteTool returned unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "hook policy denied this write") {
+		t.Fatalf("hook deny should block the tool call, got %#v", result)
+	}
+	if runtime.requestCalls != 0 {
+		t.Fatalf("hook deny must win before interactive approval, got %d requests", runtime.requestCalls)
+	}
+	if _, statErr := os.Stat(filepath.Join(root, "blocked-by-hook.txt")); !os.IsNotExist(statErr) {
+		t.Fatalf("hook-denied write should not create a file, stat error: %v", statErr)
 	}
 }
 
@@ -376,6 +473,65 @@ func TestSafeToolRuntimeInput_RedactsBrowserAndDesktopFields(t *testing.T) {
 	}
 	if gotInput := fmt.Sprintf("%v", desktopInput); strings.Contains(gotInput, "private") {
 		t.Fatalf("desktop runtime input leaked sensitive text: %q", gotInput)
+	}
+}
+
+func TestSafeToolRuntimeInput_RemoteBrowserNavigateKeepsOnlyHTTPOrigin(t *testing.T) {
+	tests := []struct {
+		name    string
+		rawURL  string
+		wantURL string
+	}{
+		{
+			name:    "creator origin with port",
+			rawURL:  "https://creator.douyin.com:8443/private/account?session=private-token#details",
+			wantURL: "https://creator.douyin.com:8443",
+		},
+		{
+			name:    "public origin",
+			rawURL:  "https://www.douyin.com/private/video?source=another-token#comments",
+			wantURL: "https://www.douyin.com",
+		},
+	}
+
+	origins := make([]string, 0, len(tests))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			safe := safeToolRuntimeInput("mcp_playwright_browser_navigate", map[string]any{
+				"url":          tt.rawURL,
+				"private_note": "token=must-not-leak",
+			})
+			if len(safe) != 1 {
+				t.Fatalf("remote browser navigate approval input should keep only URL origin, got %#v", safe)
+			}
+			gotURL := fmt.Sprintf("%v", safe["url"])
+			if gotURL != tt.wantURL {
+				t.Fatalf("remote browser navigate URL = %q, want %q", gotURL, tt.wantURL)
+			}
+			for _, forbidden := range []string{"private", "token", "session", "source", "account", "video", "details", "comments"} {
+				if strings.Contains(fmt.Sprintf("%v", safe), forbidden) {
+					t.Fatalf("remote browser navigate approval input leaked %q: %#v", forbidden, safe)
+				}
+			}
+			origins = append(origins, gotURL)
+		})
+	}
+	if len(origins) != 2 || origins[0] == origins[1] {
+		t.Fatalf("different navigation origins must produce different approval inputs, got %v", origins)
+	}
+
+	invalid := safeToolRuntimeInput("mcp_playwright_browser_navigate", map[string]any{
+		"url": "file:///C:/private/token.txt",
+	})
+	if gotURL := fmt.Sprintf("%v", invalid["url"]); gotURL != "<redacted>" {
+		t.Fatalf("non-HTTP remote browser target should stay redacted, got %q", gotURL)
+	}
+
+	otherMCP := safeToolRuntimeInput("mcp_playwright_browser_click", map[string]any{
+		"ref": "private-button",
+	})
+	if len(otherMCP) != 1 || otherMCP["arguments"] != "<redacted>" {
+		t.Fatalf("non-navigation MCP input should remain fully redacted, got %#v", otherMCP)
 	}
 }
 
@@ -1099,8 +1255,8 @@ func TestExecuteTool_AskRuntimeDenyBlocksExecution(t *testing.T) {
 	if !result.IsError || !strings.Contains(result.Error, "not approved") {
 		t.Fatalf("expected denial error, got %#v", result)
 	}
-	if runtime.preCalls != 0 || runtime.postCalls != 0 {
-		t.Fatalf("hooks should not run after permission denial, got pre=%d post=%d", runtime.preCalls, runtime.postCalls)
+	if runtime.requestCalls != 1 || runtime.preCalls != 1 || runtime.postCalls != 0 {
+		t.Fatalf("pre-hook should run before the denied approval and post-hook must not run, got request=%d pre=%d post=%d", runtime.requestCalls, runtime.preCalls, runtime.postCalls)
 	}
 	if _, err := os.Stat(root + "/denied.txt"); !os.IsNotExist(err) {
 		t.Fatalf("write should not have happened, stat error: %v", err)

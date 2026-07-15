@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/models"
 	"github.com/alaric-ai/alaric/internal/provider"
@@ -140,14 +141,25 @@ type SkillsConfig struct {
 	Roots []string `json:"roots,omitempty" toml:"roots"`
 }
 
+const (
+	MCPStdioFramingJSONL         = "jsonl"
+	MCPStdioFramingContentLength = "content_length"
+
+	DefaultMCPServerStartupTimeout = 10 * time.Second
+	MaxMCPServerStartupTimeout     = 60 * time.Second
+)
+
 // MCPServerConfig 是 .alaric.toml 中的 MCP server 配置。
 type MCPServerConfig struct {
-	Command string            `json:"command" toml:"command"`
-	Args    []string          `json:"args,omitempty" toml:"args"`
-	Env     map[string]string `json:"env,omitempty" toml:"env"`
-	URL     string            `json:"url,omitempty" toml:"url"`
-	Headers map[string]string `json:"headers,omitempty" toml:"headers"`
-	Enabled *bool             `json:"enabled,omitempty" toml:"enabled"`
+	Command        string            `json:"command" toml:"command"`
+	Args           []string          `json:"args,omitempty" toml:"args"`
+	Env            map[string]string `json:"env,omitempty" toml:"env"`
+	URL            string            `json:"url,omitempty" toml:"url"`
+	Headers        map[string]string `json:"headers,omitempty" toml:"headers"`
+	Enabled        *bool             `json:"enabled,omitempty" toml:"enabled"`
+	StdioFraming   string            `json:"stdio_framing,omitempty" toml:"stdio_framing"`
+	StartupTimeout string            `json:"startup_timeout,omitempty" toml:"startup_timeout"`
+	InheritEnv     *bool             `json:"inherit_env,omitempty" toml:"inherit_env"`
 }
 
 // LSPConfig 是 .alaric.toml 中的 LSP 配置。

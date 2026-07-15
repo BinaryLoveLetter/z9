@@ -2,6 +2,7 @@ package harness
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -249,5 +250,46 @@ func TestBuildToolDefs_Empty(t *testing.T) {
 	result := h.buildToolDefs()
 	if result == nil {
 		t.Error("expected non-nil empty slice")
+	}
+}
+
+func TestBuildToolDefs_KeepsUnusedMCPToolsDiscoverableAfterThirdTurn(t *testing.T) {
+	toolNames := []string{
+		"bash",
+		"edit",
+		"grep",
+		"mcp_playwright_browser_navigate",
+		"mcp_playwright_browser_snapshot",
+		"read",
+		"write",
+	}
+	registeredTools := make([]tools.Tool, 0, len(toolNames))
+	for _, name := range toolNames {
+		registeredTools = append(registeredTools, stubHarnessTool{
+			BaseTool: tools.NewBaseTool(name, name, true, true, nil),
+		})
+	}
+
+	h := &Harness{state: &State{
+		Tools:     registeredTools,
+		TurnCount: 4,
+	}}
+
+	defs := h.buildToolDefs()
+	gotNames := make([]string, 0, len(defs))
+	for _, def := range defs {
+		gotNames = append(gotNames, def.Name)
+	}
+
+	for _, want := range []string{
+		"mcp_playwright_browser_navigate",
+		"mcp_playwright_browser_snapshot",
+	} {
+		if !slices.Contains(gotNames, want) {
+			t.Fatalf("MCP tool %q disappeared after the third turn: got %v", want, gotNames)
+		}
+	}
+	if slices.Contains(gotNames, "grep") {
+		t.Fatalf("unused non-core tool should still be pruned after the third turn: got %v", gotNames)
 	}
 }

@@ -9,6 +9,30 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
+func TestPermissionRequestKeyIncludesApprovalScope(t *testing.T) {
+	base := types.PermissionRequestData{
+		ToolName: "bash",
+		Input:    map[string]any{"command": "go test ./..."},
+		Reason:   "tool permission: command requires confirmation",
+		Rule:     "bash:go test *",
+	}
+	hookAsk := base
+	hookAsk.Reason += "; pre-tool hook: repository policy requires approval"
+	differentRule := base
+	differentRule.Rule = "bash:go *"
+
+	baseKey := permissionRequestKey(base)
+	if baseKey == permissionRequestKey(hookAsk) {
+		t.Fatal("a newly added hook ask must not reuse an earlier session approval")
+	}
+	if baseKey == permissionRequestKey(differentRule) {
+		t.Fatal("a different permission rule must not reuse an earlier session approval")
+	}
+	if baseKey != permissionRequestKey(base) {
+		t.Fatal("the same approval scope should produce a stable key")
+	}
+}
+
 func TestPermissionBroker_RequestPermissionReturnsUserDecision(t *testing.T) {
 	broker := NewPermissionBroker()
 	notifyCh := make(chan struct{}, 1)

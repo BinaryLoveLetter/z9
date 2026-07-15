@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,7 @@ type Client struct {
 	done        chan struct{}
 	readErr     error
 	initialized bool
+	framing     string
 	serverInfo  *ServerInfo
 	tools       []ToolDef
 	resources   []Resource
@@ -53,6 +55,12 @@ type ClientConfig struct {
 	Command string
 	Args    []string
 	Env     map[string]string
+	// Framing selects the stdio message framing. JSONL is the MCP standard and
+	// the default; content_length is retained for legacy Alaric servers.
+	Framing string
+	// InheritEnv defaults to false. Only an explicit true inherits the complete
+	// parent environment; otherwise a small platform allowlist is inherited.
+	InheritEnv *bool
 }
 
 // NewClient 创建 MCP 客户端
@@ -60,12 +68,20 @@ func NewClient(cfg ClientConfig) *Client {
 	return &Client{
 		name:    cfg.Command,
 		info:    ClientInfo{Name: cfg.Name, Version: cfg.Version},
+		framing: normalizeClientStdioFraming(cfg.Framing),
 		pending: make(map[int]chan *Response),
 		done:    make(chan struct{}),
 	}
 }
 
 const mcpClientCommandWaitDelay = 500 * time.Millisecond
+
+const maxMCPJSONLMessageBytes = 16 * 1024 * 1024
+
+const (
+	stdioFramingJSONL         = "jsonl"
+	stdioFramingContentLength = "content_length"
+)
 
 // ============================================================================
 // Connect — 启动子进程并初始化
@@ -74,7 +90,9 @@ const mcpClientCommandWaitDelay = 500 * time.Millisecond
 // Connect 启动 MCP 服务进程并握手
 func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	c.cmd = exec.Command(cfg.Command, cfg.Args...) // #nosec G204 -- MCP server command is explicit user configuration and is executed without a shell.
-	c.cmd.Env = mcpClientCommandEnv(c.cmd.Environ(), cfg.Env)
+	c.framing = normalizeClientStdioFraming(cfg.Framing)
+	baseEnv := inheritedMCPClientCommandEnv(c.cmd.Environ(), cfg.InheritEnv)
+	c.cmd.Env = mcpClientCommandEnv(baseEnv, cfg.Env)
 	c.cmd.WaitDelay = mcpClientCommandWaitDelay
 
 	var err error
@@ -138,20 +156,36 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 		return fmt.Errorf("send initialized notification: %w", err)
 	}
 
+	handleDiscoveryError := func(capability string, err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			c.initialized = false
+			_ = c.killAndWait()
+			return fmt.Errorf("MCP %s discovery failed: %w", capability, ctxErr)
+		}
+		slog.Warn("refresh MCP capability failed", "name", c.name, "capability", capability, "error", err)
+		return nil
+	}
+
 	// 获取工具列表
 	if initResult.Capabilities.Tools != nil {
 		if err := c.refreshTools(ctx); err != nil {
-			slog.Warn("refresh MCP tools failed", "name", c.name, "error", err)
+			if err := handleDiscoveryError("tools", err); err != nil {
+				return err
+			}
 		}
 	}
 	if initResult.Capabilities.Resources != nil {
 		if err := c.refreshResources(ctx); err != nil {
-			slog.Warn("refresh MCP resources failed", "name", c.name, "error", err)
+			if err := handleDiscoveryError("resources", err); err != nil {
+				return err
+			}
 		}
 	}
 	if initResult.Capabilities.Prompts != nil {
 		if err := c.refreshPrompts(ctx); err != nil {
-			slog.Warn("refresh MCP prompts failed", "name", c.name, "error", err)
+			if err := handleDiscoveryError("prompts", err); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -178,6 +212,48 @@ func mcpClientCommandEnv(base []string, extra map[string]string) []string {
 		env = upsertMCPClientCommandEnv(env, key, value)
 	}
 	return env
+}
+
+func inheritedMCPClientCommandEnv(base []string, inheritEnv *bool) []string {
+	if inheritEnv != nil && *inheritEnv {
+		return append([]string(nil), base...)
+	}
+	restricted := make([]string, 0, len(base))
+	for _, item := range base {
+		key, _, ok := strings.Cut(item, "=")
+		if !ok || !isAllowedMCPInheritedEnv(key) {
+			continue
+		}
+		restricted = append(restricted, item)
+	}
+	return restricted
+}
+
+func isAllowedMCPInheritedEnv(key string) bool {
+	if runtime.GOOS == "windows" {
+		switch strings.ToUpper(strings.TrimSpace(key)) {
+		case "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP",
+			"USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "PROGRAMFILES",
+			"PROGRAMFILES(X86)", "PROGRAMDATA":
+			return true
+		default:
+			return false
+		}
+	}
+	key = strings.TrimSpace(key)
+	switch key {
+	case "PATH", "HOME", "TMPDIR", "LANG":
+		return true
+	default:
+		return strings.HasPrefix(key, "LC_")
+	}
+}
+
+func normalizeClientStdioFraming(value string) string {
+	if strings.EqualFold(strings.TrimSpace(value), stdioFramingContentLength) {
+		return stdioFramingContentLength
+	}
+	return stdioFramingJSONL
 }
 
 func upsertMCPClientCommandEnv(env []string, key, value string) []string {
@@ -334,16 +410,10 @@ func (c *Client) sendRequest(ctx context.Context, method string, params any) (js
 
 	// 写入请求（使用 writeMu 保护并发写入）
 	c.writeMu.Lock()
-	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))
-	if _, err := c.stdin.Write([]byte(header)); err != nil {
+	if err := writeClientMessage(c.stdin, body, c.framing); err != nil {
 		c.writeMu.Unlock()
 		c.removePending(id)
 		return nil, fmt.Errorf("写入请求失败: %w", err)
-	}
-	if _, err := c.stdin.Write(body); err != nil {
-		c.writeMu.Unlock()
-		c.removePending(id)
-		return nil, fmt.Errorf("写入请求体失败: %w", err)
 	}
 	c.writeMu.Unlock()
 
@@ -375,7 +445,7 @@ func (c *Client) removePending(id int) {
 // readLoop 后台持续读取服务端消息并分发到对应的 pending channel
 func (c *Client) readLoop() {
 	for {
-		raw, err := readMessage(c.stdout)
+		raw, err := readClientMessage(c.stdout, c.framing)
 		if err != nil {
 			if err == io.EOF {
 				c.closeDone(fmt.Errorf("MCP connection closed"))
@@ -435,6 +505,9 @@ func (c *Client) closeDone(err error) {
 }
 
 func (c *Client) sendNotification(ctx context.Context, method string, params any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	notif := Notification{
 		JSONRPC: "2.0",
 		Method:  method,
@@ -447,11 +520,74 @@ func (c *Client) sendNotification(ctx context.Context, method string, params any
 	body, _ := json.Marshal(notif)
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))
-	if _, err := c.stdin.Write([]byte(header)); err != nil {
+	return writeClientMessage(c.stdin, body, c.framing)
+}
+
+func readClientMessage(reader *bufio.Reader, framing string) ([]byte, error) {
+	if normalizeClientStdioFraming(framing) == stdioFramingContentLength {
+		return readMessage(reader)
+	}
+	for {
+		message, err := readJSONLMessage(reader)
+		if err != nil {
+			return nil, err
+		}
+		if len(message) > 0 {
+			return message, nil
+		}
+	}
+}
+
+func readJSONLMessage(reader *bufio.Reader) ([]byte, error) {
+	message := make([]byte, 0, 4096)
+	for {
+		fragment, err := reader.ReadSlice('\n')
+		if len(message)+len(fragment) > maxMCPJSONLMessageBytes {
+			return nil, fmt.Errorf("MCP JSONL message exceeds %d bytes", maxMCPJSONLMessageBytes)
+		}
+		message = append(message, fragment...)
+		switch err {
+		case nil:
+			return bytesTrimLineEnding(message), nil
+		case bufio.ErrBufferFull:
+			continue
+		case io.EOF:
+			if len(message) == 0 {
+				return nil, io.EOF
+			}
+			return bytesTrimLineEnding(message), nil
+		default:
+			return nil, err
+		}
+	}
+}
+
+func bytesTrimLineEnding(message []byte) []byte {
+	message = bytesTrimSuffix(message, '\n')
+	message = bytesTrimSuffix(message, '\r')
+	return message
+}
+
+func bytesTrimSuffix(message []byte, suffix byte) []byte {
+	if len(message) > 0 && message[len(message)-1] == suffix {
+		return message[:len(message)-1]
+	}
+	return message
+}
+
+func writeClientMessage(writer io.Writer, body []byte, framing string) error {
+	if normalizeClientStdioFraming(framing) == stdioFramingContentLength {
+		header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))
+		if _, err := writer.Write([]byte(header)); err != nil {
+			return err
+		}
+		_, err := writer.Write(body)
 		return err
 	}
-	_, err := c.stdin.Write(body)
+	payload := make([]byte, len(body)+1)
+	copy(payload, body)
+	payload[len(body)] = '\n'
+	_, err := writer.Write(payload)
 	return err
 }
 

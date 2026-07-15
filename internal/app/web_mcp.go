@@ -64,13 +64,16 @@ func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
 }
 
 type mcpServerRequest struct {
-	Name    string            `json:"name"`
-	URL     string            `json:"url,omitempty"`
-	Command string            `json:"command,omitempty"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Enabled *bool             `json:"enabled,omitempty"`
+	Name           string            `json:"name"`
+	URL            string            `json:"url,omitempty"`
+	Command        string            `json:"command,omitempty"`
+	Args           []string          `json:"args,omitempty"`
+	Env            map[string]string `json:"env,omitempty"`
+	Headers        map[string]string `json:"headers,omitempty"`
+	Enabled        *bool             `json:"enabled,omitempty"`
+	StdioFraming   string            `json:"stdio_framing,omitempty"`
+	StartupTimeout string            `json:"startup_timeout,omitempty"`
+	InheritEnv     *bool             `json:"inherit_env,omitempty"`
 }
 
 func (s *webServer) handleMCPList(w http.ResponseWriter, _ *http.Request) {
@@ -107,13 +110,16 @@ func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	servers[req.Name] = mcpServerRequest{
-		Name:    req.Name,
-		URL:     req.URL,
-		Command: req.Command,
-		Args:    req.Args,
-		Env:     req.Env,
-		Headers: req.Headers,
-		Enabled: req.Enabled,
+		Name:           req.Name,
+		URL:            req.URL,
+		Command:        req.Command,
+		Args:           req.Args,
+		Env:            req.Env,
+		Headers:        req.Headers,
+		Enabled:        req.Enabled,
+		StdioFraming:   req.StdioFraming,
+		StartupTimeout: req.StartupTimeout,
+		InheritEnv:     req.InheritEnv,
 	}
 	if err := s.saveMCPConfigs(servers); err != nil {
 		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
@@ -134,19 +140,32 @@ func (s *webServer) handleMCPUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	servers := s.getMCPConfigs()
-	if _, exists := servers[req.Name]; !exists {
+	existing, exists := servers[req.Name]
+	if !exists {
 		webJSONError(w, http.StatusNotFound, "server not found")
 		return
 	}
+	if req.StdioFraming == "" {
+		req.StdioFraming = existing.StdioFraming
+	}
+	if req.StartupTimeout == "" {
+		req.StartupTimeout = existing.StartupTimeout
+	}
+	if req.InheritEnv == nil {
+		req.InheritEnv = existing.InheritEnv
+	}
 
 	servers[req.Name] = mcpServerRequest{
-		Name:    req.Name,
-		URL:     req.URL,
-		Command: req.Command,
-		Args:    req.Args,
-		Env:     req.Env,
-		Headers: req.Headers,
-		Enabled: req.Enabled,
+		Name:           req.Name,
+		URL:            req.URL,
+		Command:        req.Command,
+		Args:           req.Args,
+		Env:            req.Env,
+		Headers:        req.Headers,
+		Enabled:        req.Enabled,
+		StdioFraming:   req.StdioFraming,
+		StartupTimeout: req.StartupTimeout,
+		InheritEnv:     req.InheritEnv,
 	}
 	if err := s.saveMCPConfigs(servers); err != nil {
 		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
@@ -222,13 +241,16 @@ func (s *webServer) getMCPConfigs() map[string]mcpServerRequest {
 	}
 	for name, serverCfg := range cfg.MCPServers {
 		servers[name] = mcpServerRequest{
-			Name:    name,
-			URL:     serverCfg.URL,
-			Command: serverCfg.Command,
-			Args:    serverCfg.Args,
-			Env:     serverCfg.Env,
-			Headers: serverCfg.Headers,
-			Enabled: serverCfg.Enabled,
+			Name:           name,
+			URL:            serverCfg.URL,
+			Command:        serverCfg.Command,
+			Args:           serverCfg.Args,
+			Env:            serverCfg.Env,
+			Headers:        serverCfg.Headers,
+			Enabled:        serverCfg.Enabled,
+			StdioFraming:   serverCfg.StdioFraming,
+			StartupTimeout: serverCfg.StartupTimeout,
+			InheritEnv:     serverCfg.InheritEnv,
 		}
 	}
 	return servers
@@ -242,12 +264,15 @@ func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
 	mcpServers := make(map[string]config.MCPServerConfig)
 	for name, srv := range servers {
 		mcpServers[name] = config.MCPServerConfig{
-			Command: srv.Command,
-			Args:    srv.Args,
-			Env:     srv.Env,
-			URL:     srv.URL,
-			Headers: srv.Headers,
-			Enabled: srv.Enabled,
+			Command:        srv.Command,
+			Args:           srv.Args,
+			Env:            srv.Env,
+			URL:            srv.URL,
+			Headers:        srv.Headers,
+			Enabled:        srv.Enabled,
+			StdioFraming:   srv.StdioFraming,
+			StartupTimeout: srv.StartupTimeout,
+			InheritEnv:     srv.InheritEnv,
 		}
 	}
 	s.app.Config.MCPServers = mcpServers

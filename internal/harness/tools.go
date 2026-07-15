@@ -405,7 +405,7 @@ func safeToolCallSummary(call types.ToolCall, limit int) string {
 // - 助手文本: 超过 300 字符则截断
 // - 工具调用: 折叠为 1 行（工具名 + 关键参数）
 // - 工具结果: 提取关键行（错误、文件路径、测试结果）
-// buildToolDefs 智能工具分发：长对话时只发送核心工具 + 最近使用过的工具
+// buildToolDefs 智能工具分发：长对话时发送核心工具、MCP 工具和最近使用过的工具
 // 短对话或前 3 轮发送全部工具，保证模型有完整的工具上下文
 func (h *Harness) buildToolDefs() []tools.ToolDef {
 	allTools := h.state.Tools
@@ -453,7 +453,7 @@ func (h *Harness) buildToolDefs() []tools.ToolDef {
 	var defs []tools.ToolDef
 	for _, t := range allTools {
 		name := t.Info().Name
-		if coreTools[name] || recentTools[name] {
+		if coreTools[name] || strings.HasPrefix(name, "mcp_") || recentTools[name] {
 			defs = append(defs, t.Info())
 		}
 	}

@@ -176,6 +176,54 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 	}
 }
 
+func TestCheckAPITokenWithoutConfiguredTokenUsesRemoteAddress(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "")
+	handler := checkAPIToken(newWebAuthSessionStore(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	tests := []struct {
+		name       string
+		remoteAddr string
+		host       string
+		wantStatus int
+	}{
+		{
+			name:       "remote peer cannot spoof localhost host header",
+			remoteAddr: "198.51.100.10:1234",
+			host:       "localhost",
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "IPv4 loopback peer remains allowed",
+			remoteAddr: "127.0.0.1:1234",
+			host:       "example.invalid",
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name:       "IPv6 loopback peer remains allowed",
+			remoteAddr: "[::1]:1234",
+			host:       "example.invalid",
+			wantStatus: http.StatusNoContent,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+			req.RemoteAddr = tt.remoteAddr
+			req.Host = tt.host
+			rr := httptest.NewRecorder()
+
+			handler.ServeHTTP(rr, req)
+
+			if rr.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d (body=%s)", rr.Code, tt.wantStatus, rr.Body.String())
+			}
+		})
+	}
+}
+
 func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test")
 	srv := &webServer{authSessionStore: newWebAuthSessionStore()}
@@ -346,6 +394,24 @@ func TestTerminalRequestAuthorizedUsesCookieToken(t *testing.T) {
 	protocolReq.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test%2Ftoken%20value")
 	if terminalRequestAuthorized(store, protocolReq) {
 		t.Fatalf("websocket subprotocol token should not authorize terminal request")
+	}
+}
+
+func TestTerminalRequestAuthorizedWithoutTokenUsesRemoteAddress(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "")
+
+	remoteReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+	remoteReq.RemoteAddr = "198.51.100.10:1234"
+	remoteReq.Host = "localhost"
+	if terminalRequestAuthorized(newWebAuthSessionStore(), remoteReq) {
+		t.Fatal("remote terminal request must not be authorized by a spoofed Host header")
+	}
+
+	loopbackReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+	loopbackReq.RemoteAddr = "127.0.0.1:1234"
+	loopbackReq.Host = "example.invalid"
+	if !terminalRequestAuthorized(newWebAuthSessionStore(), loopbackReq) {
+		t.Fatal("loopback terminal request should remain authorized without an API token")
 	}
 }
 

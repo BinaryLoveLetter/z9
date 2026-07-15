@@ -559,6 +559,76 @@ func TestWebListenAddrFromEnvironment(t *testing.T) {
 	}
 }
 
+func TestWebListenAddrIsLoopback(t *testing.T) {
+	tests := []struct {
+		name string
+		addr string
+		want bool
+	}{
+		{name: "IPv4 loopback", addr: "127.0.0.1:9876", want: true},
+		{name: "IPv4 loopback range", addr: "127.0.0.2:9876", want: true},
+		{name: "localhost", addr: "localhost:9876", want: true},
+		{name: "IPv6 loopback", addr: "[::1]:9876", want: true},
+		{name: "IPv6 loopback with zone", addr: "[::1%lo0]:9876", want: true},
+		{name: "IPv4-mapped loopback", addr: "[::ffff:127.0.0.1]:9876", want: true},
+		{name: "all IPv4 interfaces", addr: "0.0.0.0:9876", want: false},
+		{name: "all IPv6 interfaces", addr: "[::]:9876", want: false},
+		{name: "empty host", addr: ":9876", want: false},
+		{name: "LAN interface", addr: "192.168.1.20:9876", want: false},
+		{name: "IPv6 link local", addr: "[fe80::1]:9876", want: false},
+		{name: "IPv6 unique local", addr: "[fd00::1]:9876", want: false},
+		{name: "arbitrary hostname", addr: "alaric.local:9876", want: false},
+		{name: "localhost with trailing dot", addr: "localhost.:9876", want: false},
+		{name: "missing port", addr: "127.0.0.1", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := webListenAddrIsLoopback(tt.addr); got != tt.want {
+				t.Fatalf("webListenAddrIsLoopback(%q) = %t, want %t", tt.addr, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidateWebListenSecurity(t *testing.T) {
+	tests := []struct {
+		name    string
+		addr    string
+		token   string
+		wantErr bool
+	}{
+		{name: "default loopback without token", addr: "127.0.0.1:9876"},
+		{name: "uppercase localhost without token", addr: "LOCALHOST:9876"},
+		{name: "wildcard with token", addr: "0.0.0.0:9876", token: "test-token"},
+		{name: "numeric shorthand without token", addr: ":9876", wantErr: true},
+		{name: "wildcard with blank token", addr: "[::]:9876", token: " \t ", wantErr: true},
+		{name: "LAN address without token", addr: "192.168.1.20:9876", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateWebListenSecurity(tt.addr, tt.token)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("validateWebListenSecurity(%q, token present=%t) error = %v, wantErr %t", tt.addr, strings.TrimSpace(tt.token) != "", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRunWebRequiresTokenForNonLoopbackListenAddr(t *testing.T) {
+	t.Setenv("ALARIC_WEB_ADDR", "0.0.0.0:19876")
+	t.Setenv("ALARIC_API_TOKEN", "")
+
+	err := RunWeb(t.Context(), nil, nil)
+	if err == nil {
+		t.Fatal("RunWeb should reject a non-loopback listen address without an API token")
+	}
+	if !strings.Contains(err.Error(), "ALARIC_API_TOKEN") {
+		t.Fatalf("RunWeb error = %q, want ALARIC_API_TOKEN guidance", err)
+	}
+}
+
 func TestWebDisplayURL(t *testing.T) {
 	cases := map[string]string{
 		"":               "http://localhost:9876",
@@ -603,8 +673,10 @@ func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
 		AgentRegistry:   agent.NewRegistry(),
 	}, cfg)
 
+	pingReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/ping", nil)
+	pingReq.RemoteAddr = "127.0.0.1:1234"
 	pingRR := httptest.NewRecorder()
-	handler.ServeHTTP(pingRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/ping", nil))
+	handler.ServeHTTP(pingRR, pingReq)
 	if pingRR.Code != http.StatusOK || strings.TrimSpace(pingRR.Body.String()) != "ok" {
 		t.Fatalf("unexpected /ping response: status=%d body=%q", pingRR.Code, pingRR.Body.String())
 	}
@@ -612,8 +684,10 @@ func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
 		t.Fatalf("security header missing on /ping: %q", got)
 	}
 
+	statusReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/status", nil)
+	statusReq.RemoteAddr = "127.0.0.1:1234"
 	statusRR := httptest.NewRecorder()
-	handler.ServeHTTP(statusRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/status", nil))
+	handler.ServeHTTP(statusRR, statusReq)
 	if statusRR.Code != http.StatusOK {
 		t.Fatalf("unexpected /api/status response: status=%d body=%s", statusRR.Code, statusRR.Body.String())
 	}
@@ -630,8 +704,10 @@ func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
 		t.Fatalf("unexpected status payload: %#v", status)
 	}
 
+	newSessionReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/session/new", strings.NewReader(`{"title":"Mux Smoke"}`))
+	newSessionReq.RemoteAddr = "127.0.0.1:1234"
 	newSessionRR := httptest.NewRecorder()
-	handler.ServeHTTP(newSessionRR, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/session/new", strings.NewReader(`{"title":"Mux Smoke"}`)))
+	handler.ServeHTTP(newSessionRR, newSessionReq)
 	if newSessionRR.Code != http.StatusOK {
 		t.Fatalf("unexpected /api/session/new response: status=%d body=%s", newSessionRR.Code, newSessionRR.Body.String())
 	}
@@ -646,8 +722,10 @@ func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
 		t.Fatalf("unexpected created session: %#v", created)
 	}
 
+	sessionReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/session?id="+created.ID, nil)
+	sessionReq.RemoteAddr = "127.0.0.1:1234"
 	sessionRR := httptest.NewRecorder()
-	handler.ServeHTTP(sessionRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/session?id="+created.ID, nil))
+	handler.ServeHTTP(sessionRR, sessionReq)
 	if sessionRR.Code != http.StatusOK {
 		t.Fatalf("unexpected /api/session response: status=%d body=%s", sessionRR.Code, sessionRR.Body.String())
 	}

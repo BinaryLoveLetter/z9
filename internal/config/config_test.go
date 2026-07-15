@@ -274,6 +274,94 @@ required_env = ["ALARIC_CLOUD_TOKEN", "ALARIC_CLOUD_TOKEN=placeholder", "ALARIC_
 	}
 }
 
+func TestLoadProjectConfigAppliesMCPRuntimeDefaults(t *testing.T) {
+	workingDir := t.TempDir()
+	path := filepath.Join(workingDir, ".alaric.toml")
+	content := `
+[mcp_servers.playwright]
+command = "playwright-mcp"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	cfg, err := LoadProjectConfig(workingDir)
+	if err != nil {
+		t.Fatalf("LoadProjectConfig failed: %v", err)
+	}
+	server := cfg.MCPServers["playwright"]
+	if server.StdioFraming != MCPStdioFramingJSONL {
+		t.Fatalf("StdioFraming = %q, want %q", server.StdioFraming, MCPStdioFramingJSONL)
+	}
+	if server.StartupTimeout != DefaultMCPServerStartupTimeout.String() {
+		t.Fatalf("StartupTimeout = %q, want %q", server.StartupTimeout, DefaultMCPServerStartupTimeout.String())
+	}
+	if server.InheritEnv == nil || *server.InheritEnv {
+		t.Fatalf("InheritEnv = %#v, want false pointer", server.InheritEnv)
+	}
+}
+
+func TestLoadProjectConfigNormalizesMCPRuntimeOptions(t *testing.T) {
+	workingDir := t.TempDir()
+	path := filepath.Join(workingDir, ".alaric.toml")
+	content := `
+[mcp_servers.legacy]
+command = "legacy-mcp"
+stdio_framing = "content_length"
+startup_timeout = "60s"
+inherit_env = false
+
+[mcp_servers.newline_alias]
+command = "jsonl-mcp"
+stdio_framing = "newline"
+startup_timeout = "2500ms"
+inherit_env = true
+
+[mcp_servers.invalid]
+command = "invalid-mcp"
+stdio_framing = "unknown"
+startup_timeout = "61s"
+
+[mcp_servers.malformed]
+command = "malformed-mcp"
+startup_timeout = "not-a-duration"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	cfg, err := LoadProjectConfig(workingDir)
+	if err != nil {
+		t.Fatalf("LoadProjectConfig failed: %v", err)
+	}
+
+	legacy := cfg.MCPServers["legacy"]
+	if legacy.StdioFraming != MCPStdioFramingContentLength || legacy.StartupTimeout != "1m0s" {
+		t.Fatalf("legacy runtime options = %#v", legacy)
+	}
+	if legacy.InheritEnv == nil || *legacy.InheritEnv {
+		t.Fatalf("legacy InheritEnv = %#v, want false pointer", legacy.InheritEnv)
+	}
+
+	newlineAlias := cfg.MCPServers["newline_alias"]
+	if newlineAlias.StdioFraming != MCPStdioFramingJSONL || newlineAlias.StartupTimeout != "2.5s" {
+		t.Fatalf("newline alias runtime options = %#v", newlineAlias)
+	}
+	if newlineAlias.InheritEnv == nil || !*newlineAlias.InheritEnv {
+		t.Fatalf("newline alias InheritEnv = %#v, want true pointer", newlineAlias.InheritEnv)
+	}
+
+	for _, name := range []string{"invalid", "malformed"} {
+		server := cfg.MCPServers[name]
+		if server.StdioFraming != MCPStdioFramingJSONL {
+			t.Fatalf("%s StdioFraming = %q, want default", name, server.StdioFraming)
+		}
+		if server.StartupTimeout != DefaultMCPServerStartupTimeout.String() {
+			t.Fatalf("%s StartupTimeout = %q, want default", name, server.StartupTimeout)
+		}
+	}
+}
+
 func TestLoadProjectConfigRejectsInvalidCloudRunner(t *testing.T) {
 	workingDir := t.TempDir()
 	path := filepath.Join(workingDir, ".alaric.toml")

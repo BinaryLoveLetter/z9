@@ -41,27 +41,53 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 		}, nil
 	}
 
+	runtimeInput := safeToolRuntimeInput(tool.Info().Name, input)
+
 	// Step 2: 检查权限 — 三级决策
-	decision := tool.CheckPermissions(input, toolCtx)
-	switch decision.Behavior {
+	toolDecision := tool.CheckPermissions(input, toolCtx)
+	switch toolDecision.Behavior {
 	case "deny":
 		return types.ToolResult{
-			Error:   fmt.Sprintf("permission denied: %s", safePermissionText(decision.Reason)),
+			Error:   fmt.Sprintf("permission denied: %s", safePermissionText(toolDecision.Reason)),
 			IsError: true,
 		}, nil
-	case "ask":
-		if toolCtx.Runtime == nil {
+	}
+
+	hookDecision := types.HookDecision{Outcome: "allow"}
+	if toolCtx.Runtime != nil {
+		hookDecision = toolCtx.Runtime.PreToolUse(ctx, types.ToolHookData{
+			ToolName:  tool.Info().Name,
+			Input:     runtimeInput,
+			SessionID: toolCtx.SessionID,
+			CallID:    toolCtx.CallID,
+		})
+		switch hookDecision.Outcome {
+		case "deny":
 			return types.ToolResult{
-				Error:   fmt.Sprintf("requires user approval: %s", safePermissionText(decision.Reason)),
+				Error:   fmt.Sprintf("blocked by hook: %s", safePermissionText(hookDecision.Message)),
 				IsError: true,
 			}, nil
 		}
-		runtimeInput := safeToolRuntimeInput(tool.Info().Name, input)
+	}
+
+	toolAsks := toolDecision.Behavior == "ask"
+	hookAsks := hookDecision.Outcome == "ask"
+	if toolAsks || hookAsks {
+		if toolCtx.Runtime == nil {
+			return types.ToolResult{
+				Error:   fmt.Sprintf("requires user approval: %s", safePermissionText(toolDecision.Reason)),
+				IsError: true,
+			}, nil
+		}
+		rule := ""
+		if toolAsks {
+			rule = safePermissionText(toolDecision.Rule)
+		}
 		approval := toolCtx.Runtime.RequestPermission(ctx, types.PermissionRequestData{
 			ToolName:  tool.Info().Name,
 			Input:     runtimeInput,
-			Reason:    safePermissionText(decision.Reason),
-			Rule:      safePermissionText(decision.Rule),
+			Reason:    combinedPermissionReason(toolDecision, hookDecision),
+			Rule:      rule,
 			SessionID: toolCtx.SessionID,
 			CallID:    toolCtx.CallID,
 		})
@@ -72,22 +98,6 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 			}
 			return types.ToolResult{
 				Error:   fmt.Sprintf("permission denied: %s", safePermissionText(reason)),
-				IsError: true,
-			}, nil
-		}
-	}
-
-	runtimeInput := safeToolRuntimeInput(tool.Info().Name, input)
-	if toolCtx.Runtime != nil {
-		hookDecision := toolCtx.Runtime.PreToolUse(ctx, types.ToolHookData{
-			ToolName:  tool.Info().Name,
-			Input:     runtimeInput,
-			SessionID: toolCtx.SessionID,
-			CallID:    toolCtx.CallID,
-		})
-		if hookDecision.Outcome == "deny" {
-			return types.ToolResult{
-				Error:   fmt.Sprintf("blocked by hook: %s", safePermissionText(hookDecision.Message)),
 				IsError: true,
 			}, nil
 		}
@@ -110,6 +120,27 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 
 func safePermissionText(text string) string {
 	return redactCommandOutput(text)
+}
+
+func combinedPermissionReason(toolDecision types.PermissionDecision, hookDecision types.HookDecision) string {
+	toolReason := ""
+	if toolDecision.Behavior == "ask" {
+		toolReason = strings.TrimSpace(toolDecision.Reason)
+		if toolReason == "" {
+			toolReason = "tool permission requires user approval"
+		}
+	}
+	hookReason := ""
+	if hookDecision.Outcome == "ask" {
+		hookReason = strings.TrimSpace(hookDecision.Message)
+		if hookReason == "" {
+			hookReason = "pre-tool hook requires user approval"
+		}
+	}
+	if toolReason != "" && hookReason != "" {
+		return safePermissionText("tool permission: " + toolReason + "; pre-tool hook: " + hookReason)
+	}
+	return safePermissionText(toolReason + hookReason)
 }
 
 func safeToolRuntimeInput(toolName string, input map[string]any) map[string]any {
@@ -227,10 +258,10 @@ func safeToolRuntimeInput(toolName string, input map[string]any) map[string]any 
 	case "desktop":
 		redactRuntimeInputFields(safe, "text", "keys", "prompt", "observe_prompt")
 	}
-	redactRuntimeInputSensitiveShapes(safe)
 	if isRemoteMCPToolName(toolName) {
-		return map[string]any{"arguments": "<redacted>"}
+		return safeRemoteMCPRuntimeInput(toolName, input)
 	}
+	redactRuntimeInputSensitiveShapes(safe)
 	return safe
 }
 
@@ -280,6 +311,21 @@ func isRemoteMCPToolName(toolName string) bool {
 	default:
 		return strings.HasPrefix(toolName, "mcp_")
 	}
+}
+
+func safeRemoteMCPRuntimeInput(toolName string, input map[string]any) map[string]any {
+	if !strings.HasSuffix(toolName, "_browser_navigate") {
+		return map[string]any{"arguments": "<redacted>"}
+	}
+	target := "<redacted>"
+	if rawURL, ok := input["url"].(string); ok {
+		value := strings.TrimSpace(rawURL)
+		lower := strings.ToLower(value)
+		if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+			target = safeBrowserRuntimeURL(value)
+		}
+	}
+	return map[string]any{"url": target}
 }
 
 func safeWebFetchRuntimeURL(rawURL any) string {

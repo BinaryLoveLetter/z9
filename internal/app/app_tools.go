@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os/exec"
+	"strings"
 
 	"github.com/alaric-ai/alaric/internal/hooks"
 	"github.com/alaric-ai/alaric/internal/sandbox"
@@ -92,32 +93,75 @@ func (r *ToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) t
 	if r == nil {
 		return types.HookDecision{Outcome: "allow"}
 	}
-	// 对写操作工具进行敏感路径检查
+	sensitiveDecision := types.HookDecision{Outcome: "allow"}
 	if r.FileChecker != nil && data.Input != nil {
-		if sensitive := r.checkSensitivePaths(data.Input); sensitive != "" {
-			return types.HookDecision{
+		if sensitive := r.checkSensitiveToolPaths(data.ToolName, data.Input); sensitive != "" {
+			sensitiveDecision = types.HookDecision{
 				Outcome: "ask",
 				Message: fmt.Sprintf("目标路径可能敏感: %s，需要确认", sensitive),
 			}
 		}
 	}
 	if r.HookEngine == nil {
-		return types.HookDecision{Outcome: "allow"}
+		return sensitiveDecision
 	}
 	decision := r.HookEngine.OnPreToolUse(ctx, hooks.PreToolUseData{
 		ToolName:  data.ToolName,
 		Input:     data.Input,
 		SessionID: data.SessionID,
 	})
-	return types.HookDecision{
+	hookDecision := types.HookDecision{
 		Outcome:      string(decision.Outcome),
 		Message:      decision.Message,
 		ModifiedData: decision.ModifiedData,
 	}
+	if hookDecision.Outcome == "deny" {
+		return hookDecision
+	}
+	if sensitiveDecision.Outcome != "ask" {
+		return hookDecision
+	}
+	sensitiveDecision.ModifiedData = hookDecision.ModifiedData
+	if hookDecision.Outcome == "ask" {
+		sensitiveDecision.Message = mergePreToolAskMessages(sensitiveDecision.Message, hookDecision.Message)
+	}
+	return sensitiveDecision
+}
+
+func mergePreToolAskMessages(sensitiveMessage, hookMessage string) string {
+	sensitiveMessage = strings.TrimSpace(sensitiveMessage)
+	hookMessage = strings.TrimSpace(hookMessage)
+	if sensitiveMessage == "" {
+		sensitiveMessage = "敏感路径需要确认"
+	}
+	if hookMessage == "" {
+		hookMessage = "Hook 要求确认"
+	}
+	return sensitiveMessage + "; Hook: " + hookMessage
 }
 
 // pathKeys 列出工具 Input 中可能包含路径的键名
-var pathKeys = []string{"path", "file_path", "source", "destination", "files"}
+var pathKeys = []string{"path", "file", "file_path", "file1", "file2", "source", "destination", "files"}
+
+func (r *ToolRuntime) checkSensitiveToolPaths(toolName string, input map[string]any) string {
+	if sensitive := r.checkSensitivePaths(input); sensitive != "" {
+		return sensitive
+	}
+	if r.FileChecker == nil {
+		return ""
+	}
+	selectorKey := ""
+	switch toolName {
+	case "grep":
+		selectorKey = "glob"
+	case "glob":
+		selectorKey = "pattern"
+	}
+	if selector, _ := input[selectorKey].(string); selectorKey != "" && selector != "" && r.FileChecker.IsSensitivePath(selector) {
+		return selector
+	}
+	return ""
+}
 
 // checkSensitivePaths 检查工具 Input 中所有路径键名对应的值是否为敏感路径
 func (r *ToolRuntime) checkSensitivePaths(input map[string]any) string {

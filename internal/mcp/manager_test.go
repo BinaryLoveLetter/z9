@@ -1,10 +1,13 @@
 package mcp
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +19,13 @@ import (
 )
 
 func TestFakeMCPServerHelper(t *testing.T) {
+	if os.Getenv("Z9_MCP_JSONL_FAKE_SERVER") == "1" {
+		if err := serveFakeJSONLMCPServer(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv("Z9_MCP_FAKE_SERVER") != "1" {
 		return
 	}
@@ -27,11 +37,89 @@ func TestFakeMCPServerHelper(t *testing.T) {
 	os.Exit(0)
 }
 
+func serveFakeJSONLMCPServer() error {
+	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
+	encoder := json.NewEncoder(os.Stdout)
+	initialized := false
+	for scanner.Scan() {
+		var req struct {
+			JSONRPC string          `json:"jsonrpc"`
+			ID      any             `json:"id,omitempty"`
+			Method  string          `json:"method"`
+			Params  json.RawMessage `json:"params,omitempty"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &req); err != nil {
+			return fmt.Errorf("decode JSONL request: %w", err)
+		}
+		if req.ID == nil {
+			if req.Method == MethodInitialized {
+				initialized = true
+			}
+			continue
+		}
+
+		var result any
+		switch req.Method {
+		case MethodInitialize:
+			if rawDelay := os.Getenv("Z9_MCP_JSONL_INIT_DELAY"); rawDelay != "" {
+				delay, err := time.ParseDuration(rawDelay)
+				if err != nil {
+					return fmt.Errorf("parse JSONL init delay: %w", err)
+				}
+				time.Sleep(delay)
+			}
+			result = map[string]any{
+				"protocolVersion": "2024-11-05",
+				"capabilities":    map[string]any{"tools": map[string]any{}},
+				"serverInfo":      map[string]any{"name": "jsonl-test-server", "version": "1.0.0"},
+			}
+		case MethodListTools:
+			if !initialized {
+				return fmt.Errorf("tools/list received before initialized notification")
+			}
+			if rawDelay := os.Getenv("Z9_MCP_JSONL_TOOLS_DELAY"); rawDelay != "" {
+				delay, err := time.ParseDuration(rawDelay)
+				if err != nil {
+					return fmt.Errorf("parse JSONL tools delay: %w", err)
+				}
+				time.Sleep(delay)
+			}
+			result = map[string]any{"tools": []map[string]any{{
+				"name":        "echo",
+				"description": "Echo JSONL input",
+				"inputSchema": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"message": map[string]any{"type": "string"},
+					},
+					"required": []string{"message"},
+				},
+			}}}
+		case MethodCallTool:
+			result = map[string]any{
+				"content": []map[string]any{{"type": "text", "text": "jsonl echo ok"}},
+			}
+		default:
+			return fmt.Errorf("unexpected JSONL method %q", req.Method)
+		}
+		if err := encoder.Encode(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      req.ID,
+			"result":  result,
+		}); err != nil {
+			return fmt.Errorf("encode JSONL response: %w", err)
+		}
+	}
+	return scanner.Err()
+}
+
 func TestManagerStartsServerAndExposesTool(t *testing.T) {
 	manager := NewManager(context.Background(), map[string]config.MCPServerConfig{
 		"fake server": {
-			Command: os.Args[0],
-			Args:    []string{"-test.run=TestFakeMCPServerHelper"},
+			Command:      os.Args[0],
+			Args:         []string{"-test.run=TestFakeMCPServerHelper"},
+			StdioFraming: config.MCPStdioFramingContentLength,
 			Env: map[string]string{
 				"Z9_MCP_FAKE_SERVER": "1",
 				"Z9_MCP_TEST_ENV":    "private-value-must-not-leak",
@@ -95,6 +183,100 @@ func TestManagerStartsServerAndExposesTool(t *testing.T) {
 	}
 }
 
+func TestManagerStartsJSONLServerByDefault(t *testing.T) {
+	inheritEnv := false
+	manager := NewManager(context.Background(), map[string]config.MCPServerConfig{
+		"jsonl": {
+			Command:        os.Args[0],
+			Args:           []string{"-test.run=TestFakeMCPServerHelper"},
+			StartupTimeout: "5s",
+			InheritEnv:     &inheritEnv,
+			Env: map[string]string{
+				"Z9_MCP_JSONL_FAKE_SERVER": "1",
+			},
+		},
+	})
+	defer manager.Close()
+
+	status := manager.Status()
+	if status.Connected != 1 || status.ToolCount != 1 {
+		t.Fatalf("unexpected JSONL manager status: %#v", status)
+	}
+	tls := manager.Tools()
+	if len(tls) != 1 || tls[0].Info().Name != "mcp_jsonl_echo" {
+		t.Fatalf("unexpected JSONL tools: %#v", tls)
+	}
+	result, err := tools.ExecuteTool(context.Background(), tls[0], map[string]any{"message": "hello"}, types.ToolContext{
+		Permissions: &types.PermissionContext{Mode: types.ModeBypass},
+	})
+	if err != nil {
+		t.Fatalf("ExecuteTool failed: %v", err)
+	}
+	if result.IsError || !strings.Contains(result.Content, "jsonl echo ok") {
+		t.Fatalf("unexpected JSONL tool result: %#v", result)
+	}
+}
+
+func TestManagerUsesConfiguredStartupTimeout(t *testing.T) {
+	inheritEnv := false
+	startedAt := time.Now()
+	manager := NewManager(context.Background(), map[string]config.MCPServerConfig{
+		"slow-jsonl": {
+			Command:        os.Args[0],
+			Args:           []string{"-test.run=TestFakeMCPServerHelper"},
+			StartupTimeout: "250ms",
+			InheritEnv:     &inheritEnv,
+			Env: map[string]string{
+				"Z9_MCP_JSONL_FAKE_SERVER": "1",
+				"Z9_MCP_JSONL_INIT_DELAY":  "5s",
+			},
+		},
+	})
+	defer manager.Close()
+
+	status := manager.Status()
+	if status.Connected != 0 || status.LastError == "" {
+		t.Fatalf("expected startup timeout failure, got %#v", status)
+	}
+	if elapsed := time.Since(startedAt); elapsed >= 3*time.Second {
+		t.Fatalf("configured startup timeout was not applied; elapsed=%s", elapsed)
+	}
+}
+
+func TestManagerDoesNotConnectWhenToolDiscoveryTimesOut(t *testing.T) {
+	startedAt := time.Now()
+	manager := NewManager(context.Background(), map[string]config.MCPServerConfig{
+		"slow-tools": {
+			Command:        os.Args[0],
+			Args:           []string{"-test.run=TestFakeMCPServerHelper"},
+			StartupTimeout: "3s",
+			Env: map[string]string{
+				"Z9_MCP_JSONL_FAKE_SERVER": "1",
+				"Z9_MCP_JSONL_TOOLS_DELAY": "10s",
+			},
+		},
+	})
+	defer manager.Close()
+
+	status := manager.Status()
+	if status.Connected != 0 || status.ToolCount != 0 {
+		t.Fatalf("timed out discovery must not be connected: %#v", status)
+	}
+	if status.LastError == "" {
+		t.Fatalf("timed out discovery must report an error: %#v", status)
+	}
+	if !strings.Contains(strings.ToLower(status.LastError), "deadline") &&
+		!strings.Contains(strings.ToLower(status.LastError), "canceled") {
+		t.Fatalf("timed out discovery error = %q, want context cancellation", status.LastError)
+	}
+	if len(status.Servers) != 1 || status.Servers[0].Connected {
+		t.Fatalf("server status incorrectly marked connected: %#v", status.Servers)
+	}
+	if elapsed := time.Since(startedAt); elapsed >= 6*time.Second {
+		t.Fatalf("tools discovery timeout was not applied; elapsed=%s", elapsed)
+	}
+}
+
 func TestClientConnectUsesBoundedNonInteractiveCommand(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -104,6 +286,7 @@ func TestClientConnectUsesBoundedNonInteractiveCommand(t *testing.T) {
 		Version: "test",
 		Command: os.Args[0],
 		Args:    []string{"-test.run=TestFakeMCPServerHelper"},
+		Framing: config.MCPStdioFramingContentLength,
 		Env: map[string]string{
 			"Z9_MCP_FAKE_SERVER":  "1",
 			"Z9_MCP_TEST_ENV":     "kept",
@@ -135,6 +318,69 @@ func TestClientConnectUsesBoundedNonInteractiveCommand(t *testing.T) {
 		if got := commandEnvValue(client.cmd.Env, key); got != want {
 			t.Fatalf("%s = %q, want %q", key, got, want)
 		}
+	}
+}
+
+func TestRestrictedMCPClientEnvironmentDropsProviderKeysAndAllowsExplicitOverrides(t *testing.T) {
+	inheritEnv := false
+	base := []string{
+		"PATH=base-path",
+		"OPENAI_API_KEY=test-value",
+	}
+	restricted := inheritedMCPClientCommandEnv(base, &inheritEnv)
+	if got := commandEnvValue(restricted, "PATH"); got != "base-path" {
+		t.Fatalf("restricted PATH = %q, want base-path", got)
+	}
+	if got := commandEnvValue(restricted, "OPENAI_API_KEY"); got != "" {
+		t.Fatalf("restricted environment inherited provider key: %q", got)
+	}
+
+	combined := mcpClientCommandEnv(restricted, map[string]string{
+		"PATH":           "explicit-path",
+		"OPENAI_API_KEY": "explicit-provider-value",
+		"MCP_EXPLICIT":   "kept",
+	})
+	for key, want := range map[string]string{
+		"PATH":           "explicit-path",
+		"OPENAI_API_KEY": "explicit-provider-value",
+		"MCP_EXPLICIT":   "kept",
+	} {
+		if got := commandEnvValue(combined, key); got != want {
+			t.Fatalf("%s = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestDefaultMCPClientEnvironmentDoesNotInheritProviderKeys(t *testing.T) {
+	platformKey := "LC_ALL"
+	platformValue := "C.UTF-8"
+	if runtime.GOOS == "windows" {
+		platformKey = "SYSTEMROOT"
+		platformValue = `C:\Windows`
+	}
+	base := []string{
+		"PATH=base-path",
+		platformKey + "=" + platformValue,
+		"OPENAI_API_KEY=provider-secret",
+	}
+
+	got := inheritedMCPClientCommandEnv(base, nil)
+	if value := commandEnvValue(got, "OPENAI_API_KEY"); value != "" {
+		t.Fatalf("default environment inherited provider key: %q", value)
+	}
+	for key, want := range map[string]string{
+		"PATH":      "base-path",
+		platformKey: platformValue,
+	} {
+		if value := commandEnvValue(got, key); value != want {
+			t.Fatalf("default environment %s = %q, want %q", key, value, want)
+		}
+	}
+
+	inheritAll := true
+	full := inheritedMCPClientCommandEnv(base, &inheritAll)
+	if value := commandEnvValue(full, "OPENAI_API_KEY"); value != "provider-secret" {
+		t.Fatalf("explicit inherit_env=true provider key = %q, want full inheritance", value)
 	}
 }
 

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -145,6 +146,11 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 }
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
+	addr := webListenAddr()
+	if err := validateWebListenSecurity(addr, apiToken()); err != nil {
+		return err
+	}
+
 	srv := newWebServer(a, cfg)
 	handler := traceRequests(rateLimitRequests(ctx, securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes()))))))
 	stopRuntimeState := startWebRuntimeState(ctx, cfg)
@@ -152,7 +158,6 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	safego.Go("web.session_cleanup", func() { srv.startSessionCleanup(ctx) })
 	startAuthSessionCleanup(ctx, srv.authSessionStore)
 
-	addr := webListenAddr()
 	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))
 
 	server := &http.Server{
@@ -184,6 +189,29 @@ func webListenAddr() string {
 		return ":" + addr
 	}
 	return addr
+}
+
+func webListenAddrIsLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(addr))
+	if err != nil {
+		return false
+	}
+	host = strings.TrimSpace(strings.Trim(host, "[]"))
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	if zoneIndex := strings.LastIndex(host, "%"); zoneIndex >= 0 {
+		host = host[:zoneIndex]
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func validateWebListenSecurity(addr, token string) error {
+	if strings.TrimSpace(token) == "" && !webListenAddrIsLoopback(addr) {
+		return fmt.Errorf("ALARIC_API_TOKEN is required when ALARIC_WEB_ADDR listens beyond loopback")
+	}
+	return nil
 }
 
 func webDisplayURL(addr string) string {

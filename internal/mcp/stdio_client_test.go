@@ -77,7 +77,7 @@ func main() {
 var jsonrpcEchoBinary string
 
 func TestMain(m *testing.M) {
-	if os.Getenv("Z9_MCP_FAKE_SERVER") == "1" {
+	if os.Getenv("Z9_MCP_FAKE_SERVER") == "1" || os.Getenv("Z9_MCP_JSONL_FAKE_SERVER") == "1" {
 		os.Exit(m.Run())
 	}
 

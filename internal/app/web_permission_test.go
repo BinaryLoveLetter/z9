@@ -14,6 +14,30 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
+func TestWebPermissionKeyIncludesApprovalScope(t *testing.T) {
+	base := types.PermissionRequestData{
+		ToolName: "write",
+		Input:    map[string]any{"file_path": "main.go", "content": "<redacted>"},
+		Reason:   "tool permission: write requires confirmation",
+		Rule:     "write:*",
+	}
+	hookAsk := base
+	hookAsk.Reason += "; pre-tool hook: workspace policy requires approval"
+	differentRule := base
+	differentRule.Rule = "write:protected/**"
+
+	baseKey := webPermissionKey(base)
+	if baseKey == webPermissionKey(hookAsk) {
+		t.Fatal("a newly added hook ask must not reuse an earlier session approval")
+	}
+	if baseKey == webPermissionKey(differentRule) {
+		t.Fatal("a different permission rule must not reuse an earlier session approval")
+	}
+	if baseKey != webPermissionKey(base) {
+		t.Fatal("the same approval scope should produce a stable key")
+	}
+}
+
 func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

@@ -2133,9 +2133,10 @@ try {
         Add-Check $checks "agent.bash.runtime_input_redaction" "block" "bash runtime input redaction boundary is missing"
     }
 
-    if ((Test-FileMatches "internal/tools/tool.go" "permission denied: %s[\s\S]*safePermissionText\(decision\.Reason\)[\s\S]*requires user approval: %s[\s\S]*RequestPermission[\s\S]*Reason:\s*safePermissionText\(decision\.Reason\)[\s\S]*Rule:\s*safePermissionText\(decision\.Rule\)[\s\S]*blocked by hook: %s[\s\S]*safePermissionText\(hookDecision\.Message\)[\s\S]*func safePermissionText") -and
+    if ((Test-FileMatches "internal/tools/tool.go" "permission denied: %s[\s\S]*safePermissionText\(toolDecision\.Reason\)[\s\S]*blocked by hook: %s[\s\S]*safePermissionText\(hookDecision\.Message\)[\s\S]*requires user approval: %s[\s\S]*safePermissionText\(toolDecision\.Reason\)[\s\S]*rule = safePermissionText\(toolDecision\.Rule\)[\s\S]*RequestPermission[\s\S]*Reason:\s*combinedPermissionReason\(toolDecision, hookDecision\)[\s\S]*Rule:\s*rule[\s\S]*func safePermissionText[\s\S]*func combinedPermissionReason[\s\S]*safePermissionText") -and
         (Test-FileMatches "internal/tools/builtin.go" 'redactedToolMessage\("\u6C99\u7BB1\u62D2\u7EDD\u547D\u4EE4: %v", err\)') -and
         (Test-FileMatches "internal/tools/runtime_test.go" "TestExecuteTool_RedactsPermissionAndHookMessages[\s\S]*api_key=demo-value[\s\S]*password=demo") -and
+        (Test-FileMatches "internal/tools/runtime_test.go" "TestExecuteTool_RedactsPermissionAndHookMessages[\s\S]*combinedRuntime[\s\S]*token=demo-value") -and
         (Test-FileMatches "internal/tools/builtin_test.go" "TestBashTool_RedactsPrepareCommandError[\s\S]*token=demo-value[\s\S]*token=<redacted>")) {
         Add-Check $checks "agent.runtime.decision_message_redaction" "pass" "permission decisions, approvals, hooks, and runtime prepare errors redact sensitive text"
     } else {

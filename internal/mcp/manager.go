@@ -73,8 +73,6 @@ type Manager struct {
 	prompts   []Prompt
 }
 
-const mcpServerStartTimeout = 10 * time.Second
-
 // NewManager starts enabled MCP servers and discovers tools. Individual server
 // failures are recorded in Status and do not fail manager creation.
 func NewManager(ctx context.Context, servers map[string]config.MCPServerConfig) *Manager {
@@ -83,7 +81,8 @@ func NewManager(ctx context.Context, servers map[string]config.MCPServerConfig) 
 	}
 	m := &Manager{servers: make(map[string]*managedServer)}
 	for name, cfg := range servers {
-		serverCtx, cancel := context.WithTimeout(ctx, mcpServerStartTimeout)
+		startupTimeout := config.ParseMCPServerStartupTimeout(cfg.StartupTimeout)
+		serverCtx, cancel := context.WithTimeout(ctx, startupTimeout)
 		m.addServer(serverCtx, name, cfg)
 		cancel()
 	}
@@ -151,11 +150,13 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 	}
 
 	clientCfg := ClientConfig{
-		Name:    "z9",
-		Version: "0.1",
-		Command: cfg.Command,
-		Args:    append([]string(nil), cfg.Args...),
-		Env:     copyEnv(cfg.Env),
+		Name:       "z9",
+		Version:    "0.1",
+		Command:    cfg.Command,
+		Args:       append([]string(nil), cfg.Args...),
+		Env:        copyEnv(cfg.Env),
+		Framing:    cfg.StdioFraming,
+		InheritEnv: cfg.InheritEnv,
 	}
 	client := NewClient(clientCfg)
 	if err := client.Connect(ctx, clientCfg); err != nil {

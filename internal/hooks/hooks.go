@@ -51,6 +51,7 @@ type Outcome string
 const (
 	OutcomeAllow    Outcome = "allow"
 	OutcomeDeny     Outcome = "deny"
+	OutcomeAsk      Outcome = "ask"
 	OutcomeModify   Outcome = "modify"
 	OutcomeContinue Outcome = "continue"
 )
@@ -397,16 +398,34 @@ func (e *Engine) Fire(ctx context.Context, eventType EventType, data any) *Decis
 			resultsMu.Lock()
 			defer resultsMu.Unlock()
 
-			// deny 优先级最高
-			if decision.Outcome == OutcomeDeny {
+			switch {
+			case decision.Outcome == OutcomeDeny:
 				finalDecision.Outcome = OutcomeDeny
 				if decision.Message != "" {
 					finalDecision.Message = decision.Message
 				}
-			}
-			// modify / allow 不影响已存在的 deny
-			if finalDecision.Outcome != OutcomeDeny {
-				finalDecision.Outcome = decision.Outcome
+				finalDecision.ModifiedData = decision.ModifiedData
+			case finalDecision.Outcome == OutcomeDeny:
+				// deny 已是最终结果，后续决策不得降级。
+			case decision.Outcome == OutcomeAsk:
+				if finalDecision.Outcome != OutcomeAsk {
+					*finalDecision = *decision
+					break
+				}
+				if message := strings.TrimSpace(decision.Message); message != "" {
+					if finalDecision.Message == "" {
+						finalDecision.Message = message
+					} else {
+						finalDecision.Message += "; " + message
+					}
+				}
+				if finalDecision.ModifiedData == nil {
+					finalDecision.ModifiedData = decision.ModifiedData
+				}
+			case finalDecision.Outcome == OutcomeAsk:
+				// ask 高于 allow/modify/continue，后续普通决策不得降级。
+			default:
+				*finalDecision = *decision
 			}
 		}(handler)
 	}

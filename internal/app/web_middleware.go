@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -136,11 +137,24 @@ func isPublicWebPath(path string) bool {
 
 // isLocalhost returns true if the request originated from loopback.
 func isLocalhost(r *http.Request) bool {
-	host := r.Host
-	if idx := strings.LastIndex(host, ":"); idx > 0 {
-		host = host[:idx]
+	if r == nil {
+		return false
 	}
-	return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == ""
+	remoteAddr := strings.TrimSpace(r.RemoteAddr)
+	if remoteAddr == "" {
+		return false
+	}
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		// Tests and in-process callers may provide a bare IP without a port.
+		host = remoteAddr
+	}
+	host = strings.Trim(host, "[]")
+	if zoneIndex := strings.LastIndex(host, "%"); zoneIndex >= 0 {
+		host = host[:zoneIndex]
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // checkAPIToken validates the request against the configured API token.

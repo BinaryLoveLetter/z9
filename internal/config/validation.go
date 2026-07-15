@@ -4,6 +4,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -133,6 +134,12 @@ func normalizeMCPServers(servers map[string]MCPServerConfig) map[string]MCPServe
 		if server.Command == "" {
 			continue
 		}
+		server.StdioFraming = normalizeMCPStdioFraming(server.StdioFraming)
+		server.StartupTimeout = ParseMCPServerStartupTimeout(server.StartupTimeout).String()
+		if server.InheritEnv == nil {
+			inheritEnv := false
+			server.InheritEnv = &inheritEnv
+		}
 		server.Args = normalizeStringList(server.Args)
 		if len(server.Env) > 0 {
 			env := make(map[string]string, len(server.Env))
@@ -155,6 +162,27 @@ func normalizeMCPServers(servers map[string]MCPServerConfig) map[string]MCPServe
 		return nil
 	}
 	return out
+}
+
+func normalizeMCPStdioFraming(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case MCPStdioFramingContentLength:
+		return MCPStdioFramingContentLength
+	case MCPStdioFramingJSONL, "newline":
+		return MCPStdioFramingJSONL
+	default:
+		return MCPStdioFramingJSONL
+	}
+}
+
+// ParseMCPServerStartupTimeout returns a bounded startup timeout. Invalid,
+// non-positive, and overly large values fall back to the safe default.
+func ParseMCPServerStartupTimeout(value string) time.Duration {
+	timeout, err := time.ParseDuration(strings.TrimSpace(value))
+	if err != nil || timeout <= 0 || timeout > MaxMCPServerStartupTimeout {
+		return DefaultMCPServerStartupTimeout
+	}
+	return timeout
 }
 
 func normalizeLSPServers(servers map[string]LSPServerConfig) map[string]LSPServerConfig {

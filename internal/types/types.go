@@ -345,7 +345,7 @@ type ToolHookData struct {
 
 // HookDecision 钩子决策
 type HookDecision struct {
-	Outcome      string `json:"outcome"` // allow | deny | modify | continue
+	Outcome      string `json:"outcome"` // allow | deny | ask | modify | continue
 	Message      string `json:"message,omitempty"`
 	ModifiedData any    `json:"modified_data,omitempty"`
 }

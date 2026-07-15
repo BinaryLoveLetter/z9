@@ -89,6 +89,13 @@ summary = "low"
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
 enabled = true
+# stdio 默认使用 JSONL（每行一个 JSON-RPC 消息）。
+# 仅在兼容旧 MCP server 时改为 "content_length"。
+stdio_framing = "jsonl"
+# 启动与握手超时默认为 10s，最大为 60s。
+startup_timeout = "10s"
+# 默认 false，仅继承运行必需的安全环境变量；只有显式设为 true 才全量继承。
+inherit_env = false
 
 [mcp_servers.filesystem.env]
 ALARIC_MCP_SAFE_MODE = "1"
