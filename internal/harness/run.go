@@ -24,7 +24,11 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
-		h.runStats.Elapsed = time.Since(startedAt)
+		elapsed := time.Since(startedAt)
+		if elapsed <= 0 {
+			elapsed = time.Nanosecond
+		}
+		h.runStats.Elapsed = elapsed
 		h.runStats.Transition = h.state.Transition
 		h.mu.Unlock()
 	}()
