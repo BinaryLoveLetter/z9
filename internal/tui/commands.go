@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -71,9 +72,7 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if commands.ShouldRunHarness(command.Def, result) {
-			if goalID, _ := result.Metadata["goal_id"].(string); goalID != "" {
-				m.activeGoalID = goalID
-			}
+			m.activateGoalRun(result.Metadata)
 			return m.submitPromptFromCommand(result.Content)
 		}
 		if result.Content != "" {
@@ -86,9 +85,7 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 	}
 
 	if commands.ShouldRunHarness(command.Def, result) {
-		if goalID, _ := result.Metadata["goal_id"].(string); goalID != "" {
-			m.activeGoalID = goalID
-		}
+		m.activateGoalRun(result.Metadata)
 		return m.submitPromptFromCommand(result.Content)
 	}
 
@@ -102,21 +99,46 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) finishActiveGoal(runErr error) {
-	goalID := m.activeGoalID
-	if goalID == "" || m.services == nil {
+func (m *Model) activateGoalRun(metadata map[string]any) {
+	m.clearActiveGoalRun()
+	goalID := strings.TrimSpace(fmt.Sprint(metadata["goal_id"]))
+	if goalID == "" || goalID == "<nil>" {
 		return
 	}
+	m.activeGoalID = goalID
+	m.activeGoalMetadata = make(map[string]any, len(metadata))
+	for key, value := range metadata {
+		m.activeGoalMetadata[key] = value
+	}
+}
+
+func (m *Model) clearActiveGoalRun() {
 	m.activeGoalID = ""
-	if runErr != nil {
-		if m.services.GoalFail != nil {
-			_ = m.services.GoalFail(goalID, runErr.Error())
-		}
-		return
+	m.activeGoalMetadata = nil
+}
+
+func (m *Model) beginActiveGoalRun() error {
+	if m.activeGoalMetadata == nil || m.goalRunCoordinator == nil {
+		return nil
 	}
-	if m.services.GoalComplete != nil {
-		_ = m.services.GoalComplete(goalID)
+	return m.goalRunCoordinator.BeginGoalRun(m.activeGoalMetadata)
+}
+
+func (m *Model) finishActiveGoal(stats harness.RunStats, runErr error) error {
+	goalID := m.activeGoalID
+	metadata := m.activeGoalMetadata
+	defer m.clearActiveGoalRun()
+	if goalID == "" || metadata == nil || m.goalRunCoordinator == nil {
+		return nil
 	}
+	resolution, err := m.goalRunCoordinator.FinishGoalRun(metadata, stats, runErr)
+	if err != nil {
+		return err
+	}
+	if resolution.ShouldContinue {
+		m.goalRunCoordinator.EnqueueGoalRun(goalID)
+	}
+	return nil
 }
 
 func parseSlashCommand(input string) (string, []string) {
@@ -174,6 +196,17 @@ func (m *Model) submitPromptFromCommand(prompt string) (tea.Model, tea.Cmd) {
 	if m.running {
 		return m, nil
 	}
+	if !m.demoMode && m.harness != nil {
+		if err := m.beginActiveGoalRun(); err != nil {
+			m.clearActiveGoalRun()
+			m.messages = append(m.messages, ChatMessage{
+				Role:    "error",
+				Content: fmt.Sprintf("Goal 启动失败: %v", err),
+				IsError: true,
+			})
+			return m, nil
+		}
+	}
 	m.history = append(m.history, prompt)
 	m.historyIdx = len(m.history)
 	m.messages = append(m.messages, ChatMessage{Role: "user", Content: prompt})
@@ -191,6 +224,7 @@ func (m *Model) submitPromptFromCommand(prompt string) (tea.Model, tea.Cmd) {
 	} else if m.harness != nil {
 		safego.Go("tui.real_respond", func() { m.realRespond(prompt) })
 	} else {
+		m.clearActiveGoalRun()
 		m.messages = append(m.messages, ChatMessage{
 			Role:    "error",
 			Content: "未配置 AI Provider。请设置 API Key 环境变量后重启。",

@@ -116,6 +116,7 @@ func (m *Model) handleEvent(event Event) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) demoRespond(input string) {
+	defer m.clearActiveGoalRun()
 	m.eventCh <- EventStreamStart
 	demoResponse := generateDemoResponse(input)
 	for _, chunk := range splitIntoChunks(demoResponse, 3) {
@@ -139,18 +140,31 @@ func (m *Model) realRespond(input string) {
 	}
 
 	doneCh := make(chan struct{})
+	eventsDone := make(chan struct{})
+
+	safego.Go("tui.harness_events", func() {
+		defer close(eventsDone)
+		m.pumpHarnessEvents(doneCh)
+	})
 
 	safego.Go("tui.harness_run", func() {
-		defer close(doneCh)
 		msgs, err := m.harness.Run(m.ctx, []types.Message{userMsg})
-		m.finishActiveGoal(err)
-		if err != nil {
+		stats := m.harness.RunStats()
+		close(doneCh)
+		<-eventsDone
+		finishErr := m.finishActiveGoal(stats, err)
+		if finishErr != nil {
+			m.streamMu.Lock()
+			m.streamBuf.WriteString(fmt.Sprintf("\n[Goal 收口失败: %s]", finishErr))
+			m.streamMu.Unlock()
+		}
+		if err != nil || finishErr != nil {
 			m.eventCh <- EventError
+		} else {
+			m.eventCh <- EventStreamDone
 		}
 		_ = msgs
 	})
-
-	safego.Go("tui.harness_events", func() { m.pumpHarnessEvents(doneCh) })
 }
 
 // pumpHarnessEvents 将 harness 编排事件转为 TUI 事件
@@ -171,7 +185,7 @@ func (m *Model) pumpHarnessEvents(done <-chan struct{}) {
 				}
 
 			case harness.EventContentDone:
-				m.eventCh <- EventStreamDone
+				// Harness 子事件只更新内容；终态由 realRespond 在 Goal 收口后发送。
 
 			case harness.EventToolCall:
 				if td, ok := event.Data.(harness.ToolCallData); ok {
@@ -201,7 +215,7 @@ func (m *Model) pumpHarnessEvents(done <-chan struct{}) {
 					m.streamMu.Lock()
 					m.streamBuf.WriteString(fmt.Sprintf("\n[❌ %s]", errStr))
 					m.streamMu.Unlock()
-					m.eventCh <- EventError
+					m.eventCh <- EventStreamChunk
 				}
 
 			case harness.EventTurnComplete:
@@ -210,7 +224,7 @@ func (m *Model) pumpHarnessEvents(done <-chan struct{}) {
 				m.streamMu.Lock()
 				m.streamBuf.WriteString("\n[💰 预算耗尽]")
 				m.streamMu.Unlock()
-				m.eventCh <- EventStreamDone
+				m.eventCh <- EventStreamChunk
 			}
 
 		case <-done:
@@ -228,8 +242,15 @@ func (m *Model) drainRemainingEvents() {
 				return
 			}
 			switch event.Type {
+			case harness.EventContentDelta:
+				if delta, ok := event.Data.(string); ok {
+					m.streamMu.Lock()
+					m.streamBuf.WriteString(delta)
+					m.streamMu.Unlock()
+					m.eventCh <- EventStreamChunk
+				}
 			case harness.EventContentDone:
-				m.eventCh <- EventStreamDone
+				// 由 realRespond 在权威 Goal 收口后发送唯一终态。
 			case harness.EventToolCall:
 				if td, ok := event.Data.(harness.ToolCallData); ok {
 					m.messages = append(m.messages, ChatMessage{
@@ -256,13 +277,13 @@ func (m *Model) drainRemainingEvents() {
 					m.streamMu.Lock()
 					m.streamBuf.WriteString(fmt.Sprintf("\n[%s]", errStr))
 					m.streamMu.Unlock()
-					m.eventCh <- EventError
+					m.eventCh <- EventStreamChunk
 				}
 			case harness.EventBudgetExceeded:
 				m.streamMu.Lock()
 				m.streamBuf.WriteString("\n[budget exceeded]")
 				m.streamMu.Unlock()
-				m.eventCh <- EventStreamDone
+				m.eventCh <- EventStreamChunk
 			case harness.EventThinking:
 				// 忽略，窗口模式下不展示
 			case harness.EventTurnStarted:

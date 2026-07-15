@@ -49,6 +49,11 @@ func (a *App) beginGoalRun(metadata map[string]any) error {
 	return nil
 }
 
+// BeginGoalRun exposes the shared lifecycle coordinator to UI adapters.
+func (a *App) BeginGoalRun(metadata map[string]any) error {
+	return a.beginGoalRun(metadata)
+}
+
 func (a *App) finishGoalRun(metadata map[string]any, stats harness.RunStats, runErr error) (goal.RunResolution, error) {
 	if a == nil || metadata == nil {
 		return goal.RunResolution{}, nil
@@ -95,6 +100,19 @@ func (a *App) finishGoalRun(metadata map[string]any, stats harness.RunStats, run
 		"evaluation":        goalEvaluationRunMetadata(resolution.Evaluation),
 	}
 	return resolution, nil
+}
+
+// FinishGoalRun exposes the authoritative accounting and completion decision.
+func (a *App) FinishGoalRun(metadata map[string]any, stats harness.RunStats, runErr error) (goal.RunResolution, error) {
+	return a.finishGoalRun(metadata, stats, runErr)
+}
+
+// EnqueueGoalRun schedules another iteration when a completion contract is unmet.
+func (a *App) EnqueueGoalRun(goalID string) {
+	if a == nil || a.GoalScheduler == nil {
+		return
+	}
+	a.GoalScheduler.Enqueue(strings.TrimSpace(goalID))
 }
 
 func goalEvaluationRunMetadata(evaluation *goal.EvaluationResult) map[string]any {

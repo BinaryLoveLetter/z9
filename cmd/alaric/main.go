@@ -154,6 +154,7 @@ func runTUI(a *app.App, cfg *config.Config, sessionID *string) error {
 		string(cfg.PermissionMode),
 	)
 	model.SetCommands(a.CommandRegistry, a.CommandServices)
+	model.SetGoalRunCoordinator(a)
 	model.SetSessionRestorer(func(sid string) (*harness.Harness, *types.Session, error) {
 		h, session, err := a.NewHarness(&sid, cfg.MaxTurns)
 		if err != nil {

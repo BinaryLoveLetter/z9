@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -74,15 +75,17 @@ type Model struct {
 	historyIdx int
 	tempInput  string // 浏览历史时临时保存当前输入
 
-	harness        *harness.Harness
-	session        *types.Session
-	commands       *commands.Registry
-	services       *commands.ServiceContext
-	ctx            context.Context
-	cancel         context.CancelFunc
-	demoMode       bool
-	restoreSession func(sessionID string) (*harness.Harness, *types.Session, error)
-	activeGoalID   string
+	harness            *harness.Harness
+	session            *types.Session
+	commands           *commands.Registry
+	services           *commands.ServiceContext
+	ctx                context.Context
+	cancel             context.CancelFunc
+	demoMode           bool
+	restoreSession     func(sessionID string) (*harness.Harness, *types.Session, error)
+	goalRunCoordinator GoalRunCoordinator
+	activeGoalID       string
+	activeGoalMetadata map[string]any
 
 	// 权限弹窗
 	permDialog       PermDialogModel
@@ -98,6 +101,14 @@ type Model struct {
 	agentsTable AgentsTable
 	goalProg    GoalProgress
 	workingDir  string
+}
+
+// GoalRunCoordinator keeps TUI lifecycle wiring thin while the app layer owns
+// Goal accounting, completion decisions, leases, and scheduling.
+type GoalRunCoordinator interface {
+	BeginGoalRun(metadata map[string]any) error
+	FinishGoalRun(metadata map[string]any, stats harness.RunStats, runErr error) (goal.RunResolution, error)
+	EnqueueGoalRun(goalID string)
 }
 
 // ChatMessage 聊天消息（UI 层）
@@ -201,6 +212,10 @@ func (m *Model) SetCommands(registry *commands.Registry, services *commands.Serv
 			return m.harness.Compact(context.Background())
 		}
 	}
+}
+
+func (m *Model) SetGoalRunCoordinator(coordinator GoalRunCoordinator) {
+	m.goalRunCoordinator = coordinator
 }
 
 func chatMessagesFromHarness(messages []types.Message) []ChatMessage {
