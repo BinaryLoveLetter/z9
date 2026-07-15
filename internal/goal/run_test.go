@@ -143,6 +143,25 @@ func TestResolveRunIsIdempotentForSameRunID(t *testing.T) {
 	}
 }
 
+func TestValidationFailureCannotPassCompletedStepRubric(t *testing.T) {
+	t.Parallel()
+	g := contractGoal(t, 1000, 2)
+	step := g.Steps()[0]
+	if err := g.CompleteStep(step.ID); err != nil {
+		t.Fatalf("CompleteStep failed: %v", err)
+	}
+
+	resolution := g.ResolveRun(RunObservation{
+		RunID: "validation-failed", StopReason: RunStopValidationFailed,
+	}, NewEvaluator())
+	if resolution.Decision != RunDecisionContinue || !resolution.ShouldContinue {
+		t.Fatalf("validation failure should continue instead of complete: %#v", resolution)
+	}
+	if resolution.Evaluation == nil || resolution.Evaluation.Passed || len(resolution.Evaluation.Gaps) == 0 {
+		t.Fatalf("validation failure should persist a failed evaluation gap: %#v", resolution.Evaluation)
+	}
+}
+
 func TestManualEvaluationDoesNotConsumeRunIteration(t *testing.T) {
 	t.Parallel()
 	g := contractGoal(t, 1000, 3)

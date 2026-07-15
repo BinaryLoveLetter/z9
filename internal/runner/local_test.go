@@ -33,6 +33,9 @@ func TestLocalRunnerAdaptsHarnessRun(t *testing.T) {
 	if result.Status != StatusCompleted || result.Artifact.Status != StatusCompleted {
 		t.Fatalf("unexpected result: %#v", result)
 	}
+	if result.RunStats.TurnCount != 2 || result.RunStats.ToolCallCount != 1 || result.RunStats.InputTokens != 12 || result.RunStats.OutputTokens != 4 {
+		t.Fatalf("runner lost harness stats: %#v", result.RunStats)
+	}
 	if result.Artifact.Summary != "done" {
 		t.Fatalf("artifact summary = %q", result.Artifact.Summary)
 	}
@@ -120,10 +123,16 @@ func TestLocalRunnerCleanupEmitsEvent(t *testing.T) {
 type fakeLocalHarness struct {
 	events   chan harness.Event
 	received []types.Message
+	stats    harness.RunStats
 }
 
 func newFakeLocalHarness() *fakeLocalHarness {
-	return &fakeLocalHarness{events: make(chan harness.Event, 4)}
+	return &fakeLocalHarness{
+		events: make(chan harness.Event, 4),
+		stats: harness.RunStats{
+			Transition: harness.TransitionComplete, TurnCount: 2, ToolCallCount: 1, InputTokens: 12, OutputTokens: 4,
+		},
+	}
 }
 
 func (f *fakeLocalHarness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
@@ -137,6 +146,8 @@ func (f *fakeLocalHarness) Run(ctx context.Context, messages []types.Message) ([
 func (f *fakeLocalHarness) Events() <-chan harness.Event { return f.events }
 
 func (f *fakeLocalHarness) CloseEvents() { close(f.events) }
+
+func (f *fakeLocalHarness) RunStats() harness.RunStats { return f.stats }
 
 func fixedRunnerClock() func() time.Time {
 	now := time.Unix(1000, 0)
