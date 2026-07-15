@@ -253,9 +253,58 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 			ws.messages = msgs
 			ws.mu.Unlock()
 			s.sessions.Store(req.SessionID, ws)
+			var researchEnabled bool
+			var researchRetryCount int
+			msgs, runStats, _, researchRetryCount, researchEnabled, runErr = completeWebResearch(
+				ctx,
+				plan.metadata,
+				msgs,
+				runStats,
+				func(_ context.Context, retryMessages []types.Message, attempt int, assessment research.Assessment) ([]types.Message, harness.RunStats, error) {
+					pr.appendTaskRunStatus("retrying", "研究证据仍有缺口，准备续跑", map[string]any{"attempt": attempt})
+					if retryEvt := webResearchRetryEvent(attempt, assessment); retryEvt != nil {
+						pr.appendEvent(retryEvt)
+					}
+					retryHarness, _, retryHarnessErr := s.createWebHarness(&req.SessionID, maxTurns, runID)
+					if retryHarnessErr != nil {
+						return nil, harness.RunStats{}, retryHarnessErr
+					}
+					retryHarness.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
+					defer retryHarness.CloseEvents()
+					safego.Go("web.research_retry_harness_events", func() {
+						forwardWebHarnessEvents(ctx, retryHarness, req.SessionID, ws, pr, s)
+					})
+					pr.appendTaskRunStatus("executing", fmt.Sprintf("正在执行第 %d 次研究续跑", attempt), map[string]any{"attempt": attempt})
+					nextMessages, retryErr := retryHarness.Run(ctx, retryMessages)
+					return nextMessages, webHarnessRunStats(retryHarness), retryErr
+				},
+			)
+			if researchEnabled {
+				if assessmentEvt := webResearchAssessmentEvent(plan.metadata); assessmentEvt != nil {
+					pr.appendEvent(assessmentEvt)
+				}
+				if len(msgs) > 0 {
+					ws.mu.Lock()
+					ws.messages = msgs
+					ws.mu.Unlock()
+					s.sessions.Store(req.SessionID, ws)
+				}
+			}
+			if runErr != nil {
+				s.finishWebGoalRunStateWithStats(pr, plan.metadata, runStats, runErr)
+				errMsg := webFriendlyRuntimeError(runErr.Error())
+				s.recordRuntimeLog("error", errMsg)
+				pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+				pr.appendTaskRunStatus("failed", errMsg, nil)
+				pr.appendFinalReport("failed", release.Checklist{}, researchRetryCount, errMsg)
+				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+				return
+			}
 			checklist := s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 			finalChecklist := checklist
+			retryCount := researchRetryCount
 			if shouldRetryExecutionLoop(plan.metadata, 1, checklist) {
+				retryCount++
 				pr.appendTaskRunStatus("retrying", "自动验证失败，准备重试", map[string]any{"attempt": 1})
 				if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
 					pr.appendEvent(retryEvt)
@@ -280,7 +329,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 					pr.appendTaskRunStatus("failed", errMsg, nil)
-					pr.appendFinalReport("failed", finalChecklist, 1, errMsg)
+					pr.appendFinalReport("failed", finalChecklist, retryCount, errMsg)
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 					return
 				}
@@ -291,7 +340,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 				finalChecklist = s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 			}
 			finalChecklist = s.maybeRunRetryPolicyValidation(ctx, pr, plan.metadata, finalChecklist)
-			s.concludeWebGoalRun(pr, plan.metadata, runStats, finalChecklist, 0)
+			s.concludeWebGoalRun(pr, plan.metadata, runStats, finalChecklist, retryCount)
 			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		})
 
@@ -391,11 +440,66 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			return
 		}
+		latestResult := result
+		var researchEnabled bool
+		var researchRetryCount int
+		var researchMessages []types.Message
+		researchMessages, runStats, _, researchRetryCount, researchEnabled, runErr = completeWebResearch(
+			runnerCtx,
+			plan.metadata,
+			result.Messages,
+			runStats,
+			func(_ context.Context, retryMessages []types.Message, attempt int, assessment research.Assessment) ([]types.Message, harness.RunStats, error) {
+				pr.appendTaskRunStatus("retrying", "研究证据仍有缺口，准备续跑", map[string]any{"attempt": attempt})
+				if retryEvt := webResearchRetryEvent(attempt, assessment); retryEvt != nil {
+					pr.appendEvent(retryEvt)
+				}
+				retrySpec := spec
+				retrySpec.Messages = retryMessages
+				pr.appendTaskRunStatus("executing", fmt.Sprintf("正在执行第 %d 次研究续跑", attempt), map[string]any{"attempt": attempt})
+				retryResult, retryErr := local.Run(runnerCtx, prepared, retrySpec)
+				latestResult = retryResult
+				if retryResult.Artifact.RunID != "" {
+					for _, evt := range webRunnerEventToSessionEvents(req.SessionID, runner.Event{
+						Type:      runner.EventArtifactReady,
+						RunID:     pr.runID,
+						Data:      map[string]any{"artifact": retryResult.Artifact},
+						CreatedAt: time.Now(),
+					}) {
+						pr.appendEvent(evt)
+					}
+				}
+				return retryResult.Messages, retryResult.RunStats, retryErr
+			},
+		)
+		result = latestResult
+		if researchEnabled {
+			if assessmentEvt := webResearchAssessmentEvent(plan.metadata); assessmentEvt != nil {
+				pr.appendEvent(assessmentEvt)
+			}
+			if len(researchMessages) > 0 {
+				result.Messages = researchMessages
+				ws.mu.Lock()
+				ws.messages = researchMessages
+				ws.mu.Unlock()
+				s.sessions.Store(req.SessionID, ws)
+			}
+		}
+		if runErr != nil {
+			s.finishWebGoalRunStateWithStats(pr, plan.metadata, runStats, runErr)
+			errMsg := webFriendlyRuntimeError(runErr.Error())
+			s.recordRuntimeLog("error", errMsg)
+			pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+			pr.appendTaskRunStatus("failed", errMsg, nil)
+			pr.appendFinalReport("failed", release.Checklist{}, researchRetryCount, errMsg)
+			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+			return
+		}
 		checklist := s.maybeStartAutoValidation(runnerCtx, pr, plan.metadata)
 		finalChecklist := checklist
-		retryCount := 0
+		retryCount := researchRetryCount
 		if shouldRetryExecutionLoop(plan.metadata, 1, checklist) {
-			retryCount = 1
+			retryCount++
 			pr.appendTaskRunStatus("retrying", "自动验证失败，准备重试", map[string]any{"attempt": 1})
 			if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
 				pr.appendEvent(retryEvt)

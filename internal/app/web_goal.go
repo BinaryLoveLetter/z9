@@ -255,7 +255,15 @@ func (s *webServer) finishWebGoalRunState(pr *pollRequest, metadata map[string]a
 }
 
 func (s *webServer) finishWebGoalRunStateWithStats(pr *pollRequest, metadata map[string]any, stats harness.RunStats, runErr error) goal.RunResolution {
-	stepEvt := s.finishGoalStepRun(metadata, runErr)
+	stepErr := runErr
+	if stepErr == nil && boolMetadata(metadata, "research_completion_failed") {
+		_, reason, _ := webResearchCompletionState(metadata)
+		if strings.TrimSpace(reason) == "" {
+			reason = "研究完成契约仍未满足"
+		}
+		stepErr = fmt.Errorf("%s", reason)
+	}
+	stepEvt := s.finishGoalStepRun(metadata, stepErr)
 	if stepEvt != nil && pr != nil {
 		pr.appendEvent(stepEvt)
 	}
@@ -301,12 +309,13 @@ func (s *webServer) beginWebGoalRun(metadata map[string]any) error {
 
 func (s *webServer) concludeWebGoalRun(pr *pollRequest, metadata map[string]any, stats harness.RunStats, checklist release.Checklist, retryCount int) goal.RunResolution {
 	validationFailed := webValidationChecklistFailed(checklist)
+	researchStatus, researchMessage, researchFailed := webResearchCompletionState(metadata)
 	if webWholeGoalRunMetadata(metadata) {
-		metadata["goal_validation_failed"] = validationFailed
+		metadata["goal_validation_failed"] = validationFailed || researchFailed
 	}
 	resolution := s.finishWebGoalRunStateWithStats(pr, metadata, stats, nil)
 	continuing := false
-	if webWholeGoalRunMetadata(metadata) && resolution.ShouldContinue && s != nil && s.app != nil && s.app.GoalScheduler != nil {
+	if webWholeGoalRunMetadata(metadata) && resolution.ShouldContinue && !webResearchBlocked(metadata) && s != nil && s.app != nil && s.app.GoalScheduler != nil {
 		goalID := strings.TrimSpace(fmt.Sprint(metadata["goal_id"]))
 		s.app.GoalScheduler.Enqueue(goalID)
 		continuing = true
@@ -315,6 +324,21 @@ func (s *webServer) concludeWebGoalRun(pr *pollRequest, metadata map[string]any,
 	if validationFailed {
 		pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
 		pr.appendFinalReport("failed", checklist, retryCount, "自动验证仍未通过")
+		return resolution
+	}
+	if researchFailed {
+		status := researchStatus
+		message := researchMessage
+		if webWholeGoalRunMetadata(metadata) && resolution.ShouldContinue && continuing {
+			status = "continuing"
+			message += "，已进入下一轮队列"
+		}
+		pr.appendTaskRunStatus(status, message, nil)
+		finalStatus := researchStatus
+		if finalStatus == "" || finalStatus == "continuing" {
+			finalStatus = "incomplete"
+		}
+		pr.appendFinalReport(finalStatus, checklist, retryCount, researchMessage)
 		return resolution
 	}
 	if webWholeGoalRunMetadata(metadata) && resolution.ShouldContinue {

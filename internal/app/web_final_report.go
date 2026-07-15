@@ -90,6 +90,13 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if resolution := webFinalReportGoalResolution(pr.metadata); len(resolution) > 0 {
 		data["goal_resolution"] = resolution
 	}
+	if researchAssessment := webFinalReportResearchAssessment(pr.metadata); len(researchAssessment) > 0 {
+		data["research_assessment"] = researchAssessment
+		if passed, _ := researchAssessment["passed"].(bool); !passed {
+			data["remaining_risks"] = webFinalReportRisksWithResearch(data["remaining_risks"], researchAssessment)
+			data["next_steps"] = webFinalReportNextStepsWithResearch(data["next_steps"], researchAssessment)
+		}
+	}
 	if planReview := webFinalReportPlanReview(pr.metadata, data); len(planReview) > 0 {
 		data["plan_review"] = planReview
 	}
@@ -917,7 +924,7 @@ func webFinalReportNextSteps(status string, validation map[string]any) []string 
 func webFinalReportRetryCount(events []map[string]any) int {
 	count := 0
 	for _, evt := range events {
-		if evt["event"] == "execution_retry" {
+		if evt["event"] == "execution_retry" || evt["event"] == "research_retry" {
 			count++
 		}
 	}

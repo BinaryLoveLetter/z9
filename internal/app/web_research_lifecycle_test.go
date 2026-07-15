@@ -57,6 +57,37 @@ func TestWebResearchLifecycleRetriesIncompleteRunAndFinishesWithGroundedSubmissi
 	}
 }
 
+func TestWebResearchLifecycleUsesSameContractWithLocalRunner(t *testing.T) {
+	state := &scriptedResearchHarnessFactory{scripts: [][]types.Message{
+		{{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "本地执行首轮仍缺页面证据。"}}}},
+		groundedEntityResearchMessages(),
+	}}
+	srv, database, session := newResearchLifecycleTestServer(t, state)
+	defer database.Close()
+	srv.settings.LocalRunnerEnabled = true
+
+	started := startLifecycleTask(t, srv, session.ID, "分析这个抖音账号的整体作品、受众群体，并建议下一条视频")
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 5*time.Second)
+	if !done {
+		t.Fatalf("local research run did not finish: %#v", eventNames(events))
+	}
+	if got := len(state.snapshot()); got != 2 {
+		t.Fatalf("local research should share the two-attempt completion contract, got %d attempts", got)
+	}
+	report := finalReportData(events)
+	if report["status"] != "done" {
+		t.Fatalf("grounded local research final status = %#v, want done: %#v", report["status"], report)
+	}
+	assessment := researchAssessmentFromReport(t, report)
+	if assessment["passed"] != true || assessment["status"] != string(research.StatusPassed) {
+		t.Fatalf("local runner lost the passed research assessment: %#v", assessment)
+	}
+	runnerPlan, _ := report["runner_plan"].(map[string]any)
+	if runnerPlan["execution_mode"] != webRunnerPlanModeLocalRunner {
+		t.Fatalf("research did not execute through local runner: %#v", runnerPlan)
+	}
+}
+
 func TestWebResearchLifecycleStopsIncompleteAtAttemptLimit(t *testing.T) {
 	state := &scriptedResearchHarnessFactory{scripts: [][]types.Message{
 		{{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "第一次没有取得可核验来源。"}}}},
@@ -187,15 +218,15 @@ func TestWebResearchLifecycleMarksBoundGoalValidationFailed(t *testing.T) {
 	if record.Status == string(goal.StatusComplete) {
 		t.Fatalf("research completion failure must not complete the goal: %#v", record)
 	}
-	value, ok := srv.requests.Load(started.RequestID)
-	if !ok {
-		t.Fatalf("poll request %s was not retained", started.RequestID)
+	if record.IterationCount != 1 || record.LastRunID != started.RunID {
+		t.Fatalf("research validation failure was not recorded as an authoritative goal run: %#v", record)
 	}
-	pr, _ := value.(*pollRequest)
-	if pr == nil || pr.metadata["goal_validation_failed"] != true {
-		t.Fatalf("research failure was not recorded as goal_validation_failed: %#v", pr)
+	report := finalReportData(events)
+	assessment := researchAssessmentFromReport(t, report)
+	if assessment["passed"] != false || assessment["status"] != string(research.StatusIncomplete) {
+		t.Fatalf("goal report lost the failed research validation: %#v", assessment)
 	}
-	resolution, _ := finalReportData(events)["goal_resolution"].(map[string]any)
+	resolution, _ := report["goal_resolution"].(map[string]any)
 	if resolution["status"] == string(goal.StatusComplete) {
 		t.Fatalf("final report incorrectly completed the bound goal: %#v", resolution)
 	}
