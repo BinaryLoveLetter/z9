@@ -6,9 +6,76 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alaric-ai/alaric/internal/executor"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
+
+func TestClassifyToolErrorCauseBrowserRecoveryCases(t *testing.T) {
+	tests := []struct {
+		name      string
+		errorText string
+		want      string
+	}{
+		{
+			name:      "stale snapshot ref",
+			errorText: "Ref e31 not found in the current page snapshot. Try capturing new snapshot.",
+			want:      "browser_stale_ref",
+		},
+		{
+			name:      "page context or browser closed",
+			errorText: "Target page, context or browser has been closed",
+			want:      "browser_context_closed",
+		},
+		{
+			name:      "slider challenge",
+			errorText: "slider verification required",
+			want:      "browser_access_challenge",
+		},
+		{
+			name:      "captcha challenge",
+			errorText: "captcha challenge detected",
+			want:      "browser_access_challenge",
+		},
+		{
+			name:      "verification challenge",
+			errorText: "verification required before continuing",
+			want:      "browser_access_challenge",
+		},
+		{
+			name:      "login challenge",
+			errorText: "login required to access this page",
+			want:      "browser_access_challenge",
+		},
+		{
+			name:      "MCP session not found",
+			errorText: "MCP session not found (HTTP 404)",
+			want:      "mcp_session_expired",
+		},
+		{
+			name:      "MCP session expired",
+			errorText: "MCP session expired (HTTP 404)",
+			want:      "mcp_session_expired",
+		},
+		{
+			name:      "permission denied remains stable",
+			errorText: "permission denied: no",
+			want:      "permission_denied",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := &executor.ToolTaskResult{
+				Result: types.ToolResult{Error: tt.errorText, IsError: true},
+			}
+
+			if got := classifyToolErrorCause(result); got != tt.want {
+				t.Fatalf("classifyToolErrorCause() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
 
 // ============================================================================
 // truncateToolResult Tests
