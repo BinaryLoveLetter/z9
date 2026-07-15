@@ -63,6 +63,42 @@ func TestBuiltinToolsIncludeResearchReportSubmitExactlyOnce(t *testing.T) {
 	}
 }
 
+func TestResearchReportSubmitRejectsUnknownAndMalformedNestedContent(t *testing.T) {
+	tool := NewResearchReportSubmitTool()
+	unknown := validResearchSubmissionInput()
+	unknown["raw_page"] = "PRIVATE_PAGE_CONTENT"
+	result, err := tool.Execute(context.Background(), unknown, types.ToolContext{CallID: "report-unknown"})
+	if err != nil {
+		t.Fatalf("unknown-field report returned execution error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("unknown top-level field was accepted: %#v", result)
+	}
+
+	malformed := validResearchSubmissionInput()
+	malformed["coverage"] = []any{map[string]any{
+		"area": "", "summary": "", "evidence_refs": []any{},
+	}}
+	result, err = tool.Execute(context.Background(), malformed, types.ToolContext{CallID: "report-malformed"})
+	if err != nil {
+		t.Fatalf("malformed report returned execution error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("malformed nested content was accepted: %#v", result)
+	}
+}
+
+func validResearchSubmissionInput() map[string]any {
+	return map[string]any{
+		"coverage":        []any{map[string]any{"area": "market", "summary": "covered", "evidence_refs": []any{"fetch-1"}}},
+		"facts":           []any{map[string]any{"statement": "fact", "evidence_refs": []any{"fetch-1"}}},
+		"inferences":      []any{map[string]any{"statement": "inference", "evidence_refs": []any{"fetch-1"}}},
+		"missing_data":    []any{"private data is unavailable"},
+		"synthesis":       "cross-source synthesis",
+		"recommendations": []any{map[string]any{"type": "action", "action": "do this", "rationale": "because", "evidence_refs": []any{"fetch-1"}}},
+	}
+}
+
 func toString(value any) string {
 	return fmt.Sprint(value)
 }

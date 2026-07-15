@@ -120,6 +120,19 @@ func TestRemoteBrowserNavigateBindsSanitizedSourceToLaterSnapshots(t *testing.T)
 	}
 }
 
+func TestResearchRejectsAboutBlankSnapshotAsEvidence(t *testing.T) {
+	messages := toolExchange(
+		"blank-snapshot",
+		"mcp_playwright_browser_snapshot",
+		map[string]any{},
+		types.ToolResult{Content: strings.Repeat("- Page URL: about:blank\n- Page Title:\n- empty tab\n", 3)},
+	)
+	assessment := research.Evaluate(research.InferContract("分析这个账号"), messages)
+	if assessment.EvidenceCount != 0 || assessment.SourceCount != 0 {
+		t.Fatalf("about:blank snapshot was counted as research evidence: %#v", assessment)
+	}
+}
+
 func groundedGeneralSubmission() research.Submission {
 	return research.Submission{
 		Coverage: []research.CoverageItem{
