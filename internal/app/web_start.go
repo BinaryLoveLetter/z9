@@ -15,6 +15,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/release"
+	"github.com/alaric-ai/alaric/internal/research"
 	"github.com/alaric-ai/alaric/internal/runner"
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/sandbox"
@@ -701,6 +702,15 @@ func (s *webServer) planWebStart(ctx context.Context, sessionID string, ws *webS
 	validation := s.validationStrategyForIntent(intent)
 	loop := executionLoopForIntent(intent)
 	userMessages := append(messages, makeUserMessageWithImages(input, req.Images))
+	var researchContract *research.Contract
+	if intent.Kind == taskIntentResearch {
+		contract := research.InferContract(input)
+		researchContract = &contract
+		userMessages = append([]types.Message{{
+			Role:  types.RoleSystem,
+			Parts: []types.ContentPart{types.TextContent{Text: research.Prompt(contract)}},
+		}}, userMessages...)
+	}
 	if loop.Enabled {
 		userMessages = appendProjectStatusContext(userMessages, s.webProjectStatusContextMessage(sessionID))
 	}
@@ -720,6 +730,9 @@ func (s *webServer) planWebStart(ctx context.Context, sessionID string, ws *webS
 
 	if payload := executionLoopPayload(loop); payload != nil {
 		plan.metadata["execution_loop"] = payload
+	}
+	if researchContract != nil {
+		plan.metadata["research_contract"] = researchContract.Metadata()
 	}
 	if recent := s.webRecentRunContext(sessionID); len(recent) > 0 {
 		plan.metadata["recent_run_context"] = recent

@@ -67,6 +67,7 @@ func BuiltinTools(workingDir string) []Tool {
 		// 网络工具
 		NewWebFetchTool(),
 		NewWebSearchTool(),
+		NewResearchReportSubmitTool(),
 		// Agent 编排工具
 		NewAgentSpawnTool(),
 		NewAgentSendMessageTool(),

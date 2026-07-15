@@ -18,6 +18,23 @@ type executionLoopProfile struct {
 
 func executionLoopForIntent(intent taskIntent) executionLoopProfile {
 	switch intent.Kind {
+	case taskIntentResearch:
+		return executionLoopProfile{
+			Enabled:    true,
+			Mode:       "deep_research",
+			MaxRetries: 1,
+			Steps: []string{
+				"先拆分研究问题和完成契约，再自主选择真实可用的数据来源。",
+				"用读取工具取得可观察证据；搜索线索、占位结果、失败页面和验证页不算证据。",
+				"明确分开事实、推断和缺失数据，账号分析需要达到作品样本深度。",
+				"最终调用 research_report_submit；若契约仍有缺口，只补齐缺口并最多续跑 1 次。",
+			},
+			FinalReport: []string{
+				"说明覆盖范围、有效来源和样本数量。",
+				"区分可观察事实、基于证据的推断和仍缺失的数据。",
+				"给出有依据的可执行建议；账号分析包含下一条内容建议。",
+			},
+		}
 	case taskIntentRegress:
 		return executionLoopProfile{
 			Enabled:    true,

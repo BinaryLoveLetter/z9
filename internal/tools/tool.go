@@ -250,6 +250,8 @@ func safeToolRuntimeInput(toolName string, input map[string]any) map[string]any 
 		if _, ok := safe["query"]; ok {
 			safe["query"] = "<redacted>"
 		}
+	case "research_report_submit":
+		redactRuntimeInputFields(safe, "coverage", "facts", "inferences", "missing_data", "samples", "synthesis", "recommendations")
 	case "browser":
 		if rawURL, ok := safe["url"]; ok {
 			safe["url"] = safeBrowserRuntimeURL(rawURL)

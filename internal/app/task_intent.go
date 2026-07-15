@@ -13,8 +13,8 @@ const (
 
 // 信号数量阈值
 const (
-	signalThresholdLow  = 0  // 0 个信号 → low 置信度
-	signalThresholdHigh = 3  // 3+ 个信号 → high 置信度
+	signalThresholdLow  = 0 // 0 个信号 → low 置信度
+	signalThresholdHigh = 3 // 3+ 个信号 → high 置信度
 )
 
 // 信号词表（统一定义，避免重复）
@@ -22,6 +22,10 @@ var (
 	uiTerms       = []string{"截图", "屏幕", "页面", "界面", "样式", "布局", "白屏", "错位", "视觉", "前端", "mobile", "desktop"}
 	validateTerms = []string{"测试", "构建", "lint", "build", "go test", "npm run build", "check"}
 	regressTerms  = []string{"回归", "综合回归", "预检", "preflight", "regression", "性能", "架构稳定", "architecture", "performance"}
+	researchTerms = []string{
+		"调研", "市场研究", "竞品", "账号分析", "博主分析", "受众群体", "用户画像",
+		"整体作品", "下一条视频", "内容策略", "research", "creator analysis", "audience analysis",
+	}
 	debugTerms    = []string{"修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常"}
 	documentTerms = []string{"文档", "说明", "readme", "docs", "markdown"}
 	prTerms       = []string{"提交", "commit", "pr", "pull request", "创建 pr"}
@@ -41,6 +45,7 @@ const (
 	taskIntentPR       taskIntentKind = "pr_prep"
 	taskIntentCommand  taskIntentKind = "command"
 	taskIntentRegress  taskIntentKind = "regression_preflight"
+	taskIntentResearch taskIntentKind = "research"
 )
 
 type taskIntent struct {
@@ -86,6 +91,7 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 	appendSignal(hasAny(lower, uiTerms...), "ui terms")
 	appendSignal(hasAny(lower, validateTerms...), "validation terms")
 	appendSignal(hasAny(lower, regressTerms...), "regression terms")
+	appendSignal(hasAny(lower, researchTerms...), "research terms")
 	appendSignal(hasAny(lower, debugTerms...), "debug terms")
 	appendSignal(hasAny(lower, documentTerms...), "document terms")
 	appendSignal(hasAny(lower, prTerms...), "pr terms")
@@ -95,6 +101,8 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 	switch {
 	case containsAny(lower, regressTerms...):
 		return buildTaskIntent(taskIntentRegress, signals, "regression terms")
+	case containsAny(lower, researchTerms...):
+		return buildTaskIntent(taskIntentResearch, signals, "research terms")
 	case hasQuestion(lower) && !containsAny(lower, debugTerms...) && !containsAny(lower, changeTerms...):
 		return buildTaskIntent(taskIntentQuestion, signals, "question form")
 	case containsAny(lower, debugTerms...):

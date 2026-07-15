@@ -177,6 +177,8 @@ func taskIntentLabel(kind string) string {
 		return "提交流程"
 	case taskIntentRegress:
 		return "综合回归"
+	case taskIntentResearch:
+		return "深度研究"
 	case taskIntentCode:
 		return "代码修改"
 	case taskIntentQuestion:
@@ -261,6 +263,8 @@ func inferValidationStrategy(intent taskIntent, files []string) validationStrate
 	hasConfig := hasFileExt(files, ".toml", ".yaml", ".yml", ".json") || hasAnyFileBase(files, "go.mod", "go.sum", "package.json", "package-lock.json")
 
 	switch intent.Kind {
+	case taskIntentResearch:
+		return strategy
 	case taskIntentRegress:
 		add("regression-preflight", "Regression preflight", ".\\scripts\\regression-preflight.ps1", "性能与架构稳定性任务建议复跑综合回归入口")
 	case taskIntentValidate:
