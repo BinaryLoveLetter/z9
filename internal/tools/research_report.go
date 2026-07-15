@@ -16,7 +16,7 @@ type ResearchReportSubmitTool struct {
 func NewResearchReportSubmitTool() *ResearchReportSubmitTool {
 	return &ResearchReportSubmitTool{BaseTool: NewBaseTool(
 		"research_report_submit",
-		"提交结构化研究结果供 Alaric 独立校验。只提交合成结论和真实 tool call ID，不得放入页面原文、Cookie、Token 或完整私有 URL。",
+		GetToolDescription("research_report_submit"),
 		true,
 		false,
 		[]schema.Field{

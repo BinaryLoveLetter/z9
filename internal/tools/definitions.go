@@ -361,6 +361,16 @@ Important:
 - Response limited to 1MB
 - Some URLs may require authentication`,
 
+	"research_report_submit": `Submit a structured research report for independent completion validation.
+
+Use this tool only after collecting real evidence with successful read-only tools. Separate observed facts from inferences, identify missing data, synthesize patterns and limitations, and provide evidence-backed recommendations. For creator or account analysis, include representative content samples and at least one next_content recommendation.
+
+Important:
+- evidence_refs must contain real successful tool call IDs from the current run
+- Never submit page source, cookies, tokens, credentials, or full private URLs
+- Calling this tool does not guarantee completion; Alaric verifies coverage, evidence, synthesis, and recommendations independently
+- If validation reports gaps, collect only the missing evidence and submit again`,
+
 	"search_replace": `Search and replace text in a file.
 
 Use this tool to:
