@@ -102,8 +102,8 @@ const events = [
     created_at: '2026-05-28T00:00:01Z',
     data: {
       run_id: RUN_ID,
-      status: 'running',
-      message: 'smoke run started',
+      status: 'continuing',
+      message: 'research run is collecting more samples',
       retry_policy: {
         decision: 'retry_validation',
         cause: 'validation_not_run',
@@ -123,9 +123,31 @@ const events = [
     created_at: '2026-05-28T00:00:02Z',
     data: {
       run_id: RUN_ID,
-      status: 'blocked',
+      status: 'incomplete',
       summary: 'smoke final report',
       retry_count: 1,
+      research_assessment: {
+        status: 'incomplete',
+        profile: 'entity',
+        target_sample_count: 20,
+        observed_sample_count: 12,
+        unique_sample_count: 12,
+        source_count: 3,
+        evidence_count: 12,
+        completed_dimension_count: 3,
+        required_dimension_count: 4,
+        criteria: {
+          coverage: { passed: true, summary: '账号定位与作品样本已覆盖' },
+          evidence: { passed: true, summary: '关键判断已关联证据' },
+          synthesis: { passed: true, summary: '已区分事实、推断和缺失数据' },
+          recommendations: { passed: false, summary: '下一条内容建议仍缺受众证据' },
+        },
+        required_deliverables: ['账号定位', '作品样本', '表现规律', '受众推断', '下一条内容建议'],
+        completed_deliverables: ['账号定位', '作品样本', '表现规律'],
+        missing_deliverables: ['受众推断', '下一条内容建议'],
+        gaps: ['仍缺 8 个作品样本', '受众推断证据不足'],
+        next_action: '继续读取剩余作品并补全受众与下一条内容建议',
+      },
       plan_review: {
         status: 'review',
         planned_validation_count: 1,
@@ -1080,6 +1102,7 @@ async function assertRunDetails(page) {
   await clickVisibleButton(page, '打开 Run Details 查看完整任务证据')
 
   step('assert run details text')
+  await assertRestoredResearchRunCard(page)
   await expectVisibleText(page, '交付摘要')
   await expectVisibleText(page, '编辑闭环')
   await expectVisibleText(page, 'git restore --worktree')
@@ -1128,6 +1151,45 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'smoke fixture skeleton')
   await page.getByRole('tab', { name: '本次 Diff' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'new smoke line')
+}
+
+async function assertRestoredResearchRunCard(page) {
+  step('assert restored research run card')
+  const expectedTexts = [
+    '研究完成度',
+    '样本 12 / 20',
+    '来源 3',
+    '维度 3 / 4',
+    '交付物 3 / 5',
+    '仍缺 8 个作品样本',
+    '受众推断证据不足',
+    '继续读取剩余作品并补全受众与下一条内容建议',
+    '未完成',
+    '继续执行中',
+  ]
+  const bodyText = await page.locator('body').innerText({ timeout: 5000 })
+  const missing = expectedTexts.filter((text) => !bodyText.includes(text))
+  if (missing.length > 0) {
+    throw new Error(`restored research RunCard contract missing=${JSON.stringify(missing)}`)
+  }
+
+  const incompleteBadge = page.getByText('未完成', { exact: true }).first()
+  const continuingBadge = page.getByText('继续执行中', { exact: true }).first()
+  const incompleteColor = await incompleteBadge.evaluate((node) => getComputedStyle(node).color).catch(() => '')
+  const continuingColor = await continuingBadge.evaluate((node) => getComputedStyle(node).color).catch(() => '')
+  const expectedIncompleteColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--orange').trim())
+  const expectedContinuingColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())
+  const colorMismatches = []
+  if (incompleteColor && expectedIncompleteColor && incompleteColor !== expectedIncompleteColor) {
+    colorMismatches.push(`incomplete=${incompleteColor}, expected=${expectedIncompleteColor}`)
+  }
+  if (continuingColor && expectedContinuingColor && continuingColor !== expectedContinuingColor) {
+    colorMismatches.push(`continuing=${continuingColor}, expected=${expectedContinuingColor}`)
+  }
+
+  if (colorMismatches.length > 0) {
+    throw new Error(`restored research RunCard contract colors=${JSON.stringify(colorMismatches)}`)
+  }
 }
 
 async function assertRetryPolicyDetails(page) {
