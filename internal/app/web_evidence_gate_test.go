@@ -74,3 +74,45 @@ func TestWebFinalReportAddsEvidenceGateRisks(t *testing.T) {
 		t.Fatalf("remaining risks missing evidence warning: %#v", risks)
 	}
 }
+
+func TestWebEvidenceGateEnforcesAllResearchCriteria(t *testing.T) {
+	metadata := map[string]any{
+		"research_contract": map[string]any{"profile": "entity_analysis"},
+		"capability_plan":   webCapabilityPlan{Evidence: []string{"final_report"}},
+	}
+	report := map[string]any{
+		"summary": "account analysis",
+		"research_assessment": map[string]any{
+			"criteria": map[string]any{
+				"coverage":        map[string]any{"passed": true},
+				"evidence":        map[string]any{"passed": true},
+				"synthesis":       map[string]any{"passed": true},
+				"recommendations": map[string]any{"passed": false, "gaps": []string{"缺少下一条内容建议"}},
+			},
+		},
+	}
+
+	gate := webEvidenceGateForReport(metadata, report)
+	if gate.Status != "missing" || !containsString(gate.Missing, "research_recommendations") {
+		t.Fatalf("research recommendation gap did not fail the evidence gate: %#v", gate)
+	}
+	for _, required := range []string{"research_coverage", "research_evidence", "research_synthesis", "research_recommendations"} {
+		found := false
+		for _, item := range gate.Items {
+			if item.ID == required {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("research evidence gate missing %s: %#v", required, gate)
+		}
+	}
+
+	recommendations := webAuditMap(webAuditMap(report["research_assessment"])["criteria"])["recommendations"].(map[string]any)
+	recommendations["passed"] = true
+	gate = webEvidenceGateForReport(metadata, report)
+	if gate.Status != "passed" || len(gate.Missing) != 0 {
+		t.Fatalf("all passed research criteria should pass the evidence gate: %#v", gate)
+	}
+}

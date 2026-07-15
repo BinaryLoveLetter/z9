@@ -606,6 +606,39 @@ func equalAuditStringSlices(got, want []string) bool {
 	return true
 }
 
+func TestAuditExportIncludesRedactedResearchAssessment(t *testing.T) {
+	report := webAuditFinalReport(map[string]any{
+		"status":  "incomplete",
+		"summary": "research incomplete",
+		"research_assessment": map[string]any{
+			"status":                "incomplete",
+			"profile":               "entity_analysis",
+			"source_count":          1,
+			"sample_count":          5,
+			"target_sample_count":   8,
+			"missing_deliverables":  []string{"audience"},
+			"gaps":                  []string{"仍缺受众证据"},
+			"next_action":           "继续读取作品评论",
+			"sources":               []string{"https://example.test/account?token=private"},
+			"raw_page":              "PRIVATE_PAGE_CONTENT",
+			"untrusted_model_claim": "passed",
+		},
+	})
+	assessment := webAuditMap(report["research_assessment"])
+	if assessment["status"] != "incomplete" || assessment["sample_count"] != 5 || assessment["target_sample_count"] != 8 {
+		t.Fatalf("audit export lost safe research facts: %#v", assessment)
+	}
+	encoded, err := json.Marshal(report)
+	if err != nil {
+		t.Fatalf("marshal research audit report: %v", err)
+	}
+	for _, forbidden := range []string{"token=private", "PRIVATE_PAGE_CONTENT", "untrusted_model_claim", "sources"} {
+		if strings.Contains(string(encoded), forbidden) {
+			t.Fatalf("audit export leaked forbidden research field %q: %s", forbidden, string(encoded))
+		}
+	}
+}
+
 func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
 	pr := &pollRequest{
 		requestID: "req-1",
