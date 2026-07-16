@@ -250,6 +250,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	copyAuditString(out, data, "intent_label", 120)
 	copyAuditInt64(out, data, "timestamp_ms")
 	copyAuditInt64(out, data, "duration_ms")
+	if retries, ok := webFinalReportInt(data["retry_count"]); ok && retries >= 0 {
+		out["retry_count"] = retries
+	}
 	if validation := webAuditValidation(data["validation"]); len(validation) > 0 {
 		out["validation"] = validation
 	}

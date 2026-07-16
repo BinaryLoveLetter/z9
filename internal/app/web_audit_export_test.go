@@ -639,6 +639,19 @@ func TestAuditExportIncludesRedactedResearchAssessment(t *testing.T) {
 	}
 }
 
+func TestAuditExportPreservesRetryCount(t *testing.T) {
+	for _, want := range []int{0, 1} {
+		report := webAuditFinalReport(map[string]any{
+			"status":      "done",
+			"retry_count": want,
+		})
+		retries, ok := webFinalReportInt(report["retry_count"])
+		if !ok || retries != want {
+			t.Fatalf("retry_count %d missing or distorted: %#v", want, report)
+		}
+	}
+}
+
 func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
 	pr := &pollRequest{
 		requestID: "req-1",
