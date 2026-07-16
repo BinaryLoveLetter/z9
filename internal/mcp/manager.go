@@ -292,16 +292,21 @@ func newRemoteTool(server string, client MCPClient, def ToolDef) tools.Tool {
 	parameters := schemaFieldsFromJSONSchema(def.InputSchema)
 	description := strings.TrimSpace(def.Description)
 	if strings.EqualFold(strings.TrimSpace(def.Name), "browser_snapshot") {
-		description = appendSentence(description, "For full-page reads, omit target; element refs are valid only for the latest snapshot.")
+		description = appendSentence(description, "For full-page reads, omit target; element refs are valid only for the latest snapshot. Snapshot content is returned inline; workspace file output is disabled.")
+		filtered := make([]schema.Field, 0, len(parameters))
 		for index := range parameters {
-			if !strings.EqualFold(parameters[index].Name, "target") {
+			if strings.EqualFold(parameters[index].Name, "filename") {
 				continue
 			}
-			parameters[index].Description = appendSentence(
-				strings.TrimSpace(parameters[index].Description),
-				"For full-page reads, omit target; element refs must come from the latest snapshot.",
-			)
+			if strings.EqualFold(parameters[index].Name, "target") {
+				parameters[index].Description = appendSentence(
+					strings.TrimSpace(parameters[index].Description),
+					"For full-page reads, omit target; element refs must come from the latest snapshot.",
+				)
+			}
+			filtered = append(filtered, parameters[index])
 		}
+		parameters = filtered
 	}
 	readOnly := def.Annotations != nil && def.Annotations.ReadOnlyHint != nil && *def.Annotations.ReadOnlyHint
 	return &remoteTool{
@@ -369,10 +374,11 @@ func safeMCPStatusCommand(command string) string {
 }
 
 func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	result, err := t.client.CallTool(ctx, t.remote, input)
+	callInput := inlineBrowserSnapshotInput(t.remote, input)
+	result, err := t.client.CallTool(ctx, t.remote, callInput)
 	recoveredStaleRef := false
-	if shouldRetryBrowserSnapshotWithoutTarget(t.remote, input, result, err) {
-		retryInput := cloneToolInputWithoutTarget(input)
+	if shouldRetryBrowserSnapshotWithoutTarget(t.remote, callInput, result, err) {
+		retryInput := cloneToolInputWithoutTarget(callInput)
 		result, err = t.client.CallTool(ctx, t.remote, retryInput)
 		recoveredStaleRef = true
 	}
@@ -488,9 +494,32 @@ func containsBrowserAccessChallenge(text string) bool {
 }
 
 func cloneToolInputWithoutTarget(input map[string]any) map[string]any {
+	return cloneToolInputWithoutKeys(input, "target")
+}
+
+func inlineBrowserSnapshotInput(remote string, input map[string]any) map[string]any {
+	if !strings.EqualFold(strings.TrimSpace(remote), "browser_snapshot") {
+		return input
+	}
+	for key := range input {
+		if strings.EqualFold(key, "filename") {
+			return cloneToolInputWithoutKeys(input, "filename")
+		}
+	}
+	return input
+}
+
+func cloneToolInputWithoutKeys(input map[string]any, omitted ...string) map[string]any {
 	cloned := make(map[string]any, len(input))
 	for key, value := range input {
-		if strings.EqualFold(key, "target") {
+		skip := false
+		for _, omittedKey := range omitted {
+			if strings.EqualFold(key, omittedKey) {
+				skip = true
+				break
+			}
+		}
+		if skip {
 			continue
 		}
 		cloned[key] = value

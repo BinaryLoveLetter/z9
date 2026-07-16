@@ -63,6 +63,10 @@ func TestBrowserSnapshotTargetGuidanceUsesLatestSnapshotOnly(t *testing.T) {
 		InputSchema: JSONSchema{
 			Type: "object",
 			Properties: map[string]Property{
+				"filename": {
+					Type:        "string",
+					Description: "Optional file to save the snapshot",
+				},
 				"target": {
 					Type:        "string",
 					Description: "Optional element reference",
@@ -87,5 +91,16 @@ func TestBrowserSnapshotTargetGuidanceUsesLatestSnapshotOnly(t *testing.T) {
 	}
 	if !strings.Contains(lower, "latest snapshot") && !strings.Contains(targetDescription, "最新快照") {
 		t.Errorf("target guidance must say element refs come from the latest snapshot: %q", targetDescription)
+	}
+	if strings.Contains(strings.ToLower(tool.Info().Description), "save") {
+		t.Errorf("browser_snapshot description still suggests saving workspace files: %q", tool.Info().Description)
+	}
+	for _, field := range tool.Info().Parameters {
+		if strings.EqualFold(field.Name, "filename") {
+			t.Fatalf("browser_snapshot must not advertise filename because snapshots are returned inline: %#v", field)
+		}
+	}
+	if !strings.Contains(strings.ToLower(tool.Info().Description), "inline") && !strings.Contains(tool.Info().Description, "内联") {
+		t.Errorf("browser_snapshot description must explain that content is returned inline: %q", tool.Info().Description)
 	}
 }

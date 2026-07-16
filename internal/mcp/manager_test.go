@@ -477,16 +477,54 @@ func TestRemoteBrowserSnapshotRetriesStaleRefWithoutTargetOnce(t *testing.T) {
 	if _, ok := client.calls[1]["target"]; ok {
 		t.Fatalf("recovery retry kept stale target: %#v", client.calls[1])
 	}
-	for key, want := range map[string]any{"depth": 4, "boxes": true, "filename": "snapshot.md"} {
+	for key, want := range map[string]any{"depth": 4, "boxes": true} {
 		if got := client.calls[1][key]; got != want {
 			t.Fatalf("recovery changed %s: got %#v want %#v", key, got, want)
+		}
+	}
+	for index, call := range client.calls {
+		if _, ok := call["filename"]; ok {
+			t.Fatalf("snapshot call %d forwarded filename and may write into the workspace: %#v", index+1, call)
 		}
 	}
 	if input["target"] != "e31" {
 		t.Fatalf("recovery mutated original input: %#v", input)
 	}
+	if input["filename"] != "snapshot.md" {
+		t.Fatalf("snapshot sanitization mutated original input: %#v", input)
+	}
 	if !strings.Contains(result.Content, "browser recovery: stale_snapshot_ref") {
 		t.Fatalf("recovered result lost audit marker: %q", result.Content)
+	}
+}
+
+func TestRemoteBrowserSnapshotNeverForwardsFilename(t *testing.T) {
+	client := &sequenceMCPClient{results: []*CallToolResult{
+		remoteToolTextResult(false, "- Page URL: https://example.test/account\n- creator works loaded inline"),
+	}}
+	tool := newRemoteTool("playwright", client, ToolDef{Name: "browser_snapshot"})
+	input := map[string]any{"filename": "snapshot-full.md", "depth": 5, "boxes": true}
+
+	result, err := tool.Execute(context.Background(), input, types.ToolContext{CallID: "snapshot-inline"})
+	if err != nil || result.IsError {
+		t.Fatalf("inline snapshot failed: result=%#v err=%v", result, err)
+	}
+	if len(client.calls) != 1 {
+		t.Fatalf("snapshot call count = %d, want 1", len(client.calls))
+	}
+	if _, ok := client.calls[0]["filename"]; ok {
+		t.Fatalf("snapshot forwarded filename and may write into the workspace: %#v", client.calls[0])
+	}
+	for key, want := range map[string]any{"depth": 5, "boxes": true} {
+		if got := client.calls[0][key]; got != want {
+			t.Fatalf("snapshot sanitization changed %s: got %#v want %#v", key, got, want)
+		}
+	}
+	if input["filename"] != "snapshot-full.md" {
+		t.Fatalf("snapshot sanitization mutated original input: %#v", input)
+	}
+	if !strings.Contains(result.Content, "creator works loaded inline") {
+		t.Fatalf("snapshot content was not returned inline: %q", result.Content)
 	}
 }
 
