@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -26,6 +27,13 @@ func TestResearchReportSubmitValidatesStructuredPayload(t *testing.T) {
 	if !strings.Contains(result.Content, `"accepted":true`) {
 		t.Fatalf("acknowledgement missing: %q", result.Content)
 	}
+	var acknowledgement map[string]any
+	if err := json.Unmarshal([]byte(result.Content), &acknowledgement); err != nil {
+		t.Fatalf("acknowledgement is not valid JSON: %v", err)
+	}
+	if completionValidated, ok := acknowledgement["completion_validated"].(bool); !ok || completionValidated {
+		t.Fatalf("acknowledgement must say shape acceptance is not completion validation: %#v", acknowledgement)
+	}
 	if strings.Contains(result.Content, "private-secret") {
 		t.Fatalf("tool echoed sensitive report content: %q", result.Content)
 	}
@@ -37,6 +45,41 @@ func TestResearchReportSubmitValidatesStructuredPayload(t *testing.T) {
 	}
 	if !result.IsError {
 		t.Fatalf("invalid report was accepted: %#v", result)
+	}
+}
+
+func TestResearchReportSubmitDescribesEntityCompletionContract(t *testing.T) {
+	info := NewResearchReportSubmitTool().Info()
+	for _, required := range []string{
+		"profile",
+		"content_samples",
+		"performance_patterns",
+		"audience",
+		"next_content",
+		"at least 5 distinct content samples",
+		"higher number",
+		"current task run, including its continuation attempts",
+	} {
+		if !strings.Contains(info.Description, required) {
+			t.Fatalf("tool description missing %q: %s", required, info.Description)
+		}
+	}
+
+	parameterDescriptions := map[string]string{}
+	for _, parameter := range info.Parameters {
+		parameterDescriptions[parameter.Name] = parameter.Description
+	}
+	coverageDescription := parameterDescriptions["coverage"]
+	for _, required := range []string{"{area, summary, evidence_refs}", "profile", "content_samples", "performance_patterns", "audience", "next_content"} {
+		if !strings.Contains(coverageDescription, required) {
+			t.Fatalf("coverage description missing %q: %s", required, coverageDescription)
+		}
+	}
+	samplesDescription := parameterDescriptions["samples"]
+	for _, required := range []string{"{title, observation, stable_id, permalink, evidence_locator, evidence_refs}", "至少 5 个不同作品", "更高", "<evidence_ref>#<locator>"} {
+		if !strings.Contains(samplesDescription, required) {
+			t.Fatalf("samples description missing %q: %s", required, samplesDescription)
+		}
 	}
 }
 

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
+	"unicode"
 )
 
 type CoverageItem struct {
@@ -19,9 +21,12 @@ type Claim struct {
 }
 
 type Sample struct {
-	Title        string   `json:"title"`
-	Observation  string   `json:"observation"`
-	EvidenceRefs []string `json:"evidence_refs"`
+	Title           string   `json:"title"`
+	Observation     string   `json:"observation"`
+	StableID        string   `json:"stable_id,omitempty"`
+	Permalink       string   `json:"permalink,omitempty"`
+	EvidenceLocator string   `json:"evidence_locator,omitempty"`
+	EvidenceRefs    []string `json:"evidence_refs"`
 }
 
 type Recommendation struct {
@@ -52,10 +57,37 @@ func ParseSubmissionInput(input map[string]any) (Submission, error) {
 	if err := decoder.Decode(&submission); err != nil {
 		return Submission{}, fmt.Errorf("decode research submission: %w", err)
 	}
+	normalizeSubmissionCoverageAreas(&submission)
 	if err := ValidateSubmissionShape(submission); err != nil {
 		return Submission{}, err
 	}
 	return submission, nil
+}
+
+func normalizeSubmissionCoverageAreas(submission *Submission) {
+	if submission == nil {
+		return
+	}
+	for index := range submission.Coverage {
+		submission.Coverage[index].Area = normalizeCoverageArea(submission.Coverage[index].Area)
+	}
+}
+
+func normalizeCoverageArea(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "profile", "账号定位", "账号画像", "创作者定位", "账号基本信息", "账号信息":
+		return entityCoverageAreaProfile
+	case "content_samples", "作品样本", "内容样本", "代表作品", "作品样本采集":
+		return entityCoverageAreaContentSamples
+	case "performance_patterns", "表现规律", "表现模式", "数据表现规律":
+		return entityCoverageAreaPerformancePatterns
+	case "audience", "受众", "受众画像", "受众群体":
+		return entityCoverageAreaAudience
+	case "next_content", "下一条内容", "下一条视频", "下期选题":
+		return entityCoverageAreaNextContent
+	default:
+		return value
+	}
 }
 
 func ValidateSubmissionShape(submission Submission) error {
@@ -105,7 +137,9 @@ func ValidateSubmissionShape(submission Submission) error {
 		}
 	}
 	for index, sample := range submission.Samples {
-		if !validResearchText(sample.Title, 240) || !validResearchText(sample.Observation, 2000) || !validResearchEvidenceRefs(sample.EvidenceRefs) {
+		if !validResearchText(sample.Title, 240) || !validResearchText(sample.Observation, 2000) || !validResearchEvidenceRefs(sample.EvidenceRefs) ||
+			!validOptionalSampleStableID(sample.StableID) || !validOptionalSamplePermalink(sample.Permalink) ||
+			!validOptionalSampleEvidenceLocator(sample.EvidenceLocator, sample.EvidenceRefs) {
 			invalid = append(invalid, fmt.Sprintf("samples[%d]", index))
 		}
 	}
@@ -136,4 +170,88 @@ func validResearchEvidenceRefs(refs []string) bool {
 		}
 	}
 	return true
+}
+
+func validOptionalSampleStableID(value string) bool {
+	if value == "" {
+		return true
+	}
+	normalized := normalizeSampleStableID(value)
+	return normalized != "" && len(normalized) <= 512 && !strings.ContainsAny(normalized, "\r\n\t ")
+}
+
+func validOptionalSamplePermalink(value string) bool {
+	if value == "" {
+		return true
+	}
+	_, ok := normalizeSamplePermalink(value)
+	return ok
+}
+
+func validOptionalSampleEvidenceLocator(value string, refs []string) bool {
+	if value == "" {
+		return true
+	}
+	_, _, ok := normalizeSampleEvidenceLocator(value, refs)
+	return ok
+}
+
+func normalizeSampleStableID(value string) string {
+	return strings.TrimSpace(withoutSampleFormatCharacters(value))
+}
+
+func normalizeSamplePermalink(value string) (string, bool) {
+	value = strings.TrimSpace(withoutSampleFormatCharacters(value))
+	if value == "" || len(value) > 2048 {
+		return "", false
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
+		return "", false
+	}
+	parsed.Scheme = strings.ToLower(parsed.Scheme)
+	parsed.Host = strings.ToLower(parsed.Host)
+	parsed.Fragment = ""
+	parsed.RawFragment = ""
+	parsed.RawQuery = parsed.Query().Encode()
+	if parsed.Path != "/" {
+		parsed.Path = strings.TrimSuffix(parsed.Path, "/")
+	}
+	return parsed.String(), true
+}
+
+func normalizeSampleEvidenceLocator(value string, refs []string) (string, string, bool) {
+	value = strings.TrimSpace(withoutSampleFormatCharacters(value))
+	if value == "" || len(value) > 512 || strings.ContainsAny(value, "\r\n\t ") {
+		return "", "", false
+	}
+	parts := strings.SplitN(value, "#", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" || !validResearchEvidenceRefs([]string{parts[0]}) {
+		return "", "", false
+	}
+	for _, ref := range refs {
+		if strings.TrimSpace(ref) == parts[0] {
+			return parts[0], parts[1], true
+		}
+	}
+	return "", "", false
+}
+
+func normalizeLegacySampleTitle(value string) string {
+	value = strings.ToLower(withoutSampleFormatCharacters(value))
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || unicode.IsPunct(r) {
+			return -1
+		}
+		return r
+	}, value)
+}
+
+func withoutSampleFormatCharacters(value string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, value)
 }

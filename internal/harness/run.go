@@ -18,6 +18,7 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	h.mu.Lock()
 	h.runStats = RunStats{}
 	appended := h.appendMessagesLocked(messages)
+	h.resetResearchObservationBudgetLocked()
 	if len(messages) > 0 && h.state.Transition != TransitionContinue {
 		h.state.Transition = TransitionContinue
 	}

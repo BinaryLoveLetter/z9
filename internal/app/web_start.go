@@ -97,6 +97,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	}
 	plan.metadata["request_id"] = reqID
 	plan.metadata["run_id"] = runID
+	attachWebResearchMessageBoundary(&plan)
 	plan.metadata["policy_snapshot"] = s.policySnapshotForRun()
 	env := s.runnerEnvironmentForPlan(plan.metadata)
 	if env.Package.Version > 0 {
@@ -215,6 +216,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 		return webStartResponse{}, err
 	}
 	h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
+	configureWebResearchObservationBudget(h, plan.metadata)
 	pr.appendTaskRunStatus("executing", "正在执行任务", nil)
 
 	safego.Go("web.start_request", func() {
@@ -270,6 +272,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 						return nil, harness.RunStats{}, retryHarnessErr
 					}
 					retryHarness.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
+					configureWebResearchObservationBudget(retryHarness, plan.metadata)
 					defer retryHarness.CloseEvents()
 					safego.Go("web.research_retry_harness_events", func() {
 						forwardWebHarnessEvents(ctx, retryHarness, req.SessionID, ws, pr, s)
@@ -374,6 +377,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			return nil, err
 		}
 		h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, pr.requestID, req.SessionID, pr, ws, database))
+		configureWebResearchObservationBudget(h, spec.Metadata)
 		return h, nil
 	})
 	spec := runner.Spec{

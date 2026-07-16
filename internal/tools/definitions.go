@@ -363,10 +363,18 @@ Important:
 
 	"research_report_submit": `Submit a structured research report for independent completion validation.
 
-Use this tool only after collecting real evidence with successful read-only tools. Separate observed facts from inferences, identify missing data, synthesize patterns and limitations, and provide evidence-backed recommendations. For creator or account analysis, include representative content samples and at least one next_content recommendation.
+Use this tool only after collecting real evidence with successful read-only tools. Separate observed facts from inferences, identify missing data, synthesize patterns and limitations, and provide evidence-backed recommendations.
+
+Submit these complete shapes:
+- coverage item: {area, summary, evidence_refs}
+- fact or inference item: {statement, evidence_refs}
+- sample item: {title, observation, evidence_refs, and at least one of stable_id, permalink, evidence_locator}; evidence_locator uses <evidence_ref>#<locator>
+- recommendation item: {type, action, rationale, evidence_refs}
+
+For creator or account analysis, coverage must include the five canonical area values profile, content_samples, performance_patterns, audience, and next_content. Submit at least 5 distinct content samples, or the higher number required by the user or current completion contract. Include at least one recommendation with type=next_content.
 
 Important:
-- evidence_refs must contain real successful tool call IDs from the current run
+- evidence_refs must contain real successful tool call IDs from the current task run, including its continuation attempts
 - Never submit page source, cookies, tokens, credentials, or full private URLs
 - Calling this tool does not guarantee completion; Alaric verifies coverage, evidence, synthesis, and recommendations independently
 - If validation reports gaps, collect only the missing evidence and submit again`,

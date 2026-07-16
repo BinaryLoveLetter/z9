@@ -120,6 +120,8 @@ type Harness struct {
 	state    *State
 	executor *executor.StreamingExecutor
 
+	researchObservationBudget researchObservationBudgetState
+
 	// 中止信号
 	abortChan chan struct{}
 	aborted   bool

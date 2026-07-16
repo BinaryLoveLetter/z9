@@ -103,6 +103,7 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	results := allResults
 
 	orderedResults := executor.OrderedToolTaskResultsForCalls(toolCalls, results)
+	h.recordSuccessfulResearchObservations(toolCalls, orderedResults)
 	toolMsgs := executor.BuildToolResultMessagesForCalls(toolCalls, results)
 	// 截断过长的工具输出，节省上下文
 	for i := range toolMsgs {
@@ -457,12 +458,15 @@ func (h *Harness) buildToolDefs() []tools.ToolDef {
 		for i, t := range allTools {
 			defs[i] = t.Info()
 		}
-		return defs
+		return h.filterResearchObservationTools(defs)
 	}
 
 	// 核心工具：始终发送
 	coreTools := map[string]bool{
 		"bash": true, "read": true, "write": true, "edit": true,
+		// 深度研究可能在多轮浏览后才收敛；完成工具必须始终可见，
+		// 否则模型只能继续调用 MCP 工具而无法提交结构化结果。
+		"research_report_submit": true,
 	}
 	// 统计最近使用过的工具
 	recentTools := make(map[string]bool)
@@ -500,7 +504,7 @@ func (h *Harness) buildToolDefs() []tools.ToolDef {
 			}
 		}
 	}
-	return defs
+	return h.filterResearchObservationTools(defs)
 }
 
 // ============================================================================

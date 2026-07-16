@@ -158,6 +158,11 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	currentMsgs = h.applySnip(currentMsgs, cfg)            // L2: trim oldest messages
 	currentMsgs = h.applyMicrocompact(currentMsgs, cfg)    // L3: condense tool results
 	currentMsgs = h.applyContextCollapse(currentMsgs, cfg) // L4: virtual projection
+	if budgetPrompt := h.takeResearchObservationBudgetPrompt(); budgetPrompt != nil {
+		// 预算提示只投影到当前 provider turn。它不进入持久历史，避免下一个 Run
+		// 已重置预算后仍被旧 system 指令要求停止探索。
+		currentMsgs = append(currentMsgs, *budgetPrompt)
+	}
 
 	provider := h.routeForTask(currentMsgs)
 	eventCh := provider.StreamResponse(ctx, currentMsgs, h.state.SystemPrompt, toolDefs)

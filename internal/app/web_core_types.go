@@ -120,6 +120,7 @@ type webHarnessRunner interface {
 	Events() <-chan harness.Event
 	CloseEvents()
 	SetPermissionRequester(types.PermissionRequester)
+	SetResearchObservationBudget(limit int)
 }
 
 type webHarnessFactory func(sessionID *string, maxTurns int, threadID string) (webHarnessRunner, *types.Session, error)

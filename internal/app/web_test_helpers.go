@@ -212,6 +212,8 @@ func (f *fakeWebHarness) RunStats() harness.RunStats {
 
 func (f *fakeWebHarness) SetPermissionRequester(types.PermissionRequester) {}
 
+func (f *fakeWebHarness) SetResearchObservationBudget(int) {}
+
 type fakeValidationRunner struct {
 	ids       chan []string
 	status    release.Status

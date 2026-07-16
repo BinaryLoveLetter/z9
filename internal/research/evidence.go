@@ -11,9 +11,10 @@ import (
 )
 
 type observedEvidence struct {
-	CallID string
-	Source string
-	Domain string
+	CallID      string
+	Source      string
+	Domain      string
+	LocatorText string
 }
 
 type observedResearch struct {
@@ -44,14 +45,13 @@ func observeResearch(messages []types.Message) observedResearch {
 					}
 				}
 				if name == "research_report_submit" && !toolResultFailed(value) {
-					var submission Submission
-					if err := json.Unmarshal(call.Input, &submission); err == nil && ValidateSubmissionShape(submission) == nil {
+					if submission, err := ParseSubmissionInput(input); err == nil {
 						copy := submission
 						observed.Submission = &copy
 					}
 					continue
 				}
-				if blocker := researchBlocker(value); blocker != "" {
+				if blocker := researchBlocker(name, input, value); blocker != "" {
 					observed.Blockers = append(observed.Blockers, blocker)
 					continue
 				}
@@ -60,9 +60,10 @@ func observeResearch(messages []types.Message) observedResearch {
 				}
 				source := evidenceSource(name, input, currentBrowserSource)
 				observed.Evidence[call.ID] = observedEvidence{
-					CallID: call.ID,
-					Source: source,
-					Domain: evidenceDomain(source, name),
+					CallID:      call.ID,
+					Source:      source,
+					Domain:      evidenceDomain(source, name),
+					LocatorText: researchEvidenceLocatorText(source, input, value.Content),
 				}
 			}
 		}
@@ -108,7 +109,7 @@ func isBrowserNavigate(name string, input map[string]any) bool {
 }
 
 func containsBrowserReadName(name string) bool {
-	if !strings.Contains(name, "browser") && !strings.Contains(name, "chrome") && !strings.Contains(name, "playwright") {
+	if !containsBrowserToolName(name) {
 		return false
 	}
 	for _, action := range []string{"snapshot", "evaluate", "read", "navigate"} {
@@ -117,6 +118,11 @@ func containsBrowserReadName(name string) bool {
 		}
 	}
 	return false
+}
+
+func containsBrowserToolName(name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	return strings.Contains(name, "browser") || strings.Contains(name, "chrome") || strings.Contains(name, "playwright")
 }
 
 func substantialEvidence(content string) bool {
@@ -155,7 +161,34 @@ func withoutBrowserRecoveryMarkers(content string) string {
 	return strings.Join(filtered, "\n")
 }
 
-func researchBlocker(result types.ToolResult) string {
+func researchEvidenceLocatorText(source string, input map[string]any, content string) string {
+	combined := strings.Join([]string{source, researchEvidenceInputLocatorText(input), withoutBrowserRecoveryMarkers(content)}, "\n")
+	return normalizeEvidenceSearchText(vault.ScrubSecrets(combined))
+}
+
+func researchEvidenceInputLocatorText(input map[string]any) string {
+	values := make([]string, 0, 6)
+	for _, key := range []string{"target", "ref", "selector", "locator", "url"} {
+		if value := strings.TrimSpace(stringValue(input[key])); value != "" {
+			values = append(values, value)
+		}
+	}
+	if arguments, ok := input["arguments"].(map[string]any); ok {
+		if value := researchEvidenceInputLocatorText(arguments); value != "" {
+			values = append(values, value)
+		}
+	}
+	return strings.Join(values, "\n")
+}
+
+func normalizeEvidenceSearchText(value string) string {
+	return strings.ToLower(withoutSampleFormatCharacters(value))
+}
+
+func researchBlocker(name string, input map[string]any, result types.ToolResult) string {
+	if !isBrowserTool(name, input) {
+		return ""
+	}
 	text := strings.ToLower(strings.TrimSpace(result.Error + " " + result.Content))
 	for _, marker := range []string{"slider", "captcha", "verification required", "login required", "access denied", "滑块", "验证码", "需要登录", "权限不足"} {
 		if strings.Contains(text, marker) {
@@ -163,6 +196,21 @@ func researchBlocker(result types.ToolResult) string {
 		}
 	}
 	return ""
+}
+
+func isBrowserTool(name string, input map[string]any) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "browser" {
+		return true
+	}
+	if name == "mcp_call_tool" {
+		toolName := stringValue(input["tool"])
+		if toolName == "" {
+			toolName = stringValue(input["tool_name"])
+		}
+		return containsBrowserToolName(toolName)
+	}
+	return containsBrowserToolName(name)
 }
 
 func evidenceSource(name string, input map[string]any, currentBrowserSource string) string {

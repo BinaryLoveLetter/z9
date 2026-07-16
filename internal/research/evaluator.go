@@ -2,8 +2,10 @@ package research
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/alaric-ai/alaric/internal/types"
@@ -48,8 +50,9 @@ func Evaluate(contract Contract, messages []types.Message) Assessment {
 
 	submission := *observed.Submission
 	assessment.SampleCount = len(submission.Samples)
+	assessment.UniqueSampleCount, assessment.VerifiedSampleCount = sampleIdentityCounts(submission.Samples, observed.Evidence)
 	assessment.Criteria[DimensionCoverage] = evaluateCoverage(contract, submission, observed.Evidence)
-	assessment.Criteria[DimensionEvidence] = evaluateEvidence(contract, submission, observed.Evidence, assessment.SourceCount)
+	assessment.Criteria[DimensionEvidence] = evaluateEvidence(contract, submission, observed.Evidence, assessment.SourceCount, assessment.UniqueSampleCount, assessment.VerifiedSampleCount)
 	assessment.Criteria[DimensionSynthesis] = evaluateSynthesis(submission, observed.Evidence)
 	assessment.Criteria[DimensionRecommendations] = evaluateRecommendations(contract, submission, observed.Evidence)
 	assessment.Passed = true
@@ -90,7 +93,7 @@ func evaluateCoverage(contract Contract, submission Submission, evidence map[str
 		}
 	}
 	if contract.Profile == ProfileEntityAnalysis {
-		for _, required := range []string{"profile", "content_samples", "performance_patterns", "audience", "next_content"} {
+		for _, required := range entityCoverageAreas {
 			if _, ok := areas[required]; !ok {
 				result.Gaps = append(result.Gaps, "缺少覆盖领域 "+required)
 			}
@@ -101,7 +104,7 @@ func evaluateCoverage(contract Contract, submission Submission, evidence map[str
 	return result
 }
 
-func evaluateEvidence(contract Contract, submission Submission, evidence map[string]observedEvidence, sourceCount int) CriterionAssessment {
+func evaluateEvidence(contract Contract, submission Submission, evidence map[string]observedEvidence, sourceCount, uniqueSamples, verifiedSamples int) CriterionAssessment {
 	result := CriterionAssessment{Summary: fmt.Sprintf("%d 次有效观察，%d 个来源", len(evidence), sourceCount)}
 	if len(evidence) < contract.MinEvidence {
 		result.Gaps = append(result.Gaps, fmt.Sprintf("至少需要 %d 次有效页面观察", contract.MinEvidence))
@@ -117,8 +120,11 @@ func evaluateEvidence(contract Contract, submission Submission, evidence map[str
 			result.Gaps = append(result.Gaps, "事实缺少有效 evidence_refs")
 		}
 	}
-	if contract.MinSamples > 0 && len(submission.Samples) < contract.MinSamples {
-		result.Gaps = append(result.Gaps, fmt.Sprintf("至少需要 %d 个作品样本，当前 %d 个", contract.MinSamples, len(submission.Samples)))
+	if contract.MinSamples > 0 && uniqueSamples < contract.MinSamples {
+		result.Gaps = append(result.Gaps, fmt.Sprintf("至少需要 %d 个不同作品样本，当前 %d 个", contract.MinSamples, uniqueSamples))
+	}
+	if contract.MinSamples > 0 && verifiedSamples < contract.MinSamples {
+		result.Gaps = append(result.Gaps, fmt.Sprintf("至少需要 %d 个带 stable_id、permalink 或 evidence_locator 且绑定成功 evidence_refs 的可验证作品样本，当前 %d 个", contract.MinSamples, verifiedSamples))
 	}
 	for _, sample := range submission.Samples {
 		if strings.TrimSpace(sample.Title) == "" || strings.TrimSpace(sample.Observation) == "" || !validEvidenceRefs(sample.EvidenceRefs, evidence) {
@@ -134,6 +140,141 @@ func evaluateEvidence(contract Contract, submission Submission, evidence map[str
 	result.Gaps = uniqueStrings(result.Gaps)
 	result.Passed = len(result.Gaps) == 0
 	return result
+}
+
+func sampleIdentityCounts(samples []Sample, evidence map[string]observedEvidence) (int, int) {
+	verifiedIdentities := make(map[string]struct{}, len(samples))
+	verifiedTitles := make(map[string]struct{}, len(samples))
+	legacyTitles := make(map[string]struct{}, len(samples))
+	for _, sample := range samples {
+		title := normalizeLegacySampleTitle(sample.Title)
+		if identity, ok := verifiedSampleIdentity(sample, evidence); ok {
+			verifiedIdentities[identity] = struct{}{}
+			if title != "" {
+				verifiedTitles[title] = struct{}{}
+			}
+			continue
+		}
+		if title != "" {
+			legacyTitles[title] = struct{}{}
+		}
+	}
+	uniqueCount := len(verifiedIdentities)
+	for title := range legacyTitles {
+		if _, alreadyVerified := verifiedTitles[title]; !alreadyVerified {
+			uniqueCount++
+		}
+	}
+	return uniqueCount, len(verifiedIdentities)
+}
+
+func verifiedSampleIdentity(sample Sample, evidence map[string]observedEvidence) (string, bool) {
+	if !validEvidenceRefs(sample.EvidenceRefs, evidence) {
+		return "", false
+	}
+	if stableID := normalizeSampleStableID(sample.StableID); stableID != "" {
+		if evidenceRefsContainToken(sample.EvidenceRefs, evidence, stableID) {
+			return "stable:" + sampleEvidenceScope(sample.EvidenceRefs, evidence) + ":" + stableID, true
+		}
+		return "", false
+	}
+	if permalink, ok := normalizeSamplePermalink(sample.Permalink); ok {
+		if evidenceRefsContainPermalink(sample.EvidenceRefs, evidence, permalink) {
+			return "permalink:" + permalink, true
+		}
+		return "", false
+	}
+	if ref, locator, ok := normalizeSampleEvidenceLocator(sample.EvidenceLocator, sample.EvidenceRefs); ok {
+		if item, success := evidence[ref]; success && evidenceSearchContainsToken(item.LocatorText, locator) {
+			return "evidence:" + ref + "#" + locator, true
+		}
+	}
+	return "", false
+}
+
+func sampleEvidenceScope(refs []string, evidence map[string]observedEvidence) string {
+	scopes := make(map[string]struct{}, len(refs))
+	for _, ref := range refs {
+		item, ok := evidence[strings.TrimSpace(ref)]
+		if !ok {
+			continue
+		}
+		scope := strings.TrimSpace(item.Domain)
+		if scope == "" {
+			scope = strings.TrimSpace(item.Source)
+		}
+		if scope != "" {
+			scopes[scope] = struct{}{}
+		}
+	}
+	ordered := make([]string, 0, len(scopes))
+	for scope := range scopes {
+		ordered = append(ordered, scope)
+	}
+	sort.Strings(ordered)
+	return strings.Join(ordered, ",")
+}
+
+func evidenceRefsContainToken(refs []string, evidence map[string]observedEvidence, token string) bool {
+	for _, ref := range refs {
+		if item, ok := evidence[strings.TrimSpace(ref)]; ok && evidenceSearchContainsToken(item.LocatorText, token) {
+			return true
+		}
+	}
+	return false
+}
+
+func evidenceRefsContainPermalink(refs []string, evidence map[string]observedEvidence, permalink string) bool {
+	parsed, err := url.Parse(permalink)
+	if err != nil || parsed.Hostname() == "" || parsed.EscapedPath() == "" || parsed.EscapedPath() == "/" {
+		return false
+	}
+	fullNeedle := normalizeEvidenceSearchText(permalink)
+	hostPathNeedle := normalizeEvidenceSearchText(parsed.Host + parsed.EscapedPath())
+	for _, ref := range refs {
+		item, ok := evidence[strings.TrimSpace(ref)]
+		if !ok {
+			continue
+		}
+		if evidenceSearchContainsToken(item.LocatorText, fullNeedle) || evidenceSearchContainsToken(item.LocatorText, hostPathNeedle) {
+			return true
+		}
+	}
+	return false
+}
+
+func evidenceSearchContainsToken(text, value string) bool {
+	token := strings.TrimSpace(normalizeEvidenceSearchText(value))
+	if token == "" {
+		return false
+	}
+	for searchFrom := 0; searchFrom <= len(text)-len(token); {
+		relative := strings.Index(text[searchFrom:], token)
+		if relative < 0 {
+			return false
+		}
+		start := searchFrom + relative
+		end := start + len(token)
+		beforeOK := start == 0
+		if !beforeOK {
+			before, _ := utf8.DecodeLastRuneInString(text[:start])
+			beforeOK = !isEvidenceIdentifierRune(before)
+		}
+		afterOK := end == len(text)
+		if !afterOK {
+			after, _ := utf8.DecodeRuneInString(text[end:])
+			afterOK = !isEvidenceIdentifierRune(after)
+		}
+		if beforeOK && afterOK {
+			return true
+		}
+		searchFrom = start + 1
+	}
+	return false
+}
+
+func isEvidenceIdentifierRune(value rune) bool {
+	return unicode.IsLetter(value) || unicode.IsNumber(value) || value == '_'
 }
 
 func evaluateSynthesis(submission Submission, evidence map[string]observedEvidence) CriterionAssessment {
@@ -228,7 +369,7 @@ func uniqueStrings(values []string) []string {
 	return out
 }
 
-func ContinuationPrompt(assessment Assessment) string {
+func ContinuationPrompt(contract Contract, assessment Assessment, messages []types.Message) string {
 	if assessment.Passed {
 		return ""
 	}
@@ -240,6 +381,32 @@ func ContinuationPrompt(assessment Assessment) string {
 	for _, blocker := range assessment.Blockers {
 		builder.WriteString("- 阻断：" + blocker + "\n")
 	}
-	builder.WriteString("完成后重新调用 research_report_submit，并引用本轮真实成功的工具调用 ID。")
+	if contract.Profile == ProfileEntityAnalysis {
+		builder.WriteString("\n下一份完整报告的 coverage.area 必须逐字包含以下 canonical 值：\n")
+		for _, area := range entityCoverageAreas {
+			builder.WriteString("- " + area + "\n")
+		}
+	}
+	if contract.MinSamples > 0 {
+		remaining := contract.MinSamples - assessment.VerifiedSampleCount
+		if remaining < 0 {
+			remaining = 0
+		}
+		fmt.Fprintf(&builder, "\n作品样本：提交 %d 个，规范化标题唯一 %d 个，已绑定成功证据的可验证唯一 %d 个，目标 %d 个，至少还需 %d 个可验证样本。每个可验证样本必须提供 stable_id、permalink 或 <evidence_ref>#<locator> 格式的 evidence_locator。\n", assessment.SampleCount, assessment.UniqueSampleCount, assessment.VerifiedSampleCount, contract.MinSamples, remaining)
+	}
+	observed := observeResearch(messages)
+	evidenceIDs := make([]string, 0, len(observed.Evidence))
+	for callID := range observed.Evidence {
+		evidenceIDs = append(evidenceIDs, callID)
+	}
+	sort.Strings(evidenceIDs)
+	if len(evidenceIDs) > 0 {
+		builder.WriteString("\n可直接复用的既有成功页面观察 evidence_refs（无需重读，也可与本轮新增成功 ID 合并使用）：\n")
+		for _, callID := range evidenceIDs {
+			builder.WriteString("- " + callID + "\n")
+		}
+	}
+	builder.WriteString("\n下一次 research_report_submit 必须是完整替代提交，不会与上一份自动合并；必须保留已有有效内容并补齐缺口。\n")
+	builder.WriteString("最后一步必须实际调用 research_report_submit，只输出自然语言不算完成。evidence_refs 只能使用上述已有成功 ID 或本轮新增的真实成功读取 ID。")
 	return builder.String()
 }

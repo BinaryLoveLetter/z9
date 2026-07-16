@@ -370,3 +370,35 @@ func TestBuildToolDefs_KeepsUnusedMCPToolsDiscoverableAfterThirdTurn(t *testing.
 		t.Fatalf("unused non-core tool should still be pruned after the third turn: got %v", gotNames)
 	}
 }
+
+func TestBuildToolDefs_KeepsResearchReportSubmitDiscoverableAfterThirdTurn(t *testing.T) {
+	toolNames := []string{
+		"bash",
+		"edit",
+		"grep",
+		"mcp_playwright_browser_snapshot",
+		"read",
+		"research_report_submit",
+		"write",
+	}
+	registeredTools := make([]tools.Tool, 0, len(toolNames))
+	for _, name := range toolNames {
+		registeredTools = append(registeredTools, stubHarnessTool{
+			BaseTool: tools.NewBaseTool(name, name, true, true, nil),
+		})
+	}
+
+	h := &Harness{state: &State{
+		Tools:     registeredTools,
+		TurnCount: 12,
+	}}
+
+	defs := h.buildToolDefs()
+	gotNames := make([]string, 0, len(defs))
+	for _, def := range defs {
+		gotNames = append(gotNames, def.Name)
+	}
+	if !slices.Contains(gotNames, "research_report_submit") {
+		t.Fatalf("research completion tool disappeared during a long task: got %v", gotNames)
+	}
+}

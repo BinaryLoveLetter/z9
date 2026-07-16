@@ -57,6 +57,94 @@ func TestWebResearchLifecycleRetriesIncompleteRunAndFinishesWithGroundedSubmissi
 	}
 }
 
+func TestWebResearchLifecycleContinuationCarriesExactEntityCompletionDelta(t *testing.T) {
+	state := &scriptedResearchHarnessFactory{scripts: [][]types.Message{
+		partialEntityResearchMessages(),
+		groundedEntityResearchMessages(),
+	}}
+	srv, database, session := newResearchLifecycleTestServer(t, state)
+	defer database.Close()
+
+	started := startLifecycleTask(t, srv, session.ID, "分析这个抖音账号的整体作品、受众群体，并建议下一条视频")
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 5*time.Second)
+	if !done {
+		t.Fatalf("research run did not finish: %#v", eventNames(events))
+	}
+
+	harnesses := state.snapshot()
+	if len(harnesses) != 2 || len(harnesses[1].input) == 0 {
+		t.Fatalf("partial research should receive one continuation: %#v", harnesses)
+	}
+	continuationMessage := harnesses[1].input[len(harnesses[1].input)-1]
+	if continuationMessage.Role != types.RoleUser || len(continuationMessage.Parts) != 1 {
+		t.Fatalf("last retry input is not the continuation user message: %#v", continuationMessage)
+	}
+	continuation, ok := continuationMessage.Parts[0].(types.TextContent)
+	if !ok {
+		t.Fatalf("continuation part = %T, want text", continuationMessage.Parts[0])
+	}
+	for _, required := range []string{
+		"profile", "content_samples", "performance_patterns", "audience", "next_content",
+		"提交 3 个", "可验证唯一 3 个", "目标 5 个", "至少还需 2 个可验证样本",
+		"read-account-1", "read-account-2",
+		"完整替代提交", "必须实际调用 research_report_submit",
+	} {
+		if !strings.Contains(continuation.Text, required) {
+			t.Fatalf("continuation missing %q: %s", required, continuation.Text)
+		}
+	}
+
+	report := finalReportData(events)
+	assessment := researchAssessmentFromReport(t, report)
+	if report["status"] != "done" || assessment["passed"] != true {
+		t.Fatalf("completed replacement submission did not pass: %#v", report)
+	}
+}
+
+func TestWebResearchLifecycleDoesNotReusePriorRunSubmissionInSameSession(t *testing.T) {
+	insufficient := []types.Message{{
+		Role:  types.RoleAssistant,
+		Parts: []types.ContentPart{types.TextContent{Text: "这一轮没有读取新页面，也没有提交新报告。"}},
+	}}
+	state := &scriptedResearchHarnessFactory{scripts: [][]types.Message{
+		groundedEntityResearchMessages(),
+		insufficient,
+		insufficient,
+	}}
+	srv, database, session := newResearchLifecycleTestServer(t, state)
+	defer database.Close()
+
+	first := startLifecycleTask(t, srv, session.ID, "分析这个抖音账号的作品和受众，并建议下一条视频")
+	firstEvents, firstDone := pollRunEventsForTest(t, srv, first.RequestID, 5*time.Second)
+	if !firstDone || finalReportData(firstEvents)["status"] != "done" {
+		t.Fatalf("grounded first run did not finish: %#v", eventNames(firstEvents))
+	}
+
+	second := startLifecycleTask(t, srv, session.ID, "分析这个抖音账号的作品和受众，并建议下一条视频，本轮必须用新证据")
+	secondEvents, secondDone := pollRunEventsForTest(t, srv, second.RequestID, 5*time.Second)
+	if !secondDone {
+		t.Fatalf("second research run did not finish: %#v", eventNames(secondEvents))
+	}
+	secondReport := finalReportData(secondEvents)
+	if secondReport["status"] != "incomplete" {
+		t.Fatalf("prior-run submission incorrectly completed the second run: %#v", secondReport)
+	}
+	assessment := researchAssessmentFromReport(t, secondReport)
+	if assessment["submission_found"] != false || assessment["passed"] != false {
+		t.Fatalf("second run assessment reused an old structured submission: %#v", assessment)
+	}
+
+	harnesses := state.snapshot()
+	if len(harnesses) != 3 {
+		t.Fatalf("second run should use its own continuation, harness count = %d", len(harnesses))
+	}
+	continuationMessage := harnesses[2].input[len(harnesses[2].input)-1]
+	continuation, ok := continuationMessage.Parts[0].(types.TextContent)
+	if !ok || strings.Contains(continuation.Text, "read-account-1") || strings.Contains(continuation.Text, "research-report") {
+		t.Fatalf("second-run continuation leaked prior-run evidence or submission: %#v", continuationMessage)
+	}
+}
+
 func TestWebResearchLifecycleUsesSameContractWithLocalRunner(t *testing.T) {
 	state := &scriptedResearchHarnessFactory{scripts: [][]types.Message{
 		{{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "本地执行首轮仍缺页面证据。"}}}},
@@ -71,8 +159,15 @@ func TestWebResearchLifecycleUsesSameContractWithLocalRunner(t *testing.T) {
 	if !done {
 		t.Fatalf("local research run did not finish: %#v", eventNames(events))
 	}
-	if got := len(state.snapshot()); got != 2 {
+	harnesses := state.snapshot()
+	if got := len(harnesses); got != 2 {
 		t.Fatalf("local research should share the two-attempt completion contract, got %d attempts", got)
+	}
+	wantBudget := research.InferContract("分析这个抖音账号的整体作品、受众群体，并建议下一条视频").MaxObservations
+	for index, scripted := range harnesses {
+		if scripted.observationBudget != wantBudget {
+			t.Fatalf("local research attempt %d observation budget = %d, want %d", index+1, scripted.observationBudget, wantBudget)
+		}
 	}
 	report := finalReportData(events)
 	if report["status"] != "done" {
@@ -119,6 +214,64 @@ func TestWebResearchLifecycleStopsIncompleteAtAttemptLimit(t *testing.T) {
 	assessment := researchAssessmentFromReport(t, report)
 	if assessment["status"] != string(research.StatusIncomplete) || assessment["passed"] != false {
 		t.Fatalf("final report lost the incomplete research assessment: %#v", assessment)
+	}
+}
+
+func TestWebResearchAssessmentMetadataPreservesNormalizedUniqueSampleCount(t *testing.T) {
+	contract := research.InferContract("分析这个账号的作品")
+	assessment := research.Assessment{
+		Profile:           research.ProfileEntityAnalysis,
+		Status:            research.StatusIncomplete,
+		SampleCount:       5,
+		UniqueSampleCount: 4,
+		Criteria:          map[research.Dimension]research.CriterionAssessment{},
+	}
+
+	metadata := webResearchAssessmentMetadata(contract, assessment)
+	if got, ok := webFinalReportInt(metadata["unique_sample_count"]); !ok || got != 4 {
+		t.Fatalf("unique_sample_count = %#v, want normalized count 4", metadata["unique_sample_count"])
+	}
+	if got, ok := webFinalReportInt(metadata["observed_sample_count"]); !ok || got != 5 {
+		t.Fatalf("observed_sample_count = %#v, want raw count 5", metadata["observed_sample_count"])
+	}
+}
+
+func TestWebResearchCurrentRunMessagesKeepsLegacyCallsAndFailsClosedForLostBoundary(t *testing.T) {
+	messages := []types.Message{
+		{ID: "old", Role: types.RoleAssistant},
+		{ID: "current", Role: types.RoleUser},
+	}
+
+	legacy := webResearchCurrentRunMessages(map[string]any{}, messages)
+	if len(legacy) != len(messages) {
+		t.Fatalf("legacy call without a declared boundary returned %d messages, want %d", len(legacy), len(messages))
+	}
+	missing := webResearchCurrentRunMessages(map[string]any{
+		webResearchMessageBoundaryMetadataKey: "missing",
+	}, messages)
+	if missing != nil {
+		t.Fatalf("declared but missing boundary must fail closed: %#v", missing)
+	}
+	current := webResearchCurrentRunMessages(map[string]any{
+		webResearchMessageBoundaryMetadataKey: "current",
+	}, messages)
+	if len(current) != 1 || current[0].ID != "current" {
+		t.Fatalf("current run slice = %#v, want only the boundary and following messages", current)
+	}
+}
+
+func TestWebResearchConfiguresHarnessObservationBudgetFromContract(t *testing.T) {
+	runner := &scriptedResearchHarness{}
+	metadata := map[string]any{
+		"research_contract": research.InferContract("分析这个账号，至少 8 个不同作品").Metadata(),
+	}
+	configureWebResearchObservationBudget(runner, metadata)
+	if runner.observationBudget != 20 {
+		t.Fatalf("research observation budget = %d, want 20", runner.observationBudget)
+	}
+	contract, ok := webResearchContract(metadata)
+	if !ok || contract.MaxObservations != 20 {
+		t.Fatalf("round-tripped contract lost observation budget: %#v, ok=%v", contract, ok)
 	}
 }
 
@@ -261,10 +414,11 @@ func (state *scriptedResearchHarnessFactory) snapshot() []*scriptedResearchHarne
 }
 
 type scriptedResearchHarness struct {
-	events   chan harness.Event
-	response []types.Message
-	threadID string
-	input    []types.Message
+	events            chan harness.Event
+	response          []types.Message
+	threadID          string
+	input             []types.Message
+	observationBudget int
 }
 
 func (h *scriptedResearchHarness) Run(_ context.Context, messages []types.Message) ([]types.Message, error) {
@@ -279,6 +433,10 @@ func (h *scriptedResearchHarness) Events() <-chan harness.Event { return h.event
 func (h *scriptedResearchHarness) CloseEvents() { close(h.events) }
 
 func (h *scriptedResearchHarness) SetPermissionRequester(types.PermissionRequester) {}
+
+func (h *scriptedResearchHarness) SetResearchObservationBudget(limit int) {
+	h.observationBudget = limit
+}
 
 func (h *scriptedResearchHarness) RunStats() harness.RunStats {
 	return harness.RunStats{
@@ -333,10 +491,10 @@ func groundedEntityResearchMessages() []types.Message {
 	}, types.ToolResult{Content: "Navigated to creator account"})
 	messages = append(messages, researchToolExchange("read-account-1", "browser", map[string]any{
 		"action": "read_page",
-	}, types.ToolResult{Content: strings.Repeat("作品卡片、主题、点赞和评论观察。", 8)})...)
+	}, types.ToolResult{Content: "work-1 work-3 work-5\n" + strings.Repeat("作品卡片、主题、点赞和评论观察。", 8)})...)
 	messages = append(messages, researchToolExchange("read-account-2", "browser", map[string]any{
 		"action": "read_page",
-	}, types.ToolResult{Content: strings.Repeat("更多作品卡片、开头结构和互动表现观察。", 8)})...)
+	}, types.ToolResult{Content: "work-2 work-4\n" + strings.Repeat("更多作品卡片、开头结构和互动表现观察。", 8)})...)
 
 	samples := make([]research.Sample, 0, 5)
 	for index := 0; index < 5; index++ {
@@ -345,7 +503,7 @@ func groundedEntityResearchMessages() []types.Message {
 			ref = "read-account-2"
 		}
 		samples = append(samples, research.Sample{
-			Title: fmt.Sprintf("作品 %d", index+1), Observation: "记录主题、开头和互动表现", EvidenceRefs: []string{ref},
+			Title: fmt.Sprintf("作品 %d", index+1), Observation: "记录主题、开头和互动表现", StableID: fmt.Sprintf("work-%d", index+1), EvidenceRefs: []string{ref},
 		})
 	}
 	submission := research.Submission{
@@ -378,6 +536,27 @@ func groundedEntityResearchMessages() []types.Message {
 			ToolCallID: "research-report", Content: `{"accepted":true}`,
 		}}},
 	)
+}
+
+func partialEntityResearchMessages() []types.Message {
+	messages := groundedEntityResearchMessages()
+	call, ok := messages[len(messages)-2].Parts[0].(types.ToolCall)
+	if !ok {
+		panic("grounded entity research fixture lost report tool call")
+	}
+	var submission research.Submission
+	if err := json.Unmarshal(call.Input, &submission); err != nil {
+		panic(err)
+	}
+	submission.Coverage = submission.Coverage[:3]
+	submission.Samples = submission.Samples[:3]
+	call.ID = "research-report-partial"
+	call.Input, _ = json.Marshal(submission)
+	messages[len(messages)-2].Parts[0] = call
+	result := messages[len(messages)-1].Parts[0].(types.ToolResult)
+	result.ToolCallID = call.ID
+	messages[len(messages)-1].Parts[0] = result
+	return messages
 }
 
 func researchToolExchange(id, name string, input map[string]any, result types.ToolResult) []types.Message {

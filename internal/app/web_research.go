@@ -8,7 +8,10 @@ import (
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/research"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/google/uuid"
 )
+
+const webResearchMessageBoundaryMetadataKey = "research_message_boundary_id"
 
 type webResearchContinuation func(
 	ctx context.Context,
@@ -16,6 +19,17 @@ type webResearchContinuation func(
 	attempt int,
 	assessment research.Assessment,
 ) ([]types.Message, harness.RunStats, error)
+
+func configureWebResearchObservationBudget(runner webHarnessRunner, metadata map[string]any) {
+	if runner == nil {
+		return
+	}
+	contract, enabled := webResearchContract(metadata)
+	if !enabled || contract.MaxObservations <= 0 {
+		return
+	}
+	runner.SetResearchObservationBudget(contract.MaxObservations)
+}
 
 func completeWebResearch(
 	ctx context.Context,
@@ -29,7 +43,8 @@ func completeWebResearch(
 		return messages, stats, research.Assessment{}, 0, false, nil
 	}
 
-	assessment := research.Evaluate(contract, messages)
+	currentRunMessages := webResearchCurrentRunMessages(metadata, messages)
+	assessment := research.Evaluate(contract, currentRunMessages)
 	retryCount := 0
 	for attempts := 1; !assessment.Passed && assessment.Status != research.StatusBlocked && attempts < contract.MaxAttempts; attempts++ {
 		if continueRun == nil {
@@ -38,7 +53,7 @@ func completeWebResearch(
 		retryCount++
 		retryMessages := append(append([]types.Message(nil), messages...), types.Message{
 			Role:  types.RoleUser,
-			Parts: []types.ContentPart{types.TextContent{Text: research.ContinuationPrompt(assessment)}},
+			Parts: []types.ContentPart{types.TextContent{Text: research.ContinuationPrompt(contract, assessment, currentRunMessages)}},
 		})
 		nextMessages, nextStats, err := continueRun(ctx, retryMessages, retryCount, assessment)
 		stats = combineWebHarnessRunStats(stats, nextStats)
@@ -49,11 +64,45 @@ func completeWebResearch(
 			attachWebResearchAssessment(metadata, contract, assessment)
 			return messages, stats, assessment, retryCount, true, err
 		}
-		assessment = research.Evaluate(contract, messages)
+		currentRunMessages = webResearchCurrentRunMessages(metadata, messages)
+		assessment = research.Evaluate(contract, currentRunMessages)
 	}
 
 	attachWebResearchAssessment(metadata, contract, assessment)
 	return messages, stats, assessment, retryCount, true, nil
+}
+
+func attachWebResearchMessageBoundary(plan *webStartPlan) {
+	if plan == nil || len(plan.metadata) == 0 || len(webAuditMap(plan.metadata["research_contract"])) == 0 {
+		return
+	}
+	boundaryID := uuid.NewString()
+	for index := len(plan.messages) - 1; index >= 0; index-- {
+		if plan.messages[index].Role != types.RoleUser {
+			continue
+		}
+		plan.messages[index].ID = boundaryID
+		plan.metadata[webResearchMessageBoundaryMetadataKey] = boundaryID
+		return
+	}
+}
+
+func webResearchCurrentRunMessages(metadata map[string]any, messages []types.Message) []types.Message {
+	rawBoundaryID, declared := metadata[webResearchMessageBoundaryMetadataKey]
+	if !declared {
+		return messages
+	}
+	boundaryID, ok := rawBoundaryID.(string)
+	boundaryID = strings.TrimSpace(boundaryID)
+	if !ok || boundaryID == "" {
+		return nil
+	}
+	for index := len(messages) - 1; index >= 0; index-- {
+		if messages[index].ID == boundaryID {
+			return messages[index:]
+		}
+	}
+	return nil
 }
 
 func webResearchContract(metadata map[string]any) (research.Contract, bool) {
@@ -79,6 +128,7 @@ func webResearchContract(metadata map[string]any) (research.Contract, bool) {
 	contract.MinCoverage = webResearchContractInt(raw, "min_coverage", contract.MinCoverage, 0, 20)
 	contract.MinSamples = webResearchContractInt(raw, "min_samples", contract.MinSamples, 0, 100)
 	contract.MinRecommendations = webResearchContractInt(raw, "min_recommendations", contract.MinRecommendations, 0, 20)
+	contract.MaxObservations = webResearchContractInt(raw, "max_observations", contract.MaxObservations, 1, 240)
 	contract.MaxAttempts = webResearchContractInt(raw, "max_attempts", contract.MaxAttempts, 1, 3)
 	return contract, true
 }
@@ -103,7 +153,7 @@ func webResearchAssessmentMetadata(contract research.Contract, assessment resear
 	payload := assessment.Metadata()
 	payload["target_sample_count"] = contract.MinSamples
 	payload["observed_sample_count"] = assessment.SampleCount
-	payload["unique_sample_count"] = assessment.SampleCount
+	payload["unique_sample_count"] = assessment.UniqueSampleCount
 	required := make([]string, 0, len(contract.RequiredDimensions))
 	completed := make([]string, 0, len(contract.RequiredDimensions))
 	missing := make([]string, 0, len(contract.RequiredDimensions))
