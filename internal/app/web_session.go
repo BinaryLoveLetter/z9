@@ -53,29 +53,81 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type sessInfo struct {
-		ID        string `json:"id"`
-		Title     string `json:"title"`
-		ModelID   string `json:"model_id,omitempty"`
-		Count     int32  `json:"count"`
-		CreatedAt int64  `json:"created_at"`
-		UpdatedAt int64  `json:"updated_at"`
+		ID           string `json:"id"`
+		Title        string `json:"title"`
+		ModelID      string `json:"model_id,omitempty"`
+		WorkingDir   string `json:"working_dir,omitempty"`
+		Pinned       bool   `json:"pinned,omitempty"`
+		Archived     bool   `json:"archived,omitempty"`
+		Count        int32  `json:"count"`
+		MessageCount int32  `json:"message_count"`
+		LastOpenedAt int64  `json:"last_opened_at,omitempty"`
+		CreatedAt    int64  `json:"created_at"`
+		UpdatedAt    int64  `json:"updated_at"`
+	}
+	sessionInfo := func(sess types.Session) sessInfo {
+		var lastOpenedAt int64
+		if !sess.LastOpenedAt.IsZero() {
+			lastOpenedAt = sess.LastOpenedAt.Unix()
+		}
+		return sessInfo{
+			ID:           sess.ID,
+			Title:        sess.Title,
+			ModelID:      sess.ModelID,
+			WorkingDir:   sess.WorkingDir,
+			Pinned:       sess.Pinned,
+			Archived:     sess.Archived,
+			Count:        sess.MessageCount,
+			MessageCount: sess.MessageCount,
+			LastOpenedAt: lastOpenedAt,
+			CreatedAt:    sess.CreatedAt.Unix(),
+			UpdatedAt:    sess.UpdatedAt.Unix(),
+		}
 	}
 	var list []sessInfo
 	if s.app != nil && s.app.DB != nil {
-		sessions, err := s.app.DB.ListSessions()
+		limit := webSessionListPositiveInt(r.URL.Query().Get("limit"), 100, 200)
+		offset := webSessionListPositiveInt(r.URL.Query().Get("offset"), 0, 100000)
+		archivedParam := strings.TrimSpace(r.URL.Query().Get("archived"))
+		includeArchived := webBoolQuery(r.URL.Query().Get("include_archived"))
+		archivedOnly := archivedParam == "1" || strings.EqualFold(archivedParam, "true")
+		workingDir, _ := s.configuredWorkingDir()
+		sessions, hasMore, err := s.app.DB.ListSessionsPage(db.SessionListOptions{
+			WorkingDir:      workingDir,
+			Query:           r.URL.Query().Get("q"),
+			IncludeArchived: includeArchived,
+			ArchivedOnly:    archivedOnly,
+			Limit:           limit,
+			Offset:          offset,
+		})
 		if err != nil {
 			webHTTPError(w, err, http.StatusInternalServerError)
 			return
 		}
 		for _, sess := range sessions {
-			list = append(list, sessInfo{
-				ID:        sess.ID,
-				Title:     sess.Title,
-				ModelID:   sess.ModelID,
-				Count:     sess.MessageCount,
-				CreatedAt: sess.CreatedAt.Unix(),
-				UpdatedAt: sess.UpdatedAt.Unix(),
-			})
+			list = append(list, sessionInfo(sess))
+		}
+		if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "page") {
+			payload := map[string]any{
+				"sessions":    list,
+				"limit":       limit,
+				"offset":      offset,
+				"has_more":    hasMore,
+				"working_dir": workingDir,
+			}
+			if offset == 0 && strings.TrimSpace(r.URL.Query().Get("q")) == "" && !archivedOnly {
+				current, err := s.app.DB.LatestOpenedSession(db.SessionListOptions{WorkingDir: workingDir})
+				if err != nil {
+					webHTTPError(w, err, http.StatusInternalServerError)
+					return
+				}
+				if current != nil {
+					info := sessionInfo(*current)
+					payload["current_session"] = info
+				}
+			}
+			webJSON(w, http.StatusOK, payload)
+			return
 		}
 		webJSON(w, http.StatusOK, list)
 		return
@@ -93,6 +145,26 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		return true
 	})
 	webJSON(w, http.StatusOK, list)
+}
+
+func webSessionListPositiveInt(raw string, fallback int, max int) int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return fallback
+	}
+	if max > 0 && n > max {
+		return max
+	}
+	return n
+}
+
+func webBoolQuery(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	return raw == "1" || strings.EqualFold(raw, "true") || strings.EqualFold(raw, "yes")
 }
 
 func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +237,8 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt int64  `json:"updated_at"`
 	}
 	if s.app != nil && s.app.DB != nil {
-		sess, err := s.app.DB.CreateSession(nil, title, "")
+		workingDir, _ := s.configuredWorkingDir()
+		sess, err := s.app.DB.CreateSessionInWorkingDir(nil, title, "", workingDir)
 		if err != nil {
 			webHTTPError(w, err, http.StatusInternalServerError)
 			return
@@ -307,7 +380,7 @@ func (s *webServer) clearSessionEventsCache(sessionID string) {
 }
 
 func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodDelete {
+	if r.Method != http.MethodGet && r.Method != http.MethodDelete && r.Method != http.MethodPut {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
@@ -332,6 +405,43 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		return
+	}
+
+	if r.Method == http.MethodPut {
+		if s.app == nil || s.app.DB == nil {
+			webJSON(w, http.StatusOK, map[string]string{"error": "db not available"})
+			return
+		}
+		var req struct {
+			Pinned      *bool `json:"pinned"`
+			Archived    *bool `json:"archived"`
+			LastOpened  bool  `json:"last_opened"`
+			BindCurrent bool  `json:"bind_current_workspace"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			webJSONError(w, http.StatusBadRequest, "invalid JSON body")
+			return
+		}
+		patch := db.SessionUpdatePatch{
+			Pinned:   req.Pinned,
+			Archived: req.Archived,
+		}
+		if req.LastOpened {
+			now := time.Now()
+			patch.LastOpenedAt = &now
+			req.BindCurrent = true
+		}
+		if req.BindCurrent {
+			if workingDir, ok := s.configuredWorkingDir(); ok {
+				patch.WorkingDir = &workingDir
+			}
+		}
+		if err := s.app.DB.UpdateSessionMeta(id, patch); err != nil {
+			webJSON(w, http.StatusOK, map[string]string{"error": webFriendlyError(err)})
+			return
+		}
+		webJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
 

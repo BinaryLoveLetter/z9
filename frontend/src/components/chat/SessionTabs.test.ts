@@ -7,7 +7,11 @@ function session(id: string): Session {
     id,
     title: `Session ${id}`,
     modelId: 'deepseek-v4-flash',
+    workingDir: '',
+    pinned: false,
+    archived: false,
     messageCount: 0,
+    lastOpenedAt: '',
     createdAt: '',
     updatedAt: '',
   }

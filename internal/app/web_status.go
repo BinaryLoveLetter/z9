@@ -32,6 +32,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			Key     string `json:"key"`
 			Value   string `json:"value"`
 			Group   string `json:"group"`
+			Path    string `json:"path"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&action); err != nil {
 			webHTTPError(w, err, http.StatusBadRequest)
@@ -67,6 +68,14 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			} else {
 				webJSON(w, http.StatusOK, map[string]string{"path": path})
+			}
+			return
+		case "open_project":
+			path, canceled, err := s.openProjectFolder(action.Path)
+			if err != nil {
+				webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
+			} else {
+				webJSON(w, http.StatusOK, map[string]any{"path": path, "canceled": canceled})
 			}
 			return
 		case "update_memory":

@@ -20,16 +20,11 @@ interface SessionState {
 export const useSessionStore = create<SessionState>((set) => ({
   sessions: [],
   currentSessionId: readStoredSessionId(),
-  setSessions: (sessions) => set((state) => {
-    const currentSessionStillExists = state.currentSessionId && sessions.some((session) => session.id === state.currentSessionId)
-    if (!currentSessionStillExists && state.currentSessionId) {
-      writeString(CURRENT_SESSION_KEY, '')
-    }
-    return { sessions, currentSessionId: currentSessionStillExists ? state.currentSessionId : null }
-  }),
+  setSessions: (sessions) => set({ sessions }),
   setCurrentSession: (id) => {
     writeString(CURRENT_SESSION_KEY, id || '')
     set({ currentSessionId: id })
+    markSessionOpened(id)
     // Abort any running request and clear messages when switching sessions
     const chat = useChatStore.getState()
     if (chat.running) {
@@ -46,6 +41,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   rememberCurrentSession: (id) => {
     writeString(CURRENT_SESSION_KEY, id || '')
     set({ currentSessionId: id })
+    markSessionOpened(id)
   },
   addSession: (s) => set((state) => ({ sessions: [s, ...state.sessions] })),
   updateSession: (id, patch) => set((state) => ({
@@ -56,4 +52,9 @@ export const useSessionStore = create<SessionState>((set) => ({
 function readStoredSessionId() {
   const id = readString(CURRENT_SESSION_KEY).trim()
   return id || null
+}
+
+function markSessionOpened(id: string | null) {
+  if (!id) return
+  api.put('/session?id=' + encodeURIComponent(id), { last_opened: true }).catch(() => {})
 }

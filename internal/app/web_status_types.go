@@ -164,11 +164,17 @@ type webRecoverySession struct {
 }
 
 type webRecoveryRun struct {
-	SessionID string `json:"session_id"`
-	RunID     string `json:"run_id"`
-	Status    string `json:"status"`
-	Summary   string `json:"summary,omitempty"`
-	UpdatedAt int64  `json:"updated_at,omitempty"`
+	SessionID       string                       `json:"session_id"`
+	RunID           string                       `json:"run_id"`
+	Status          string                       `json:"status"`
+	Summary         string                       `json:"summary,omitempty"`
+	UpdatedAt       int64                        `json:"updated_at,omitempty"`
+	CanResume       bool                         `json:"can_resume,omitempty"`
+	ConfirmRequired bool                         `json:"confirm_required,omitempty"`
+	ResumeEndpoint  string                       `json:"resume_endpoint,omitempty"`
+	Reason          string                       `json:"reason,omitempty"`
+	Workspace       webRunRecoveryWorkspaceState `json:"workspace_state,omitempty"`
+	Goal            webRunRecoveryGoalState      `json:"goal,omitempty"`
 }
 
 type webRecoveryGoal struct {

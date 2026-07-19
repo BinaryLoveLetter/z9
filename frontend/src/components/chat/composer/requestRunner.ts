@@ -12,6 +12,14 @@ interface RunComposerRequestOptions {
   onRequestStart: (requestId: string) => void
 }
 
+interface RunResumeRequestOptions {
+  sessionId: string
+  runId: string
+  onEvent: (event: string, payload: Record<string, unknown>) => void
+  onDone: () => void
+  onRequestStart: (requestId: string) => void
+}
+
 export async function runComposerRequest({
   message,
   images,
@@ -22,7 +30,41 @@ export async function runComposerRequest({
   const myToken = beginStreamRun()
   const sid = useSessionStore.getState().currentSessionId || ''
   const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message, images })
+  await attachRunStream({ data, myToken, title: message, onEvent, onDone, onRequestStart })
+}
 
+export async function runResumeRequest({
+  sessionId,
+  runId,
+  onEvent,
+  onDone,
+  onRequestStart,
+}: RunResumeRequestOptions) {
+  const myToken = beginStreamRun()
+  const data: Record<string, unknown> = await api.post('/session/resume', {
+    session_id: sessionId,
+    run_id: runId,
+    confirm: true,
+    mode: 'continue',
+  })
+  await attachRunStream({ data, myToken, title: t('composer.resumeTitle', { run: runId }), onEvent, onDone, onRequestStart })
+}
+
+async function attachRunStream({
+  data,
+  myToken,
+  title,
+  onEvent,
+  onDone,
+  onRequestStart,
+}: {
+  data: Record<string, unknown>
+  myToken: number
+  title: string
+  onEvent: (event: string, payload: Record<string, unknown>) => void
+  onDone: () => void
+  onRequestStart: (requestId: string) => void
+}) {
   // /start 返回后检查是否在 pending 期间被 abort
   if (isStreamRunAborted(myToken)) {
     const requestId = data.request_id as string
@@ -41,7 +83,18 @@ export async function runComposerRequest({
     useSessionStore.setState((s) => ({
       sessions: s.sessions.some((x) => x.id === sessionId)
         ? s.sessions
-        : [...s.sessions, { id: sessionId, title: message.slice(0, 30), modelId: '', messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+        : [...s.sessions, {
+          id: sessionId,
+          title: title.slice(0, 30),
+          modelId: '',
+          workingDir: '',
+          pinned: false,
+          archived: false,
+          messageCount: 1,
+          lastOpenedAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }],
     }))
     useSessionStore.getState().rememberCurrentSession(sessionId)
   }

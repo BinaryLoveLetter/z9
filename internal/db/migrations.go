@@ -20,11 +20,16 @@ func (db *DB) migrate() error {
 			id                 TEXT PRIMARY KEY,
 			parent_session_id  TEXT,
 			title              TEXT,
+			model_id           TEXT,
+			working_dir        TEXT,
+			pinned             INTEGER DEFAULT 0,
+			archived           INTEGER DEFAULT 0,
 			message_count      INTEGER DEFAULT 0,
 			prompt_tokens      INTEGER DEFAULT 0,
 			completion_tokens  INTEGER DEFAULT 0,
 			cost               REAL DEFAULT 0.0,
 			summary_message_id TEXT,
+			last_opened_at     INTEGER DEFAULT 0,
 			created_at         INTEGER NOT NULL,
 			updated_at         INTEGER NOT NULL
 		)`,
@@ -229,6 +234,26 @@ func (db *DB) migrate() error {
 	}
 	if err := db.ensureColumn("sessions", "model_id", "TEXT"); err != nil {
 		return err
+	}
+	if err := db.ensureColumn("sessions", "working_dir", "TEXT"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("sessions", "pinned", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("sessions", "archived", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("sessions", "last_opened_at", "INTEGER"); err != nil {
+		return err
+	}
+	for _, stmt := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_sessions_workspace ON sessions(working_dir, archived, pinned, last_opened_at DESC, updated_at DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_opened ON sessions(last_opened_at DESC)`,
+	} {
+		if _, err := db.conn.Exec(stmt); err != nil {
+			return fmt.Errorf("迁移失败: %w\nSQL: %s", err, stmt)
+		}
 	}
 	if err := db.ensureTrigramFTSMessageColumns(); err != nil {
 		return err

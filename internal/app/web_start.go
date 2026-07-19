@@ -127,7 +127,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 		eventRecorder: s.recordRunSessionEvent,
 	}
 	s.requests.Store(reqID, pr)
-	pr.appendTaskRunStatus("planning", "任务已创建", nil)
+	pr.appendTaskRunStatus("planning", "任务已创建", s.webRunRecoveryStartMetadata(plan.metadata))
 	startExtra := map[string]any{"turn": 0}
 	if intent, ok := plan.metadata["task_intent"].(map[string]any); ok {
 		startExtra["task_intent"] = intent

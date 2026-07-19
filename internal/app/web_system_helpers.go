@@ -36,7 +36,7 @@ func (s *webServer) webWorkingDir() string {
 }
 
 // nativeFolderPicker opens a native OS folder selection dialog and returns the path.
-func nativeFolderPicker() (string, error) {
+var nativeFolderPicker = func() (string, error) {
 	if isWindowsShell() {
 		script := `Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object System.Windows.Forms.FolderBrowserDialog

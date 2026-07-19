@@ -70,7 +70,8 @@ func (s *webServer) ensureWebSession(id string) (string, error) {
 	}
 
 	if id == "" {
-		sess, err := s.app.DB.CreateSession(nil, fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04")), "")
+		workingDir, _ := s.configuredWorkingDir()
+		sess, err := s.app.DB.CreateSessionInWorkingDir(nil, fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04")), "", workingDir)
 		if err != nil {
 			return "", err
 		}
@@ -83,7 +84,8 @@ func (s *webServer) ensureWebSession(id string) (string, error) {
 		return id, nil
 	}
 
-	sess, err := s.app.DB.CreateSession(nil, fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04")), "")
+	workingDir, _ := s.configuredWorkingDir()
+	sess, err := s.app.DB.CreateSessionInWorkingDir(nil, fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04")), "", workingDir)
 	if err != nil {
 		return "", err
 	}

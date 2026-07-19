@@ -3,6 +3,7 @@ package db
 import (
 	"github.com/alaric-ai/alaric/internal/types"
 	"testing"
+	"time"
 )
 
 func TestGetSession(t *testing.T) {
@@ -46,6 +47,118 @@ func TestListSessions(t *testing.T) {
 	if len(sessions) != 2 {
 		t.Errorf("期待 2 个会话，得到 %d", len(sessions))
 	}
+}
+
+func TestListSessionsPageFiltersWorkspaceArchivePinAndSearch(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	alphaOld, err := database.CreateSessionInWorkingDir(nil, "alpha old", "", "D:/alpha")
+	if err != nil {
+		t.Fatalf("CreateSessionInWorkingDir alphaOld failed: %v", err)
+	}
+	alphaPinned, err := database.CreateSessionInWorkingDir(nil, "alpha pinned", "", "D:/alpha")
+	if err != nil {
+		t.Fatalf("CreateSessionInWorkingDir alphaPinned failed: %v", err)
+	}
+	beta, err := database.CreateSessionInWorkingDir(nil, "beta", "", "D:/beta")
+	if err != nil {
+		t.Fatalf("CreateSessionInWorkingDir beta failed: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: alphaOld.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "needle from message body"}},
+	}); err != nil {
+		t.Fatalf("SaveMessage failed: %v", err)
+	}
+	opened := time.Now().Add(time.Hour)
+	if err := database.UpdateSessionMeta(alphaPinned.ID, SessionUpdatePatch{Pinned: boolPtr(true), LastOpenedAt: &opened}); err != nil {
+		t.Fatalf("UpdateSessionMeta pinned failed: %v", err)
+	}
+	if err := database.UpdateSessionMeta(beta.ID, SessionUpdatePatch{Archived: boolPtr(true)}); err != nil {
+		t.Fatalf("UpdateSessionMeta archived failed: %v", err)
+	}
+
+	page, hasMore, err := database.ListSessionsPage(SessionListOptions{WorkingDir: "D:/alpha", Limit: 1})
+	if err != nil {
+		t.Fatalf("ListSessionsPage active failed: %v", err)
+	}
+	if !hasMore || len(page) != 1 || page[0].ID != alphaPinned.ID || !page[0].Pinned {
+		t.Fatalf("unexpected alpha page: hasMore=%t page=%#v", hasMore, page)
+	}
+
+	search, _, err := database.ListSessionsPage(SessionListOptions{WorkingDir: "D:/alpha", Query: "needle", Limit: 10})
+	if err != nil {
+		t.Fatalf("ListSessionsPage search failed: %v", err)
+	}
+	if len(search) != 1 || search[0].ID != alphaOld.ID {
+		t.Fatalf("message search did not find alphaOld: %#v", search)
+	}
+
+	archived, _, err := database.ListSessionsPage(SessionListOptions{WorkingDir: "D:/beta", ArchivedOnly: true, Limit: 10})
+	if err != nil {
+		t.Fatalf("ListSessionsPage archived failed: %v", err)
+	}
+	if len(archived) != 1 || archived[0].ID != beta.ID || !archived[0].Archived {
+		t.Fatalf("unexpected archived page: %#v", archived)
+	}
+}
+
+func TestLatestOpenedSessionPrefersWorkspaceRecentActiveSession(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	legacy, err := database.CreateSession(nil, "legacy", "")
+	if err != nil {
+		t.Fatalf("CreateSession legacy failed: %v", err)
+	}
+	olderPinned, err := database.CreateSessionInWorkingDir(nil, "older pinned", "", "D:/alpha")
+	if err != nil {
+		t.Fatalf("CreateSession older pinned failed: %v", err)
+	}
+	recent, err := database.CreateSessionInWorkingDir(nil, "recent", "", "D:/alpha")
+	if err != nil {
+		t.Fatalf("CreateSession recent failed: %v", err)
+	}
+	archived, err := database.CreateSessionInWorkingDir(nil, "archived recent", "", "D:/alpha")
+	if err != nil {
+		t.Fatalf("CreateSession archived failed: %v", err)
+	}
+	if err := database.UpdateSessionMeta(legacy.ID, SessionUpdatePatch{LastOpenedAt: timePtr(time.Now().Add(3 * time.Hour))}); err != nil {
+		t.Fatalf("UpdateSessionMeta legacy failed: %v", err)
+	}
+	if err := database.UpdateSessionMeta(olderPinned.ID, SessionUpdatePatch{Pinned: boolPtr(true), LastOpenedAt: timePtr(time.Now().Add(time.Hour))}); err != nil {
+		t.Fatalf("UpdateSessionMeta older pinned failed: %v", err)
+	}
+	if err := database.UpdateSessionMeta(recent.ID, SessionUpdatePatch{LastOpenedAt: timePtr(time.Now().Add(2 * time.Hour))}); err != nil {
+		t.Fatalf("UpdateSessionMeta recent failed: %v", err)
+	}
+	if err := database.UpdateSessionMeta(archived.ID, SessionUpdatePatch{Archived: boolPtr(true), LastOpenedAt: timePtr(time.Now().Add(4 * time.Hour))}); err != nil {
+		t.Fatalf("UpdateSessionMeta archived failed: %v", err)
+	}
+
+	got, err := database.LatestOpenedSession(SessionListOptions{WorkingDir: "D:/alpha"})
+	if err != nil {
+		t.Fatalf("LatestOpenedSession failed: %v", err)
+	}
+	if got == nil || got.ID != recent.ID {
+		t.Fatalf("latest session = %#v, want recent exact workspace", got)
+	}
+}
+
+func boolPtr(v bool) *bool {
+	return &v
+}
+
+func timePtr(v time.Time) *time.Time {
+	return &v
 }
 
 func TestUpdateSession(t *testing.T) {

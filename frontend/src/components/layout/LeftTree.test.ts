@@ -1,12 +1,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { formatSessionModelLabel, getSessionSearchText, groupSessionsByDate } from './LeftTree'
+import { formatSessionModelLabel, getSessionSearchText, groupSessionsByDate, selectAutoRestoreSessionId } from './LeftTree'
 import type { Session } from '../../types/session'
 import type { TranslationKey } from '../../i18n'
 
 const t = (key: TranslationKey) => key
 
 function makeSession(id: string, updatedAt: string): Session {
-  return { id, title: `Session ${id}`, modelId: '', messageCount: 0, createdAt: updatedAt, updatedAt }
+  return {
+    id,
+    title: `Session ${id}`,
+    modelId: '',
+    workingDir: '',
+    pinned: false,
+    archived: false,
+    messageCount: 0,
+    lastOpenedAt: '',
+    createdAt: updatedAt,
+    updatedAt,
+  }
 }
 
 describe('groupSessionsByDate', () => {
@@ -113,5 +124,20 @@ describe('getSessionSearchText', () => {
   it('skips empty fields', () => {
     const session = { ...makeSession('s1', '2026-05-30T10:00:00Z'), title: '', modelId: '' }
     expect(getSessionSearchText(session)).toBe('')
+  })
+})
+
+describe('selectAutoRestoreSessionId', () => {
+  it('does not restore when the current session is already visible', () => {
+    expect(selectAutoRestoreSessionId('s1', [makeSession('s1', '2026-05-30T10:00:00Z')], makeSession('s2', '2026-05-30T11:00:00Z'))).toBeNull()
+  })
+
+  it('restores the backend current session when local current is missing or stale', () => {
+    expect(selectAutoRestoreSessionId('missing', [makeSession('s1', '2026-05-30T10:00:00Z')], makeSession('s2', '2026-05-30T11:00:00Z'))).toBe('s2')
+    expect(selectAutoRestoreSessionId(null, [], makeSession('s3', '2026-05-30T11:00:00Z'))).toBe('s3')
+  })
+
+  it('does nothing without a backend current session', () => {
+    expect(selectAutoRestoreSessionId(null, [], null)).toBeNull()
   })
 })

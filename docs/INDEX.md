@@ -30,6 +30,7 @@
 - [ACP 兼容性 Spike](ACP_COMPATIBILITY_SPIKE.md)：定义 Alaric 第一轮 ACP 取舍、session snapshot 映射和 no-upload/no-revert 边界。
 - [ACP Provider 只读 Capabilities 草案](ACP_PROVIDER_READONLY_CAPABILITIES.md)：把 ACP v1 initialize/session capabilities 映射到 Alaric 当前只读状态面，并明确未实现 handshake 前不能声明 ACP-compliant Agent。
 - [Session Snapshot Revert Plan](SESSION_SNAPSHOT_REVERT_PLAN.md)：定义 snapshot 到 revert plan 的只读计划边界、阻塞状态、导出脚本、只读 Web endpoint 和 Snapshot tab 展示边界。
+- [Run Recovery 自动续跑设计](RUN_RECOVERY_RESUME_PLAN.md)：定义从持久 session events 发现中断 run、显式确认后创建 continuation run 的模块、API、UI 和门禁计划。
 - [前端视觉与排版调整方案](FRONTEND_REDESIGN_DIRECTION.md)：针对当前工作台信息密度、视觉层级、空状态、移动端和上下文面板的分阶段调整方案。
 - [开发进度](../DEV_PROGRESS.md)：当前完成事项、验证记录、剩余建议和最近提交说明。
 

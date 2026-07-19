@@ -2,6 +2,56 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-19 - 工作区整理与长期会话体验收口
+
+#### Completed
+
+- 整理当前 dirty worktree，将改动按 `frontend`、`internal` 和进度文档三组生成本地 review plan；报告写入 ignored 的 `.alaric/worktree/latest.json`、`.alaric/worktree/latest-summary.json` 和 `.alaric/worktree/review-plan.md`，不保存 diff、文件内容或敏感值。
+- 清理项目脚本确认的 ignored 本地产物：根目录 `alaric.exe`、`alaric_web.err` 和 `alaric_web.log`，释放约 60 MB；没有删除 tracked 文件或用户配置。
+- 完成长任务透明度 UI 收口：任务运行卡摘要行展示当前工具、工具调用数、耗时、已完成步骤、运行详情入口和最终报告首行，降低“跑任务时不知道在干嘛”的不确定感。
+- 完成原生打开项目文件夹链路：前端“打开本地项目”改为调用 `open_project`，后端通过系统文件夹选择器选目录，并热切换 `WorkingDir`、文件检查、沙箱、工具运行时、LSP、Skill、Worktree、命令服务和 Web 缓存。
+- 完成长久会话体验收口：SQLite `sessions` 增加 `working_dir`、`pinned`、`archived`、`last_opened_at`，会话列表支持分页、搜索、当前工作区过滤、归档筛选和置顶排序；归档 / 置顶 / 最近打开从浏览器本地状态转为数据库持久状态。
+- 补齐启动恢复最后一层：`/api/sessions?format=page` 会返回当前工作区最近打开的非归档 `current_session`，前端在无有效当前会话时自动恢复该会话；自动恢复按 `last_opened_at` 计算，不受置顶排序干扰，也不会在搜索或归档视图误触发。
+- 完成 Run Recovery 自动续跑方案设计：确认 `pollRequest` 不能跨重启复活，应从持久 `session_events` / `task.run` / `run.report` 生成恢复决策，并在用户显式确认后创建新的 continuation run；方案写入 `docs/RUN_RECOVERY_RESUME_PLAN.md`。
+- 完成 Run Recovery RCR-01 / RCR-02：新增恢复决策 Module 和 `GET /api/session/recovery` 只读接口；`/api/status` 的 `interrupted_runs` 额外暴露 `can_resume`、`confirm_required`、`resume_endpoint` 和原因说明，但仍不启动模型、不执行工具、不恢复旧内存运行态。
+- 完成 Run Recovery RCR-03：新增 `POST /api/session/resume`，强制 `confirm=true`，服务端重新验证恢复决策后复用 `startWebRun` 创建新的 continuation run，并写入 `resume_of_run_id` 等恢复 metadata；仍不恢复旧 goroutine、旧 SSE、旧工具进程或未完成权限请求。
+- 完成 Run Recovery RCR-04 最小前端接入：Health 恢复面板对可恢复中断 run 显示“继续”按钮，确认后发出 `alaric-resume-run`；ChatView 统一接管 `/api/session/resume`、会话历史恢复和 SSE / poll 生命周期，避免在 Health 内维护第二套 streaming state。
+- 完成 Run Recovery RCR-05：初始 `task.run(planning)` 事件写入轻量 `workspace_fingerprint`，Recovery 决策比较 run 起点与当前工作区并返回 `same` / `changed` / `unknown_current` 等门禁状态；Health 面板显示“工作区一致 / 已变化 / 未知”等短状态。
+- 完成 Run Recovery RCR-06：初始 `task.run(planning)` 事件写入 `goal_id` / `goal_step_id`，Recovery 决策返回 Goal 摘要；关联 Goal 为 `complete`、`incomplete` 或 `failed` 时拒绝续跑，非终态 Goal 会把 Goal 关联带回 `startWebRun` 进入既有生命周期。
+- 完成整体验收与 review 分组刷新：`scripts/run-local-workflow.ps1 -Name worktree-review` 将当前 39 个 changed files 分成 `internal`、`frontend`、`docs` 和根进度文档 4 个 group；报告仍写入 ignored 的 `.alaric/worktree/latest.json`、`.alaric/worktree/latest-summary.json` 和 `.alaric/worktree/review-plan.md`。
+- 完成 review 修复 1：`/api/status` 的 `interrupted_runs` 现在和 `GET /api/session/recovery` / `POST /api/session/resume` 使用一致的 terminal Goal 门禁，避免 Health 面板误显示可恢复 run。
+- 完成 review 修复 2：前端会话 store 已适配分页 / 搜索列表，`setSessions` 不再因为当前页缺少当前会话而清空 `currentSessionId`；删除当前会话时改为显式清理。
+
+#### Current Position
+
+- 当前阶段：Codex-like 个人工作区体验收口。任务过程可见性、原生项目打开、长期会话记录、工作区归属、启动自动恢复和 Run Recovery 自动续跑门禁已经落到本地实现与测试。
+- 最新完成：Run Recovery 主线 RCR-01 到 RCR-06 已完成；当前 dirty worktree 已刷新 review plan，按 `internal` 18 个文件、`frontend` 17 个文件、`docs` 3 个文件和根进度文档 1 个文件分组，并完成一轮分组 review 修复。
+- 仍需处理：尚未创建提交；当前 39 个 changed files 可进入提交边界确认。
+- 下一步：建议按 `internal`、`frontend`、`docs`、`DEV_PROGRESS.md` 四组做 staged diff 最终检查，然后提交。
+
+#### Verification
+
+- `go test -count=1 ./internal/app ./internal/db ./internal/types` 已通过。
+- `npm run lint`、`npm test -- src/types/session.test.ts src/store/sessionStore.test.ts src/components/layout/LeftTree.test.ts src/components/chat/SessionTabs.test.ts`、`npm run build` 和 `npm run build:embed` 已通过。
+- 自动恢复专项回归 `go test ./internal/db ./internal/app -run "TestLatestOpenedSessionPrefersWorkspaceRecentActiveSession|TestHandleSessionsPageUsesWorkspaceAndMetadata"` 和 `npm test -- src/components/layout/LeftTree.test.ts src/types/session.test.ts src/store/sessionStore.test.ts` 已通过。
+- `scripts/agent-regression-check.ps1 -Quiet` 已通过：1113 pass / 0 review / 0 block。
+- `scripts/pre-commit-local.ps1 -PlanOnly` 已通过，敏感扫描未发现明显敏感信息。
+- `scripts/run-local-workflow.ps1 -Name worktree-review` 已通过：39 个 changed files、4 个 review groups，最新 review plan 写入 `.alaric/worktree/review-plan.md`。
+- `scripts/clean-local-artifacts.ps1 -Apply` 已清理 3 个 ignored 本地产物。
+- Run Recovery 定向回归 `go test -count=1 ./internal/app -run "TestAnalyzeWebRunRecovery|TestHandleSessionRecovery|TestHandleStatusIncludesRecoverySummary"` 已通过。
+- Run Recovery resume 定向回归 `go test -count=1 ./internal/app -run "TestAnalyzeWebRunRecovery|TestHandleSessionRecovery|TestHandleSessionResume"` 已通过。
+- Run Recovery 前端最小接入验证 `npm run lint` 和 `npm run build` 已通过。
+- Run Recovery fingerprint 定向回归 `go test -count=1 ./internal/app -run "TestAnalyzeWebRunRecovery|TestHandleSessionRecovery|TestHandleSessionResume|TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages"` 已通过；前端 `npm run lint` 和 `npm run build` 已通过。
+- Run Recovery Goal 约束定向回归已并入 `go test -count=1 ./internal/app -run "TestAnalyzeWebRunRecovery|TestHandleSessionRecovery|TestHandleSessionResume|TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages"` 并通过。
+- 前端聚焦回归 `npm test -- src/components/chat/SessionTabs.test.ts src/components/chat/TaskRunCard.test.tsx src/components/layout/LeftTree.test.ts src/store/sessionStore.test.ts src/types/session.test.ts` 已通过：5 files / 42 tests。
+- Review 修复后定向回归 `go test -count=1 ./internal/app -run "TestInterruptedRecoveryRunsAppliesTerminalGoalConstraint|TestHandleSessionResumeRejectsTerminalGoal|TestHandleSessionRecoveryReturnsReadOnlyDecision"` 已通过。
+- Review 修复后完整回归 `go test -count=1 ./internal/app ./internal/db ./internal/types`、`npm run lint`、`npm test -- src/components/layout/LeftTree.test.ts src/store/sessionStore.test.ts src/types/session.test.ts src/components/chat/TaskRunCard.test.tsx src/components/chat/SessionTabs.test.ts`、`npm run build`、`npm run build:embed`、`git diff --check` 和 `scripts/pre-commit-local.ps1 -PlanOnly` 已通过。
+
+#### Safety
+
+- 本轮未读取 `.env`、`.z9.toml`、`.alaric.toml` 或 `.alaric/` 私有配置内容；没有记录真实 API Key、token、cookie、Bearer value、密码、private value、diff 内容、文件内容或完整工具输出。
+- 清理动作只作用于项目脚本判定为 Git ignored 的根目录本地产物；没有执行 `git reset`、`git checkout --`、推送、发布或外部账号写操作。
+
 ### 2026-07-16 - MiMo Token Plan 接入与真实账号验收
 
 #### Completed

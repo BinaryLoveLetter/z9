@@ -1,19 +1,17 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   MessageSquare, FolderGit2, GitBranch, Target,
   Bug, Terminal, Zap, Bot, Brain, Plug, BookOpen,
   DollarSign, Code2, FileText, Activity, Clock, Key, Shield, Wrench,
-  Plus, Search, Archive, Undo, Trash2,
+  Plus, Search, Archive, Undo, Trash2, Pin, PinOff,
 } from 'lucide-react'
-import { memo, useCallback, useMemo } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
 import type { Session } from '../../types/session'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
-import { readJSONArray, writeJSON } from '../../utils/storage'
-import { toSession, type SessionResponse } from '../../types/session'
+import { toSession, type SessionPageResponse } from '../../types/session'
 import { useTranslation, type TranslationKey } from '../../i18n'
 
 type SectionId = 'sessions' | 'workspace' | 'tools' | 'memory' | 'more'
@@ -142,10 +140,27 @@ export function getSessionSearchText(session: Session): string {
   return [session.title, session.modelId].filter(Boolean).join(' ').toLowerCase()
 }
 
+function mergeSessions(current: Session[], next: Session[]): Session[] {
+  const seen = new Set<string>()
+  const merged: Session[] = []
+  for (const session of [...current, ...next]) {
+    if (!session.id || seen.has(session.id)) continue
+    seen.add(session.id)
+    merged.push(session)
+  }
+  return merged
+}
+
+export function selectAutoRestoreSessionId(currentSessionId: string | null, visibleSessions: Session[], currentSession?: Session | null): string | null {
+  if (currentSessionId && visibleSessions.some((session) => session.id === currentSessionId)) return null
+  return currentSession?.id || null
+}
+
 const SIDEBAR_BORDER = 'color-mix(in srgb, var(--border) 54%, transparent)'
 const SIDEBAR_SURFACE = 'color-mix(in srgb, var(--bg2) 78%, var(--bg) 22%)'
 const SIDEBAR_ACTIVE_BG = 'color-mix(in srgb, var(--bg3) 56%, transparent)'
 const SIDEBAR_SEARCH_BG = 'color-mix(in srgb, var(--bg3) 42%, transparent)'
+const SESSION_PAGE_LIMIT = 50
 
 function LeftTree({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
@@ -161,40 +176,82 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
   const setSessions = useSessionStore((s) => s.setSessions)
   const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
+  const updateSession = useSessionStore((s) => s.updateSession)
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [hasMoreSessions, setHasMoreSessions] = useState(false)
+  const [loadingSessions, setLoadingSessions] = useState(false)
   const [compactExpanded, setCompactExpanded] = useState(false)
-  const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
   const railOnly = compact && !compactExpanded
 
-  useEffect(() => {
-    api.get<SessionResponse[]>('/sessions')
-      .then((d) => {
-        if (Array.isArray(d)) setSessions(d.map(toSession))
+  const loadSessionPage = useCallback(async (offset = 0) => {
+    setLoadingSessions(true)
+    try {
+      const params = new URLSearchParams({
+        format: 'page',
+        limit: String(SESSION_PAGE_LIMIT),
+        offset: String(offset),
       })
-      .catch(() => undefined)
-  }, [setSessions])
+      const q = search.trim()
+      if (q) params.set('q', q)
+      if (showArchived) params.set('archived', 'true')
+      const page = await api.get<SessionPageResponse>('/sessions?' + params.toString())
+      const next = Array.isArray(page.sessions) ? page.sessions.map(toSession) : []
+      if (offset === 0) {
+        setSessions(next)
+        if (!q && !showArchived) {
+          const current = useSessionStore.getState().currentSessionId
+          const restore = page.current_session ? toSession(page.current_session) : null
+          const restoreId = selectAutoRestoreSessionId(current, next, restore)
+          if (restoreId && restore) {
+            const merged = mergeSessions(next, [restore])
+            setSessions(merged)
+            useSessionStore.getState().rememberCurrentSession(restoreId)
+          }
+        }
+      } else {
+        setSessions(mergeSessions(useSessionStore.getState().sessions, next))
+      }
+      setHasMoreSessions(Boolean(page.has_more))
+    } catch {
+      if (offset === 0) setSessions([])
+      setHasMoreSessions(false)
+    } finally {
+      setLoadingSessions(false)
+    }
+  }, [search, setSessions, showArchived])
 
-  const archivedSet = useMemo(() => new Set(archivedIds), [archivedIds])
-  const archivedCount = useMemo(() => sessions.reduce((count, session) => count + (archivedSet.has(session.id) ? 1 : 0), 0), [archivedSet, sessions])
-  const normalizedSearch = useMemo(() => search.toLowerCase(), [search])
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadSessionPage(0) }, 0)
+    return () => window.clearTimeout(timer)
+  }, [loadSessionPage])
+
   const sections = useMemo(() => workMode === 'daily' ? [SECTIONS[0]] : (isMobile ? MOBILE_SECTIONS : SECTIONS), [isMobile, workMode])
 
-  const toggleArchive = useCallback((id: string) => {
-    setArchivedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-      writeJSON('alaric-archived', next)
-      return next
-    })
-  }, [])
+  const toggleArchive = useCallback(async (session: Session) => {
+    const archived = !session.archived
+    try {
+      await api.put('/session?id=' + encodeURIComponent(session.id), { archived })
+      setSessions(useSessionStore.getState().sessions.filter((item) => item.id !== session.id))
+    } catch (err) {
+      console.warn('[LeftTree] 更新会话归档状态失败', err)
+    }
+  }, [setSessions])
 
-  const filtered = useMemo(() => sessions.filter((s: Session) => {
-    const archived = archivedSet.has(s.id)
-    if (!showArchived && archived) return false
-    if (showArchived && !archived) return false
-    return getSessionSearchText(s).includes(normalizedSearch)
-  }), [archivedSet, normalizedSearch, sessions, showArchived])
+  const togglePinned = useCallback(async (session: Session) => {
+    const pinned = !session.pinned
+    updateSession(session.id, { pinned })
+    try {
+      await api.put('/session?id=' + encodeURIComponent(session.id), { pinned })
+      void loadSessionPage(0)
+    } catch (err) {
+      updateSession(session.id, { pinned: session.pinned })
+      console.warn('[LeftTree] 更新会话置顶状态失败', err)
+    }
+  }, [loadSessionPage, updateSession])
+
+  const filtered = useMemo(() => sessions.filter((s: Session) => showArchived ? s.archived : !s.archived), [sessions, showArchived])
   const visibleSessions = filtered
 
   const groupedSessions = useMemo(() => groupSessionsByDate(filtered, t), [filtered, t])
@@ -255,18 +312,16 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-0.5">
-        {archivedCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowArchived(!showArchived)}
-            aria-pressed={showArchived}
-            className="flex w-full min-h-7 items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
-          >
-            <Archive size={10} />
-            {showArchived ? t('sidebar.archiveBack') : `${t('sidebar.archived')} (${archivedCount})`}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowArchived(!showArchived)}
+          aria-pressed={showArchived}
+          className="flex w-full min-h-7 items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
+          style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
+        >
+          <Archive size={10} />
+          {showArchived ? t('sidebar.archiveBack') : t('sidebar.archived')}
+        </button>
 
         {search ? (
           visibleSessions.map((s) => (
@@ -277,6 +332,14 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                   <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
                 )}
               </button>
+              <span className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
+                <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} title={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} onClick={(e) => { e.stopPropagation(); void togglePinned(s) }} style={{ color: s.pinned ? 'var(--accent)' : 'var(--text2)' }}>
+                  {s.pinned ? <PinOff size={10} /> : <Pin size={10} />}
+                </button>
+                <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')} title={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); void toggleArchive(s) }} style={{ color: s.archived ? 'var(--green)' : 'var(--text2)' }}>
+                  {s.archived ? <Undo size={10} /> : <Archive size={10} />}
+                </button>
+              </span>
             </div>
           ))
         ) : (
@@ -312,10 +375,13 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                     )}
                   </button>
                   <span className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
-                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
-                      {archivedIds.includes(s.id) ? <Undo size={10} /> : <Archive size={10} />}
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} title={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} onClick={(e) => { e.stopPropagation(); void togglePinned(s) }} style={{ color: s.pinned ? 'var(--accent)' : 'var(--text2)' }}>
+                      {s.pinned ? <PinOff size={10} /> : <Pin size={10} />}
                     </button>
-                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch (err) { console.warn('[LeftTree] 删除会话失败', err) } }} style={{ color: 'var(--red)' }}>
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')} title={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); void toggleArchive(s) }} style={{ color: s.archived ? 'var(--green)' : 'var(--text2)' }}>
+                      {s.archived ? <Undo size={10} /> : <Archive size={10} />}
+                    </button>
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) setCurrentSession(null) } catch (err) { console.warn('[LeftTree] 删除会话失败', err) } }} style={{ color: 'var(--red)' }}>
                       <Trash2 size={10} />
                     </button>
                   </span>
@@ -323,6 +389,17 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
               ))}
             </div>
           ))
+        )}
+        {hasMoreSessions && (
+          <button
+            type="button"
+            disabled={loadingSessions}
+            onClick={() => { void loadSessionPage(sessions.length) }}
+            className="ui-focus-ring mt-1 flex min-h-8 w-full items-center justify-center rounded-md px-2 py-1 text-xs transition-colors hover:bg-[var(--bg3)] disabled:opacity-60"
+            style={{ color: 'var(--text2)' }}
+          >
+            {loadingSessions ? t('sidebar.loading') : t('sidebar.showMore')}
+          </button>
         )}
       </div>
     </>

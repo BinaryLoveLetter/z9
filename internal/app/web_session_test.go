@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -73,6 +75,108 @@ func TestHandleNewSessionAndSessionUseDB(t *testing.T) {
 	if len(got.Messages) != 1 || got.Messages[0].Role != "user" || got.Messages[0].Content != "hello db" {
 		t.Fatalf("unexpected messages: %#v", got.Messages)
 	}
+}
+
+func TestHandleSessionsPageUsesWorkspaceAndMetadata(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	workingDir := t.TempDir()
+	otherDir := t.TempDir()
+	alpha, err := database.CreateSessionInWorkingDir(nil, "alpha pinned", "demo-model", workingDir)
+	if err != nil {
+		t.Fatalf("create alpha: %v", err)
+	}
+	recent, err := database.CreateSessionInWorkingDir(nil, "alpha recent", "demo-model", workingDir)
+	if err != nil {
+		t.Fatalf("create recent: %v", err)
+	}
+	if _, err := database.CreateSessionInWorkingDir(nil, "other workspace", "", otherDir); err != nil {
+		t.Fatalf("create other: %v", err)
+	}
+	if err := database.UpdateSessionMeta(alpha.ID, db.SessionUpdatePatch{Pinned: boolPtrApp(true)}); err != nil {
+		t.Fatalf("pin alpha: %v", err)
+	}
+	if err := database.UpdateSessionMeta(recent.ID, db.SessionUpdatePatch{LastOpenedAt: timePtrApp(time.Now().Add(time.Hour))}); err != nil {
+		t.Fatalf("mark recent opened: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database}, cfg: &config.Config{WorkingDir: workingDir}}
+	req := httptest.NewRequest(http.MethodGet, "/api/sessions?format=page&limit=10", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSessions(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Sessions []struct {
+			ID           string `json:"id"`
+			ModelID      string `json:"model_id"`
+			WorkingDir   string `json:"working_dir"`
+			Pinned       bool   `json:"pinned"`
+			MessageCount int32  `json:"message_count"`
+		} `json:"sessions"`
+		CurrentSession struct {
+			ID string `json:"id"`
+		} `json:"current_session"`
+		HasMore bool   `json:"has_more"`
+		WorkDir string `json:"working_dir"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode sessions page: %v", err)
+	}
+	if got.WorkDir != workingDir || got.HasMore {
+		t.Fatalf("unexpected page metadata: %#v", got)
+	}
+	if len(got.Sessions) != 2 || got.Sessions[0].ID != alpha.ID || !got.Sessions[0].Pinned || got.Sessions[0].ModelID != "demo-model" || got.Sessions[0].WorkingDir != workingDir {
+		t.Fatalf("unexpected sessions page: %#v", got.Sessions)
+	}
+	if got.CurrentSession.ID != recent.ID {
+		t.Fatalf("current_session = %#v, want recent unpinned session", got.CurrentSession)
+	}
+}
+
+func TestHandleSessionPutUpdatesDurableMetadata(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	workingDir := t.TempDir()
+	session, err := database.CreateSession(nil, "metadata", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database}, cfg: &config.Config{WorkingDir: workingDir}}
+	req := httptest.NewRequest(http.MethodPut, "/api/session?id="+session.ID, strings.NewReader(`{"pinned":true,"archived":true,"last_opened":true}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleSession(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	updated, err := database.GetSession(session.ID)
+	if err != nil {
+		t.Fatalf("GetSession failed: %v", err)
+	}
+	if !updated.Pinned || !updated.Archived || updated.WorkingDir != workingDir || updated.LastOpenedAt.IsZero() {
+		t.Fatalf("metadata was not persisted: %#v", updated)
+	}
+}
+
+func boolPtrApp(v bool) *bool {
+	return &v
+}
+
+func timePtrApp(v time.Time) *time.Time {
+	return &v
 }
 
 func TestHandleSessionEventsReadsIncrementalEvents(t *testing.T) {

@@ -11,6 +11,13 @@ import ModePreferenceBar from './ModePreferenceBar'
 import { ChevronDown } from 'lucide-react'
 import { api } from '../../services/api'
 import { restoreSessionMessages, type SessionPayload } from './sessionRestore'
+import { createStreamEventHandler } from './composer/streamEvents'
+import { runResumeRequest } from './composer/requestRunner'
+
+interface ResumeRunDetail {
+  sessionId?: string
+  runId?: string
+}
 
 export default function ChatView() {
   const { t } = useTranslation()
@@ -30,10 +37,14 @@ export default function ChatView() {
   const workMode = useSettingsStore((s) => s.workMode)
   const openLocalProject = async () => {
     try {
-      const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' })
+      const d = await api.post<{ path?: string; canceled?: boolean }>('/status', { action: 'open_project' })
+      if (d.canceled) return
       if (d.path) location.reload()
     } catch (err) {
-      console.warn('[ChatView] pick_folder 失败', err)
+      console.warn('[ChatView] open_project 失败', err)
+      document.dispatchEvent(new CustomEvent('alaric-toast', {
+        detail: err instanceof Error ? err.message : t('chat.openLocalProjectFailed'),
+      }))
     }
   }
 
@@ -47,6 +58,57 @@ export default function ChatView() {
       })
       .catch(() => undefined)
   }, [currentSessionId])
+
+  useEffect(() => {
+    const resumeHandler = (event: Event) => {
+      const detail = (event as CustomEvent<ResumeRunDetail>).detail || {}
+      const sessionId = String(detail.sessionId || '').trim()
+      const runId = String(detail.runId || '').trim()
+      if (!sessionId || !runId) return
+      const chat = useChatStore.getState()
+      if (chat.running) {
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('health.resumeRunningBlocked') }))
+        return
+      }
+      void (async () => {
+        try {
+          useSessionStore.getState().rememberCurrentSession(sessionId)
+          const payload = await api.get<SessionPayload>(`/session?id=${sessionId}`).catch(() => null)
+          if (payload) {
+            const restored = restoreSessionMessages(payload)
+            if (restored.length > 0) useChatStore.setState({ messages: restored })
+          }
+          const state = useChatStore.getState()
+          state.setRunning(true)
+          state.setStreaming(true)
+          state.addMessage({ id: '', role: 'system', content: t('health.resumeStarting', { run: runId }) })
+          state.addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
+          const { addMessage, setStreaming, setRunning, setCurReq, setTurnCount } = useChatStore.getState()
+          const { handleEvent, finalizeOnClose } = createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount })
+          await runResumeRequest({
+            sessionId,
+            runId,
+            onEvent: handleEvent,
+            onDone: finalizeOnClose,
+            onRequestStart: setCurReq,
+          })
+          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('health.resumeStarted') }))
+        } catch (err) {
+          const state = useChatStore.getState()
+          const last = state.messages[state.messages.length - 1]
+          if (last?.isStreaming && last.role === 'assistant') {
+            useChatStore.setState({ messages: state.messages.slice(0, -1) })
+          }
+          state.addMessage({ id: '', role: 'error', content: t('health.resumeFailed', { error: err instanceof Error ? err.message : String(err) }), isError: true })
+          state.setRunning(false)
+          state.setStreaming(false)
+          state.setCurReq(null)
+        }
+      })()
+    }
+    document.addEventListener('alaric-resume-run', resumeHandler)
+    return () => document.removeEventListener('alaric-resume-run', resumeHandler)
+  }, [t])
 
   // Auto-scroll to bottom on new messages, but avoid smooth scrolling every stream chunk.
   useEffect(() => {

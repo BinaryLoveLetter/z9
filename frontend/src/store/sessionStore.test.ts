@@ -9,7 +9,7 @@ if (typeof globalThis.window === 'undefined') {
 }
 
 function makeSession(id: string, title: string, modelId = ''): Session {
-  return { id, title, modelId, messageCount: 0, createdAt: '2026-01-01', updatedAt: '2026-01-01' }
+  return { id, title, modelId, workingDir: '', pinned: false, archived: false, messageCount: 0, lastOpenedAt: '', createdAt: '2026-01-01', updatedAt: '2026-01-01' }
 }
 
 beforeEach(() => {
@@ -34,10 +34,10 @@ describe('sessionStore setSessions', () => {
     expect(useSessionStore.getState().sessions).toHaveLength(2)
   })
 
-  it('clears currentSessionId if session no longer exists', () => {
+  it('keeps currentSessionId when the loaded page does not include it', () => {
     useSessionStore.setState({ currentSessionId: 'old' })
     useSessionStore.getState().setSessions([makeSession('new', 'New')])
-    expect(useSessionStore.getState().currentSessionId).toBeNull()
+    expect(useSessionStore.getState().currentSessionId).toBe('old')
   })
 
   it('keeps currentSessionId if session still exists', () => {

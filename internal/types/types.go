@@ -378,11 +378,15 @@ type Session struct {
 	ParentSessionID  *string   `json:"parent_session_id,omitempty"`
 	Title            string    `json:"title"`
 	ModelID          string    `json:"model_id,omitempty"`
+	WorkingDir       string    `json:"working_dir,omitempty"`
+	Pinned           bool      `json:"pinned,omitempty"`
+	Archived         bool      `json:"archived,omitempty"`
 	MessageCount     int32     `json:"message_count"`
 	PromptTokens     int64     `json:"prompt_tokens"`
 	CompletionTokens int64     `json:"completion_tokens"`
 	SummaryMessageID *string   `json:"summary_message_id,omitempty"`
 	Cost             float64   `json:"cost"`
+	LastOpenedAt     time.Time `json:"last_opened_at,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }

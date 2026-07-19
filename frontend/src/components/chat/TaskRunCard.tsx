@@ -1,7 +1,9 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, ChevronDown, ChevronRight, Circle, Info, LoaderCircle, OctagonX, Square } from 'lucide-react'
+import { Activity, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock3, FileText, Info, LoaderCircle, OctagonX, Square, Wrench } from 'lucide-react'
 import type { ChatMessage } from '../../store/chatStore'
+import type { ChatAction } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
+import { useSettingsStore } from '../../store/settingsStore'
 import { buildRunSteps, summarizeToolResult, type RunStep } from './runPresentation'
 
 interface TaskRunCardProps {
@@ -12,11 +14,15 @@ interface TaskRunCardProps {
 
 function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
   const { t } = useTranslation()
+  const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const latestRunStatus = [...messages].reverse().find((message) => message.runStatus)?.runStatus?.toLowerCase() || ''
   const isStopped = latestRunStatus === 'aborted' || latestRunStatus === 'cancelled'
   const isTerminal = ['done', 'completed', 'failed', 'aborted', 'cancelled'].includes(latestRunStatus)
   const isActive = running && !isTerminal
   const steps = useMemo(() => buildRunSteps(messages, isActive), [isActive, messages])
+  const toolSteps = useMemo(() => steps.filter((step) => step.toolName), [steps])
   const evidenceImages = useMemo(() => messages.flatMap((message) => (
     (message.images || [])
       .filter((image) => image.url.trim())
@@ -32,6 +38,17 @@ function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
   const startedAt = timestamps.length > 0 ? Math.min(...timestamps) : undefined
   const finishedAt = timestamps.length > 0 ? Math.max(...timestamps) : undefined
   const [now, setNow] = useState(0)
+  const finalReport = useMemo(() => {
+    if (isActive) return ''
+    const report = [...messages].reverse().find((message) => (
+      message.role === 'system' &&
+      message.runStatus &&
+      TERMINAL_RUN_STATUSES.has(message.runStatus.toLowerCase()) &&
+      message.content.trim()
+    ))
+    return report ? firstReportLine(report.content) : ''
+  }, [isActive, messages])
+  const quickActions = useMemo(() => visibleRunActions(messages), [messages])
 
   useEffect(() => {
     if (!isActive) return
@@ -42,6 +59,7 @@ function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
   if (steps.length === 0) return null
 
   const currentStep = [...steps].reverse().find((step) => step.status === 'running') || steps.at(-1)
+  const currentTool = currentStep?.toolName ? currentStep : [...toolSteps].reverse().at(0)
   const completedCount = steps.filter((step) => step.status === 'completed' || step.status === 'info').length
   const title = isActive
     ? t('runCard.runningTitle')
@@ -60,6 +78,17 @@ function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
         ? 2
         : 1
 
+  const openAction = (tab: string) => {
+    openWorkbenchPanel(tab)
+    document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab } }))
+    if (tab === 'diagnostics') {
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('alaric-refresh-health'))
+      }, 0)
+    }
+    if (isMobile) setMobileInspectorOpen(true)
+  }
+
   return (
     <article className="taskrun-card animate-fade-in" aria-labelledby={`run-card-${messages[0]?.id}`}>
       <div className="taskrun-card-summary">
@@ -72,7 +101,45 @@ function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
           <div className="taskrun-card-current">
             {currentStep ? t('runCard.currentStep', { step: currentStep.label }) : taskTitle}
           </div>
-          <div className="taskrun-card-progress-copy">{t('runCard.completedSteps', { count: completedCount })}</div>
+          <div className="taskrun-card-telemetry" aria-label={t('runCard.telemetry')}>
+            {elapsed && (
+              <span className="taskrun-card-chip">
+                <Clock3 size={11} />
+                <span>{elapsed}</span>
+              </span>
+            )}
+            {currentTool?.toolName && (
+              <span className="taskrun-card-chip taskrun-card-chip-strong" title={currentTool.toolName}>
+                <Wrench size={11} />
+                <span>{currentTool.toolName}</span>
+              </span>
+            )}
+            {toolSteps.length > 0 && (
+              <span className="taskrun-card-chip">
+                <Activity size={11} />
+                <span>{t('runCard.toolCalls', { count: toolSteps.length })}</span>
+              </span>
+            )}
+            <span className="taskrun-card-progress-copy">{t('runCard.completedSteps', { count: completedCount })}</span>
+            {quickActions.map((action) => (
+              <button
+                key={action.tab}
+                type="button"
+                className="taskrun-card-link ui-focus-ring"
+                title={t('runCard.openAction', { label: action.label })}
+                onClick={() => openAction(action.tab)}
+              >
+                {action.tab === 'agents' ? <Activity size={11} /> : <FileText size={11} />}
+                <span>{action.label}</span>
+              </button>
+            ))}
+          </div>
+          {finalReport && (
+            <div className="taskrun-card-report">
+              <FileText size={12} />
+              <span>{finalReport}</span>
+            </div>
+          )}
         </div>
         <div className="taskrun-card-actions">
           {isActive && (
@@ -133,11 +200,11 @@ function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
             </div>
           )}
 
-          {steps.some((step) => step.toolName) && (
+          {toolSteps.length > 0 && (
             <details className="taskrun-card-technical">
               <summary>{t('runCard.technicalDetails')}</summary>
               <div>
-                {steps.filter((step) => step.toolName).map((step) => (
+                {toolSteps.map((step) => (
                   <div key={`technical-${step.id}`} className="taskrun-card-technical-row">
                     <code>{step.toolName}</code>
                     {step.input && <pre>{safeInputPreview(step.input)}</pre>}
@@ -151,6 +218,27 @@ function TaskRunCard({ messages, running, taskTitle }: TaskRunCardProps) {
       )}
     </article>
   )
+}
+
+const TERMINAL_RUN_STATUSES = new Set(['done', 'completed', 'failed', 'aborted', 'cancelled'])
+
+function visibleRunActions(messages: ChatMessage[]): ChatAction[] {
+  const tabs = new Map<string, string>()
+  for (const message of messages) {
+    for (const action of message.actions || []) {
+      if (!action.tab || tabs.has(action.tab)) continue
+      tabs.set(action.tab, action.label)
+    }
+  }
+  return ['agents', 'events', 'diagnostics', 'changes']
+    .filter((tab) => tabs.has(tab))
+    .slice(0, 3)
+    .map((tab) => ({ tab, label: tabs.get(tab) || tab }))
+}
+
+function firstReportLine(content: string): string {
+  const line = content.split('\n').map((item) => item.trim()).find(Boolean) || ''
+  return line.length > 128 ? `${line.slice(0, 128)}…` : line
 }
 
 function RunStatusIcon({ running, failed, stopped }: { running: boolean; failed: boolean; stopped: boolean }) {

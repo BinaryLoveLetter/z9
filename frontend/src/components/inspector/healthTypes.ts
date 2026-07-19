@@ -24,7 +24,26 @@ export interface RecoverySummary {
   last_clean_shutdown_at?: number
   last_abnormal_exit_at?: number
   latest_session?: { id: string; title: string; message_count: number; updated_at: number }
-  interrupted_runs: Array<{ session_id: string; run_id: string; status: string; summary?: string; updated_at?: number }>
+  interrupted_runs: Array<{
+    session_id: string
+    run_id: string
+    status: string
+    summary?: string
+    updated_at?: number
+    can_resume?: boolean
+    confirm_required?: boolean
+    resume_endpoint?: string
+    reason?: string
+    workspace_state?: {
+      status?: string
+      confirm_reason?: string
+      fingerprint_known?: boolean
+      branch?: string
+      current_branch?: string
+      dirty_files?: number
+      current_dirty_files?: number
+    }
+  }>
   resumable_goals: Array<{ id: string; session_id?: string; description: string; status: string }>
   automation: { enabled: number; last_run_at?: string; last_run_error?: string }
 }

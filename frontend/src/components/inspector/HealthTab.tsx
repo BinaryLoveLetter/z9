@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Activity, AlertCircle, AlertTriangle, CheckCircle2, Cpu, Database, DollarSign, GitBranch, RotateCcw, Wrench } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Activity, AlertCircle, AlertTriangle, CheckCircle2, Cpu, Database, DollarSign, GitBranch, PlayCircle, RotateCcw, Wrench } from 'lucide-react'
 import Skeleton from '../common/Skeleton'
 import ReleaseChecklistPanel from './release/ReleaseChecklistPanel'
 import DesktopPanel from './DesktopStatus'
@@ -38,6 +38,23 @@ export default function HealthTab() {
   const maintenance = data?.maintenance
   const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
   const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary, t), [data, releaseSummary, t])
+  const [resumingRunId, setResumingRunId] = useState('')
+  const interruptedRun = recovery?.interrupted_runs?.[0]
+
+  const resumeInterruptedRun = () => {
+    if (!interruptedRun?.can_resume || !interruptedRun.session_id || !interruptedRun.run_id) return
+    const confirmed = window.confirm(t('health.resumeConfirm', {
+      status: interruptedRun.status,
+      run: interruptedRun.run_id,
+      reason: interruptedRun.reason || t('health.resumeConfirmDefaultReason'),
+    }))
+    if (!confirmed) return
+    setResumingRunId(interruptedRun.run_id)
+    document.dispatchEvent(new CustomEvent('alaric-resume-run', {
+      detail: { sessionId: interruptedRun.session_id, runId: interruptedRun.run_id },
+    }))
+    window.setTimeout(() => setResumingRunId(''), 1200)
+  }
 
   if (loading) return <div className="p-2"><Skeleton lines={5} /></div>
 
@@ -80,12 +97,34 @@ export default function HealthTab() {
             {recovery.last_abnormal_exit_at ? (
               <KeyValue label={t('health.recoveryLastAbnormalExit')} value={formatTime(recovery.last_abnormal_exit_at)} valueColor="var(--orange)" />
             ) : null}
-            {recovery.interrupted_runs?.[0] && (
-              <KeyValue
-                label={t('health.recoveryInterruptedRun')}
-                value={`${recovery.interrupted_runs[0].status} · ${recovery.interrupted_runs[0].run_id}`}
-                valueColor="var(--orange)"
-              />
+            {interruptedRun && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <KeyValue
+                    label={t('health.recoveryInterruptedRun')}
+                    value={`${interruptedRun.status} · ${interruptedRun.run_id}`}
+                    valueColor="var(--orange)"
+                  />
+                  {interruptedRun.workspace_state?.status && (
+                    <div className="mt-1" style={{ color: workspaceStateColor(interruptedRun.workspace_state.status), fontSize: 11 }}>
+                      {workspaceStateLabel(interruptedRun.workspace_state.status, t)}
+                    </div>
+                  )}
+                </div>
+                {interruptedRun.can_resume && (
+                  <button
+                    type="button"
+                    className="ui-focus-ring inline-flex shrink-0 items-center gap-1 rounded px-2 py-1"
+                    style={{ background: 'var(--accent)', color: '#fff', fontSize: 11 }}
+                    disabled={resumingRunId === interruptedRun.run_id}
+                    onClick={resumeInterruptedRun}
+                    title={interruptedRun.reason || t('health.resumeConfirmDefaultReason')}
+                  >
+                    <PlayCircle size={12} />
+                    <span>{resumingRunId === interruptedRun.run_id ? t('health.resumeStartingShort') : t('health.resumeRun')}</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </Section>
@@ -332,6 +371,35 @@ function formatCompactNumber(value: number) {
   if (value >= 1000000) return `${(value / 1000000).toFixed(value >= 10000000 ? 0 : 1)}M`
   if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}K`
   return String(value)
+}
+
+function workspaceStateColor(status: string) {
+  switch (status) {
+    case 'same':
+      return 'var(--green)'
+    case 'changed':
+    case 'unknown_current':
+      return 'var(--orange)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
+function workspaceStateLabel(status: string, translate: ReturnType<typeof useTranslation>['t']) {
+  switch (status) {
+    case 'same':
+      return translate('health.workspaceGate.same')
+    case 'changed':
+      return translate('health.workspaceGate.changed')
+    case 'unknown_current':
+      return translate('health.workspaceGate.unknown_current')
+    case 'unavailable':
+      return translate('health.workspaceGate.unavailable')
+    case 'unknown':
+      return translate('health.workspaceGate.unknown')
+    default:
+      return status
+  }
 }
 
 function processTrendSummary(processHealth: ProcessHealthSummary, translate: ReturnType<typeof useTranslation>['t']) {

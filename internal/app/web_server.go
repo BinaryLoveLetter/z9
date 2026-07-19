@@ -66,6 +66,8 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/audit/export", s.handleAuditExport)
 	mux.HandleFunc("/api/session", s.handleSession)
 	mux.HandleFunc("/api/session/events", s.handleSessionEvents)
+	mux.HandleFunc("/api/session/recovery", s.handleSessionRecovery)
+	mux.HandleFunc("/api/session/resume", s.handleSessionResume)
 	mux.HandleFunc("/api/session/snapshot", s.handleSessionSnapshot)
 	mux.HandleFunc("/api/session/revert-plan", s.handleSessionRevertPlan)
 	mux.HandleFunc("/api/session/new", s.handleNewSession)

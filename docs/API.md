@@ -41,6 +41,28 @@ GET /api/session?id={session_id}
 GET /api/session/events?session_id={session_id}
 ```
 
+#### 获取 Run Recovery 只读恢复决策
+```http
+GET /api/session/recovery?session_id={session_id}&run_id={run_id}
+```
+
+`run_id` 可选；为空时返回该会话最新可恢复的中断 run。响应只根据持久 `session_events`、`task.run` 和 `run.report` 生成恢复决策，包含 `can_resume`、`confirm_required`、`mode`、`reason`、`suggested_prompt`、`workspace_state` 和 `goal` 等安全摘要。该接口不启动模型、不执行工具、不恢复旧 SSE / goroutine，也不继承未完成权限请求。`workspace_state` 只包含 git 状态 fingerprint、branch 和 dirty 计数等摘要，不包含 diff、文件内容或工具输出；fingerprint 缺失、当前状态不可用或状态变化时仍允许显式继续，但会要求先复核。若 run 关联的 Goal 已进入 `complete`、`incomplete` 或 `failed` 终态，`can_resume=false`。
+
+#### 显式继续中断 Run
+```http
+POST /api/session/resume
+Content-Type: application/json
+
+{
+  "session_id": "session-id",
+  "run_id": "run-id",
+  "confirm": true,
+  "mode": "continue"
+}
+```
+
+该接口只接受 `confirm=true` 的显式请求。服务端会先重新调用 Run Recovery 决策，只有目标 run 处于可恢复中断状态、没有最终报告且关联 Goal 未处于终态时，才复用 `/api/start` 链路创建新的 continuation run。响应返回新的 `request_id`、`run_id`、原 `session_id` 和 `resumed_from_run_id`；不会恢复旧内存态、旧工具进程、旧 SSE 连接或未完成权限请求。
+
 #### 获取只读会话快照
 ```http
 GET /api/session/snapshot?session_id={session_id}

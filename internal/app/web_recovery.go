@@ -200,12 +200,18 @@ func (s *webServer) interruptedRecoveryRuns() []webRecoveryRun {
 		sessions = sessions[:5]
 	}
 	var out []webRecoveryRun
+	workspace := s.currentWebRunRecoveryWorkspaceState()
 	for _, session := range sessions {
 		events, err := s.app.DB.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 120})
 		if err != nil {
 			continue
 		}
-		for _, run := range interruptedRunsFromSessionEvents(session.ID, events) {
+		for _, run := range interruptedRunsFromSessionEvents(session.ID, events, workspace) {
+			decision := s.applyWebRunRecoveryGoalConstraint(webRunRecoveryDecisionFromRun(run))
+			if !decision.CanResume {
+				continue
+			}
+			run = webRecoveryRunFromDecision(decision)
 			out = append(out, run)
 			if len(out) >= 5 {
 				return out
@@ -215,57 +221,55 @@ func (s *webServer) interruptedRecoveryRuns() []webRecoveryRun {
 	return out
 }
 
-func interruptedRunsFromSessionEvents(sessionID string, events []types.SessionEvent) []webRecoveryRun {
-	type runState struct {
-		runID     string
-		status    string
-		summary   string
-		updatedAt int64
-		reported  bool
-	}
-	byRun := map[string]*runState{}
-	order := []string{}
-	for _, evt := range events {
-		data, _ := evt.Data.(map[string]any)
-		runID := eventRunID(evt, data)
-		if runID == "" {
-			continue
-		}
-		if _, ok := byRun[runID]; !ok {
-			byRun[runID] = &runState{runID: runID}
-			order = append(order, runID)
-		}
-		state := byRun[runID]
-		switch evt.Type {
-		case types.SessionEventTaskRun:
-			if status, _ := data["status"].(string); status != "" {
-				state.status = status
-			}
-			if summary, _ := data["summary"].(string); summary != "" {
-				state.summary = truncateForWebEvent(webRuntimeLogMessage(summary), 220)
-			}
-			if !evt.CreatedAt.IsZero() {
-				state.updatedAt = evt.CreatedAt.Unix()
-			}
-		case types.SessionEventRunReport:
-			state.reported = true
-		}
-	}
+func interruptedRunsFromSessionEvents(sessionID string, events []types.SessionEvent, workspace webRunRecoveryWorkspaceState) []webRecoveryRun {
+	byRun, order := webRunRecoveryStatesFromSessionEvents(events)
 	var out []webRecoveryRun
 	for i := len(order) - 1; i >= 0; i-- {
 		state := byRun[order[i]]
-		if state == nil || state.reported || !isInterruptedRunStatus(state.status) {
+		decision := webRunRecoveryDecisionForState(sessionID, state, workspace)
+		if !decision.CanResume {
 			continue
 		}
-		out = append(out, webRecoveryRun{
-			SessionID: sessionID,
-			RunID:     state.runID,
-			Status:    state.status,
-			Summary:   state.summary,
-			UpdatedAt: state.updatedAt,
-		})
+		out = append(out, webRecoveryRunFromDecision(decision))
 	}
 	return out
+}
+
+func webRecoveryRunFromDecision(decision webRunRecoveryDecision) webRecoveryRun {
+	return webRecoveryRun{
+		SessionID:       decision.SessionID,
+		RunID:           decision.RunID,
+		Status:          decision.LastStatus,
+		Summary:         decision.Summary,
+		UpdatedAt:       decision.UpdatedAt,
+		CanResume:       decision.CanResume,
+		ConfirmRequired: decision.ConfirmRequired,
+		ResumeEndpoint:  decision.ResumeEndpoint,
+		Reason:          decision.Reason,
+		Workspace:       decision.Workspace,
+		Goal:            decision.Goal,
+	}
+}
+
+func webRunRecoveryDecisionFromRun(run webRecoveryRun) webRunRecoveryDecision {
+	mode := "inspect_only"
+	if run.CanResume {
+		mode = "continue"
+	}
+	return webRunRecoveryDecision{
+		SessionID:       run.SessionID,
+		RunID:           run.RunID,
+		LastStatus:      run.Status,
+		Summary:         run.Summary,
+		UpdatedAt:       run.UpdatedAt,
+		CanResume:       run.CanResume,
+		ConfirmRequired: run.ConfirmRequired,
+		ResumeEndpoint:  run.ResumeEndpoint,
+		Reason:          run.Reason,
+		Mode:            mode,
+		Workspace:       run.Workspace,
+		Goal:            run.Goal,
+	}
 }
 
 func eventRunID(evt types.SessionEvent, data map[string]any) string {
