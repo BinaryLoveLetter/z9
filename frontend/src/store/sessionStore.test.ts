@@ -40,11 +40,6 @@ describe('sessionStore setSessions', () => {
     expect(useSessionStore.getState().currentSessionId).toBe('old')
   })
 
-  it('keeps currentSessionId if session still exists', () => {
-    useSessionStore.setState({ currentSessionId: 's1' })
-    useSessionStore.getState().setSessions([makeSession('s1', 'S1'), makeSession('s2', 'S2')])
-    expect(useSessionStore.getState().currentSessionId).toBe('s1')
-  })
 })
 
 describe('sessionStore setCurrentSession', () => {

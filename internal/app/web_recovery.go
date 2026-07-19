@@ -206,13 +206,12 @@ func (s *webServer) interruptedRecoveryRuns() []webRecoveryRun {
 		if err != nil {
 			continue
 		}
-		for _, run := range interruptedRunsFromSessionEvents(session.ID, events, workspace) {
-			decision := s.applyWebRunRecoveryGoalConstraint(webRunRecoveryDecisionFromRun(run))
+		for _, decision := range interruptedRunDecisionsFromSessionEvents(session.ID, events, workspace) {
+			decision = s.applyWebRunRecoveryGoalConstraint(decision)
 			if !decision.CanResume {
 				continue
 			}
-			run = webRecoveryRunFromDecision(decision)
-			out = append(out, run)
+			out = append(out, webRecoveryRunFromDecision(decision))
 			if len(out) >= 5 {
 				return out
 			}
@@ -221,16 +220,16 @@ func (s *webServer) interruptedRecoveryRuns() []webRecoveryRun {
 	return out
 }
 
-func interruptedRunsFromSessionEvents(sessionID string, events []types.SessionEvent, workspace webRunRecoveryWorkspaceState) []webRecoveryRun {
+func interruptedRunDecisionsFromSessionEvents(sessionID string, events []types.SessionEvent, workspace webRunRecoveryWorkspaceState) []webRunRecoveryDecision {
 	byRun, order := webRunRecoveryStatesFromSessionEvents(events)
-	var out []webRecoveryRun
+	var out []webRunRecoveryDecision
 	for i := len(order) - 1; i >= 0; i-- {
 		state := byRun[order[i]]
 		decision := webRunRecoveryDecisionForState(sessionID, state, workspace)
 		if !decision.CanResume {
 			continue
 		}
-		out = append(out, webRecoveryRunFromDecision(decision))
+		out = append(out, decision)
 	}
 	return out
 }
@@ -248,27 +247,6 @@ func webRecoveryRunFromDecision(decision webRunRecoveryDecision) webRecoveryRun 
 		Reason:          decision.Reason,
 		Workspace:       decision.Workspace,
 		Goal:            decision.Goal,
-	}
-}
-
-func webRunRecoveryDecisionFromRun(run webRecoveryRun) webRunRecoveryDecision {
-	mode := "inspect_only"
-	if run.CanResume {
-		mode = "continue"
-	}
-	return webRunRecoveryDecision{
-		SessionID:       run.SessionID,
-		RunID:           run.RunID,
-		LastStatus:      run.Status,
-		Summary:         run.Summary,
-		UpdatedAt:       run.UpdatedAt,
-		CanResume:       run.CanResume,
-		ConfirmRequired: run.ConfirmRequired,
-		ResumeEndpoint:  run.ResumeEndpoint,
-		Reason:          run.Reason,
-		Mode:            mode,
-		Workspace:       run.Workspace,
-		Goal:            run.Goal,
 	}
 }
 

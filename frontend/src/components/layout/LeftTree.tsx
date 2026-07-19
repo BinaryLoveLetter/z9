@@ -136,10 +136,6 @@ export function formatSessionModelLabel(modelId: string): string {
   return modelId.split('-').filter(Boolean).slice(0, 2).join('-')
 }
 
-export function getSessionSearchText(session: Session): string {
-  return [session.title, session.modelId].filter(Boolean).join(' ').toLowerCase()
-}
-
 function mergeSessions(current: Session[], next: Session[]): Session[] {
   const seen = new Set<string>()
   const merged: Session[] = []
