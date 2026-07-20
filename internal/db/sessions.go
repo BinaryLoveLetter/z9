@@ -161,6 +161,7 @@ func (db *DB) ListSessionsPage(opts SessionListOptions) ([]types.Session, bool, 
 		args = append(args, like, like, like)
 	}
 	args = append(args, limit+1, offset)
+	// #nosec G202 -- where only contains fixed SQL fragments selected above; all user values stay parameterized.
 	rows, err := db.conn.Query(
 		`SELECT id, parent_session_id, title, model_id, COALESCE(working_dir, ''),
 		        COALESCE(pinned, 0), COALESCE(archived, 0), message_count,
@@ -223,6 +224,7 @@ func (db *DB) LatestOpenedSession(opts SessionListOptions) (*types.Session, erro
 		orderPrefix = "CASE WHEN working_dir = ? THEN 0 ELSE 1 END, "
 		args = append(args, workingDir)
 	}
+	// #nosec G202 -- where and orderPrefix only contain fixed SQL fragments; workingDir remains parameterized.
 	row := db.conn.QueryRow(
 		`SELECT id, parent_session_id, title, model_id, COALESCE(working_dir, ''),
 		        COALESCE(pinned, 0), COALESCE(archived, 0), message_count,

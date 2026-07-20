@@ -142,7 +142,7 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 				return fmt.Errorf("执行失败: %w", result.err)
 			}
 			if finishErr != nil {
-				return fmt.Errorf("Goal Run 收口失败: %w", finishErr)
+				return fmt.Errorf("goal run 收口失败: %w", finishErr)
 			}
 			finalMessages := result.msgs
 			if resolution.ShouldContinue {

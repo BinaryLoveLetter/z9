@@ -102,12 +102,12 @@ func InferContract(prompt string) Contract {
 		contract.MinSamples = 5
 		for _, pattern := range explicitEntitySampleMinimumPatterns {
 			for _, match := range pattern.FindAllStringSubmatch(lower, -1) {
-				minimum, err := strconv.ParseUint(match[1], 10, 64)
+				minimum, err := strconv.Atoi(match[1])
 				if err != nil || minimum > 100 {
 					minimum = 100
 				}
-				if int(minimum) > contract.MinSamples {
-					contract.MinSamples = int(minimum)
+				if minimum > contract.MinSamples {
+					contract.MinSamples = minimum
 				}
 			}
 		}

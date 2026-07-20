@@ -11,13 +11,14 @@
 - 完成 Agent 与安全门禁复核：`scripts/agent-regression-check.ps1` 为 1113 pass / 0 review / 0 block；初始 `scripts/pre-commit-local.ps1 -PlanOnly` 通过，确认没有既存待提交改动或明显敏感信息。
 - 补充 `.z9.example.toml` 的 Provider 凭据环境变量说明，明确真实凭据不写入配置文件，并消除本地配置健康检查的文档提醒。
 - 用户确认下一版本目标为 `v1.2.0-rc1`，主程序版本常量已按既有发布方式更新；同步前已 fetch `origin`，确认远端没有新增提交，分支为 behind 0 / ahead 357。
+- 完整 push gate 暴露 5 个既存 lint 问题后完成最小修复：为两处仅拼接固定白名单片段、用户值保持参数化的会话查询补充 gosec 安全说明；研究样本数解析改用 `strconv.Atoi` 消除无符号整数转换风险；CLI Goal Run 错误文本改为符合 staticcheck 的小写开头。
 
 #### Current Position
 
 - 当前阶段：私人自用稳定基线上的 Codex-like 体验收口与代码减负。任务透明度、原生项目打开、长期会话持久化、启动自动恢复和 Run Recovery RCR-01 到 RCR-06 已完成；最近一轮重点是删除不再使用的前端入口和导出。
-- 最新完成：工作区恢复主线已提交并完成前端减负；`v1.2.0-rc1` 版本目标和同步到现有 `origin/master` 的边界已经用户确认。
-- 仍需处理：完成本轮版本、配置示例和进度记录的验证、提交与推送。真实 Provider 连通性本轮未调用外部接口复验。
-- 下一步：通过本地 push gate 后提交并推送 `master`；本轮不创建 release tag、不发布，也不调用真实 Provider。
+- 最新完成：版本、配置示例和状态记录已进入提交 `caf8709`；push gate 发现的 5 个 lint 问题已修复并通过定向验证。
+- 仍需处理：提交 lint 门禁修复，重新运行完整 push gate 并推送 `master`。真实 Provider 连通性本轮未调用外部接口复验。
+- 下一步：在干净工作区重新通过本地 push gate 后推送现有 `origin/master`；本轮不创建 release tag、不发布，也不调用真实 Provider。
 
 #### Verification
 
@@ -27,6 +28,8 @@
 - `scripts/agent-regression-check.ps1` 已通过：1113 pass / 0 review / 0 block。
 - `scripts/pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显敏感信息。
 - `git fetch origin` 已通过，推送前远端状态为 behind 0 / ahead 357。
+- `golangci-lint run ./...` 已通过：0 issues。
+- `go test -count=1 ./internal/db ./internal/research ./internal/app` 已通过。
 
 #### Safety
 
