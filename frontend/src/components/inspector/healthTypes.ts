@@ -15,7 +15,7 @@ export interface HealthData {
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
-export interface RecoverySummary {
+interface RecoverySummary {
   status: string
   summary: string
   next_action: string
@@ -57,7 +57,7 @@ export interface LocalEnvironmentSummary {
   missing?: string[]
 }
 
-export interface DeepSeekLongSessionSummary {
+interface DeepSeekLongSessionSummary {
   active: boolean
   status: string
   summary: string
@@ -91,7 +91,7 @@ export interface ProcessHealthSummary {
   trend_summary?: string
 }
 
-export interface MaintenanceSummary {
+interface MaintenanceSummary {
   retention_days: number
   cutoff_unix: number
   low_value_event_types: string[]

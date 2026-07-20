@@ -218,18 +218,6 @@ export function trackConversationComplete() {
   })
 }
 
-export function trackBugFixed() {
-  useAchievementStore.getState().updateStats({
-    bugsFixed: useAchievementStore.getState().stats.bugsFixed + 1,
-  })
-}
-
-export function trackFeatureBuilt() {
-  useAchievementStore.getState().updateStats({
-    featuresBuilt: useAchievementStore.getState().stats.featuresBuilt + 1,
-  })
-}
-
 let sessionMessageCount = 0 // reset each session
 
 export function trackMessages(count: number) {
@@ -250,22 +238,4 @@ export function trackToolUsed(toolName: string) {
   if (!store.stats.toolsUsed.includes(toolName)) {
     store.updateStats({ toolsUsed: [...store.stats.toolsUsed, toolName] })
   }
-}
-
-export function trackDocsWritten(lines: number) {
-  useAchievementStore.getState().updateStats({
-    docsLines: useAchievementStore.getState().stats.docsLines + lines,
-  })
-}
-
-export function trackTestWritten(count: number) {
-  useAchievementStore.getState().updateStats({
-    testCases: useAchievementStore.getState().stats.testCases + count,
-  })
-}
-
-export function trackPackageCreated() {
-  useAchievementStore.getState().updateStats({
-    packages: useAchievementStore.getState().stats.packages + 1,
-  })
 }

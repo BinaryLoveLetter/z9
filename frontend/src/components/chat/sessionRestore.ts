@@ -1,7 +1,7 @@
 import type { ChatImageAttachment, ChatMessage } from '../../store/chatStore'
 import { parseJSON } from '../../utils/storage'
 
-export interface SessionMessagePayload {
+interface SessionMessagePayload {
   id: string
   role: string
   content?: string
@@ -29,7 +29,7 @@ export interface SessionMessagePayload {
   statusMessage?: string
 }
 
-export interface SessionRunEventPayload {
+interface SessionRunEventPayload {
   id: string
   event?: string
   run_id?: string

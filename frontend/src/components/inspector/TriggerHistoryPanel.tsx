@@ -4,7 +4,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { appConfirm } from '../common/AppDialog'
 import type { Translate } from './runDetailsTypes'
 
-export interface TriggerEventData {
+interface TriggerEventData {
   id?: string
   source?: string
   event_type?: string
@@ -17,7 +17,7 @@ export interface TriggerEventData {
   updated_at?: string
 }
 
-export interface TriggerHistorySummary {
+interface TriggerHistorySummary {
   total?: number
   received?: number
   ready?: number

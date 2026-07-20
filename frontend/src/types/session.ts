@@ -34,15 +34,6 @@ export interface SessionPageResponse {
   working_dir?: string
 }
 
-export interface RecommendedSessionResponse {
-  id: string
-  title: string
-  count?: number
-  message_count: number
-  score?: number
-  reason?: string
-}
-
 export function toSession(response: SessionResponse): Session {
   return {
     id: String(response.id || ''),

@@ -36,7 +36,7 @@ export function reviewDiffPath(sessionId: string, threadId: string, file: string
   return `/review/diff?${params.toString()}`
 }
 
-export type ArtifactReviewAction = 'open_review' | 'discard' | 'manual_merge' | 'none'
+type ArtifactReviewAction = 'open_review' | 'discard' | 'manual_merge' | 'none'
 
 export interface ArtifactReviewPresentation {
   action: ArtifactReviewAction

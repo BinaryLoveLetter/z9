@@ -5,7 +5,7 @@ import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
 import { humanizeToolStep, summarizeToolResult } from '../chat/runPresentation'
 
-export type CollaborationEvidenceKind = 'page' | 'image' | 'result'
+type CollaborationEvidenceKind = 'page' | 'image' | 'result'
 
 export interface CollaborationEvidenceItem {
   id: string

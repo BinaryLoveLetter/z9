@@ -5,7 +5,7 @@ export const WORKSPACE_OPEN_TAB_CONTENT_LIMIT = 512 * 1024
 
 let workspaceTabAccessCounter = 0
 
-export interface FileEntry {
+interface FileEntry {
   name: string
   path: string
   isDir: boolean

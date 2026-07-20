@@ -35,14 +35,14 @@ export interface FinalReportData {
   next_steps?: string[]
 }
 
-export interface PlanReviewData {
+interface PlanReviewData {
   status?: string
   planned_validation_count?: number
   retry_policy?: RetryPolicyData
   items?: PlanReviewItemData[]
 }
 
-export interface PlanReviewItemData {
+interface PlanReviewItemData {
   id?: string
   status?: string
   summary?: string
@@ -79,7 +79,7 @@ export interface DeliverySummaryData {
   recommended_next_action?: string
 }
 
-export interface ResearchCriterionData {
+interface ResearchCriterionData {
   passed?: boolean
   summary?: string
   gaps?: string[]
@@ -163,7 +163,7 @@ export interface CloudRunnerAuditData {
   handshake_health?: CloudRunnerHandshakeHealthData
 }
 
-export interface CloudRunnerHandshakeHealthData {
+interface CloudRunnerHandshakeHealthData {
   status?: string
   category?: string
   severity?: string
@@ -171,7 +171,7 @@ export interface CloudRunnerHandshakeHealthData {
   next_action?: string
 }
 
-export interface CloudRunnerReviewDecisionData {
+interface CloudRunnerReviewDecisionData {
   status?: string
   no_upload_confirmed?: boolean
   manifest_status?: string
@@ -181,7 +181,7 @@ export interface CloudRunnerReviewDecisionData {
   next_action?: string
 }
 
-export interface CloudRunnerAdapterReadinessData {
+interface CloudRunnerAdapterReadinessData {
   status?: string
   contract_version?: number
   required_inputs?: string[]
@@ -190,7 +190,7 @@ export interface CloudRunnerAdapterReadinessData {
   next_action?: string
 }
 
-export interface CloudRunnerApprovalPreviewData {
+interface CloudRunnerApprovalPreviewData {
   status?: string
   preview_only?: boolean
   items?: CloudRunnerApprovalPreviewItemData[]
@@ -207,7 +207,7 @@ export interface CloudRunnerApprovalPreviewItemData {
   next_action?: string
 }
 
-export interface CloudRunnerProviderRequestEnvelopeData {
+interface CloudRunnerProviderRequestEnvelopeData {
   version?: number
   status?: string
   no_upload?: boolean
@@ -224,13 +224,13 @@ export interface CloudRunnerProviderRequestEnvelopeData {
   next_action?: string
 }
 
-export interface CloudRunnerManifestData {
+interface CloudRunnerManifestData {
   summary?: CloudRunnerManifestSummaryData
   allowed_files?: CloudRunnerManifestFileData[]
   denied_files?: CloudRunnerManifestFileData[]
 }
 
-export interface CloudRunnerManifestSummaryData {
+interface CloudRunnerManifestSummaryData {
   status?: string
   allowed_files?: number
   denied_files?: number
@@ -246,7 +246,7 @@ export interface CloudRunnerManifestFileData {
   reason?: string
 }
 
-export interface PolicySnapshotData {
+interface PolicySnapshotData {
   permission_mode?: string
   sandbox?: {
     enabled?: boolean
@@ -267,7 +267,7 @@ export interface PolicySnapshotData {
   }
 }
 
-export interface RunnerEnvironmentData {
+interface RunnerEnvironmentData {
   version?: number
   repository?: {
     working_dir?: string
@@ -286,7 +286,7 @@ export interface RunnerEnvironmentData {
   validation?: Array<{ category?: string; label?: string; command?: string; working_dir?: string }>
 }
 
-export interface RunnerPlanData {
+interface RunnerPlanData {
   target_kind?: string
   execution_mode?: string
   environment_package_version?: number
@@ -348,7 +348,7 @@ export interface RunDiffSummaryFile {
   blocked_reason?: string
 }
 
-export interface RunUnifiedDiffLine {
+interface RunUnifiedDiffLine {
   type?: 'context' | 'add' | 'remove' | 'meta' | string
   text?: string
 }

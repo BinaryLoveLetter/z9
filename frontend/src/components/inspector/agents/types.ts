@@ -36,7 +36,7 @@ export interface RunArtifact {
   review_resolution?: ReviewResolution
 }
 
-export interface ReviewResolution {
+interface ReviewResolution {
   status?: string
   action?: string
   reason?: string

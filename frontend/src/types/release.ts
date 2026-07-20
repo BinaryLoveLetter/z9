@@ -1,6 +1,6 @@
 export type ReleaseStatus = 'pending' | 'running' | 'passed' | 'failed' | 'skipped'
 
-export interface ReleaseRunDefinition {
+interface ReleaseRunDefinition {
   id: string
   title: string
   kind: string
@@ -18,7 +18,7 @@ export interface ReleaseRun {
   finished_at?: string
 }
 
-export interface ReleasePreflightIssue {
+interface ReleasePreflightIssue {
   id: string
   title?: string
   required: boolean
@@ -37,7 +37,7 @@ export interface ReleasePreflightRerunItem {
   action?: string
 }
 
-export interface ReleasePreflightRerunPlan {
+interface ReleasePreflightRerunPlan {
   status: string
   priority_order?: string[]
   items?: ReleasePreflightRerunItem[]
@@ -58,7 +58,7 @@ export interface ReleaseHealthMatrixItem {
   execution_scope?: string
 }
 
-export interface ReleaseHealthMatrix {
+interface ReleaseHealthMatrix {
   status: string
   items?: ReleaseHealthMatrixItem[]
   next_action: string

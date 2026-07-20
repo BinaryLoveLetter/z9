@@ -28,7 +28,7 @@ export const taskLauncherTemplates = [
   { icon: CalendarCheck, labelKey: 'task.weeklyCheck', promptKey: 'task.prompt.weeklyCheck', descKey: 'task.desc.weeklyCheck' },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey }>
 
-export const taskLauncherTargetTabs: Partial<Record<TranslationKey, string>> = {
+const taskLauncherTargetTabs: Partial<Record<TranslationKey, string>> = {
   'task.fixValidation': 'diagnostics',
   'task.reviewChanges': 'changes',
   'task.snapshotReview': 'snapshot',

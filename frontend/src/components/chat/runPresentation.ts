@@ -1,6 +1,6 @@
 import type { ChatMessage } from '../../store/chatStore'
 
-export type RunStepStatus = 'running' | 'completed' | 'failed' | 'info'
+type RunStepStatus = 'running' | 'completed' | 'failed' | 'info'
 
 export interface RunStep {
   id: string

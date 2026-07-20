@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { t } from '../../i18n'
 
-export type DialogType = 'confirm' | 'prompt' | 'alert'
+type DialogType = 'confirm' | 'prompt' | 'alert'
 
 interface DialogOptions {
   title: string
@@ -36,10 +36,6 @@ export function appConfirm(message: string, title = t('dialog.confirmTitle')): P
 
 export function appPrompt(message: string, title = t('dialog.promptTitle'), defaultValue = ''): Promise<string> {
   return showDialog({ title, message, type: 'prompt', defaultValue }) as Promise<string>
-}
-
-export function appAlert(message: string, title = t('dialog.alertTitle')): Promise<boolean> {
-  return showDialog({ title, message, type: 'alert' }) as Promise<boolean>
 }
 
 export default function AppDialogContainer() {

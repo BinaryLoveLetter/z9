@@ -52,7 +52,7 @@ export const TransactionTimeline = memo(function TransactionTimeline({
   )
 })
 
-export function transactionIcon(operation: string) {
+function transactionIcon(operation: string) {
   if (operation === 'start') return <GitBranch size={10} />
   if (operation === 'commit') return <CheckCircle2 size={10} />
   if (operation === 'rollback') return <RotateCcw size={10} />

@@ -57,11 +57,7 @@ export function getShortcutConfig(): ShortcutConfig {
   return currentConfig
 }
 
-export function getShortcutBinding(actionId: ShortcutActionId): string {
-  return currentConfig[actionId] || defaultShortcutConfig[actionId]
-}
-
-export function saveShortcutConfig(config: ShortcutConfig): ShortcutConfig {
+function saveShortcutConfig(config: ShortcutConfig): ShortcutConfig {
   currentConfig = normalizeConfig(config)
   writeJSON(STORAGE_KEY, currentConfig)
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: currentConfig }))
@@ -120,10 +116,6 @@ export function getShortcutConflicts(config: ShortcutConfig): Map<string, Shortc
     if (ids.length < 2) seen.delete(binding)
   }
   return seen
-}
-
-export function wouldConflict(config: ShortcutConfig, actionId: ShortcutActionId, binding: string): ShortcutActionId | undefined {
-  return shortcutActions.find((action) => action.id !== actionId && config[action.id] === binding)?.id
 }
 
 export function getShortcutConflictLabelKey(config: ShortcutConfig, actionId: ShortcutActionId, binding: string): TranslationKey | undefined {
