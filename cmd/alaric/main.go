@@ -17,7 +17,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
-const version = "v1.1.1-rc1"
+const version = "v1.2.0-rc1"
 
 func main() {
 	if err := run(); err != nil {

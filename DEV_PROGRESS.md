@@ -2,6 +2,37 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-07-20 - 当前状态复核与前端减负收口
+
+#### Completed
+
+- 确认 2026-07-19 记录的 39 个工作区改动已进入提交 `1c8dc71`，后续又通过 `c5f5dcd`、`32231ae` 和 `74d42c8` 清理废弃的工作区恢复代码、前端面板和未使用导出；本轮复核开始时 Git 工作区干净。
+- 完成当前代码健康复核：全仓 Go `-short` 测试、前端 lint、40 个测试文件 / 439 项测试、前端生产构建、Windows 二进制构建和 Web 启动预检均通过。
+- 完成 Agent 与安全门禁复核：`scripts/agent-regression-check.ps1` 为 1113 pass / 0 review / 0 block；初始 `scripts/pre-commit-local.ps1 -PlanOnly` 通过，确认没有既存待提交改动或明显敏感信息。
+- 补充 `.z9.example.toml` 的 Provider 凭据环境变量说明，明确真实凭据不写入配置文件，并消除本地配置健康检查的文档提醒。
+- 用户确认下一版本目标为 `v1.2.0-rc1`，主程序版本常量已按既有发布方式更新；同步前已 fetch `origin`，确认远端没有新增提交，分支为 behind 0 / ahead 357。
+
+#### Current Position
+
+- 当前阶段：私人自用稳定基线上的 Codex-like 体验收口与代码减负。任务透明度、原生项目打开、长期会话持久化、启动自动恢复和 Run Recovery RCR-01 到 RCR-06 已完成；最近一轮重点是删除不再使用的前端入口和导出。
+- 最新完成：工作区恢复主线已提交并完成前端减负；`v1.2.0-rc1` 版本目标和同步到现有 `origin/master` 的边界已经用户确认。
+- 仍需处理：完成本轮版本、配置示例和进度记录的验证、提交与推送。真实 Provider 连通性本轮未调用外部接口复验。
+- 下一步：通过本地 push gate 后提交并推送 `master`；本轮不创建 release tag、不发布，也不调用真实 Provider。
+
+#### Verification
+
+- `go test -short -count=1 ./... -timeout 900s` 已通过。
+- `npm run lint`、`npm test -- --run` 和 `npm run build` 已通过：40 个测试文件 / 439 项测试。
+- `scripts/personal-quick-check.ps1 -FastOnly` 已通过，包括 Go 快速包测试、Windows binary 构建和 Web startup precheck。
+- `scripts/agent-regression-check.ps1` 已通过：1113 pass / 0 review / 0 block。
+- `scripts/pre-commit-local.ps1 -PlanOnly` 已通过；敏感扫描未发现明显敏感信息。
+- `git fetch origin` 已通过，推送前远端状态为 behind 0 / ahead 357。
+
+#### Safety
+
+- 本轮未读取私有配置内容，未调用真实 Provider，未记录任何 API Key、token、cookie、Bearer value、密码或 private value。
+- 本轮版本号只在既有主程序常量中更新；不创建 tag、不发布，也不执行其他外部账号写操作。
+
 ### 2026-07-19 - 工作区整理与长期会话体验收口
 
 #### Completed
