@@ -55,6 +55,14 @@ describe('sessionStore setCurrentSession', () => {
     expect(useChatStore.getState().messages).toHaveLength(0)
   })
 
+  it('keeps chat messages when selecting the current session again', () => {
+    useSessionStore.setState({ currentSessionId: 's1' })
+    useChatStore.getState().addMessage({ id: '1', role: 'assistant', content: 'restored report' })
+    useSessionStore.getState().setCurrentSession('s1')
+    expect(useChatStore.getState().messages).toHaveLength(1)
+    expect(useChatStore.getState().messages[0].content).toBe('restored report')
+  })
+
   it('resets running state on session switch', () => {
     useChatStore.getState().setRunning(true)
     useChatStore.getState().setStreaming(true)

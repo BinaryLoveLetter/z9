@@ -328,7 +328,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                   <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
                 )}
               </button>
-              <span className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
+              <span className="pointer-events-none flex shrink-0 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
                 <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} title={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} onClick={(e) => { e.stopPropagation(); void togglePinned(s) }} style={{ color: s.pinned ? 'var(--accent)' : 'var(--text2)' }}>
                   {s.pinned ? <PinOff size={10} /> : <Pin size={10} />}
                 </button>
@@ -370,7 +370,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                       <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
                     )}
                   </button>
-                  <span className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
+                  <span className="pointer-events-none flex shrink-0 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
                     <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} title={s.pinned ? t('sidebar.unpin') : t('sidebar.pin')} onClick={(e) => { e.stopPropagation(); void togglePinned(s) }} style={{ color: s.pinned ? 'var(--accent)' : 'var(--text2)' }}>
                       {s.pinned ? <PinOff size={10} /> : <Pin size={10} />}
                     </button>

@@ -1446,7 +1446,7 @@ async function installRoutes(page) {
       releasePostBodies.push(body)
       return json(route, releaseChecklistResponse(body.ids))
     }
-    if (method === 'GET' && path === '/sessions') return json(route, scenarioSessions())
+    if (method === 'GET' && path === '/sessions') return json(route, scenarioSessionsResponse(url))
     if (method === 'GET' && path === '/session') return json(route, scenarioSessionResponse(url))
     if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
     if (method === 'GET' && path === '/session/events') return json(route, { events: scenarioEvents() })
@@ -1911,6 +1911,20 @@ function scenarioSessions() {
   if (SCENARIO === 'task-lifecycle') return taskLifecycleSessions
   if (SCENARIO === 'report-understandability') return reportUnderstandSessions
   return sessions
+}
+
+function scenarioSessionsResponse(url) {
+  const fixtureSessions = scenarioSessions()
+  if (url.searchParams.get('format') !== 'page') return fixtureSessions
+  const offset = Number(url.searchParams.get('offset') || 0)
+  return {
+    sessions: fixtureSessions,
+    current_session: offset === 0 ? fixtureSessions[0] : undefined,
+    limit: Number(url.searchParams.get('limit') || fixtureSessions.length),
+    offset,
+    has_more: false,
+    working_dir: '',
+  }
 }
 
 function scenarioSessionResponse(url) {

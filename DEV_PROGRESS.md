@@ -12,12 +12,13 @@
 - 补充 `.z9.example.toml` 的 Provider 凭据环境变量说明，明确真实凭据不写入配置文件，并消除本地配置健康检查的文档提醒。
 - 用户确认下一版本目标为 `v1.2.0-rc1`，主程序版本常量已按既有发布方式更新；同步前已 fetch `origin`，确认远端没有新增提交，分支为 behind 0 / ahead 357。
 - 完整 push gate 暴露 5 个既存 lint 问题后完成最小修复：为两处仅拼接固定白名单片段、用户值保持参数化的会话查询补充 gosec 安全说明；研究样本数解析改用 `strconv.Atoi` 消除无符号整数转换风险；CLI Goal Run 错误文本改为符合 staticcheck 的小写开头。
+- 交互性能 smoke 暴露长期会话改造后的测试与交互回归后完成收口：smoke mock 适配 `/sessions?format=page`；会话行操作区改为独立布局，不再覆盖主会话按钮；重复选择当前会话改为无破坏 no-op，不再清空已恢复消息。
 
 #### Current Position
 
 - 当前阶段：私人自用稳定基线上的 Codex-like 体验收口与代码减负。任务透明度、原生项目打开、长期会话持久化、启动自动恢复和 Run Recovery RCR-01 到 RCR-06 已完成；最近一轮重点是删除不再使用的前端入口和导出。
-- 最新完成：版本、配置示例和状态记录已进入提交 `caf8709`；push gate 发现的 5 个 lint 问题已修复并通过定向验证。
-- 仍需处理：提交 lint 门禁修复，重新运行完整 push gate 并推送 `master`。真实 Provider 连通性本轮未调用外部接口复验。
+- 最新完成：版本、配置示例和状态记录已进入提交 `caf8709`，lint 门禁修复已进入提交 `1ec19ae`；交互性能 smoke 发现的分页 mock 和会话点击问题已修复并通过重复验证。
+- 仍需处理：提交前端 smoke 与会话交互修复，重新运行完整 push gate 并推送 `master`。真实 Provider 连通性本轮未调用外部接口复验。
 - 下一步：在干净工作区重新通过本地 push gate 后推送现有 `origin/master`；本轮不创建 release tag、不发布，也不调用真实 Provider。
 
 #### Verification
@@ -30,6 +31,11 @@
 - `git fetch origin` 已通过，推送前远端状态为 behind 0 / ahead 357。
 - `golangci-lint run ./...` 已通过：0 issues。
 - `go test -count=1 ./internal/db ./internal/research ./internal/app` 已通过。
+- `npm test -- --run src/store/sessionStore.test.ts src/components/layout/LeftTree.test.ts` 已通过：2 个测试文件 / 28 项测试。
+- `ALARIC_SMOKE_REPEAT=3 ALARIC_SMOKE_DETAIL=1 npm run smoke:interaction-performance` 已通过，覆盖桌面与窄屏视口。
+- 前端完整 `npm run lint`、`npm test -- --run` 和 `npm run build` 已通过：40 个测试文件 / 440 项测试。
+- `npm run smoke:session-restore:ui` 和 `npm run smoke:left-tree` 已通过。
+- `npm run build:embed` 已通过，前端产物已同步到 Go embed 目录且未产生额外 tracked diff。
 
 #### Safety
 

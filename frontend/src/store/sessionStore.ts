@@ -17,11 +17,15 @@ interface SessionState {
   updateSession: (id: string, patch: Partial<Session>) => void
 }
 
-export const useSessionStore = create<SessionState>((set) => ({
+export const useSessionStore = create<SessionState>((set, get) => ({
   sessions: [],
   currentSessionId: readStoredSessionId(),
   setSessions: (sessions) => set({ sessions }),
   setCurrentSession: (id) => {
+    if (get().currentSessionId === id) {
+      markSessionOpened(id)
+      return
+    }
     writeString(CURRENT_SESSION_KEY, id || '')
     set({ currentSessionId: id })
     markSessionOpened(id)
